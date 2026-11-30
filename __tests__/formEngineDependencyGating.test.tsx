@@ -169,6 +169,42 @@ describe('an unfulfilled dependency withholds a field instead of offering it', (
     }
   });
 
+  it('says nothing about a hidden field whose value is only its default', async () => {
+    // The form fills a field with its default; that is not a value anybody set, so "its value is kept" would
+    // claim a choice that was never made. A hidden field holding anything else is still named.
+    const options = {
+      ...(SCHEME as Record<string, object>),
+      cookie_name: {
+        ...(SCHEME as Record<string, object>).cookie_name,
+        default_value: 'session',
+      },
+    } as never;
+    const { container } = render(
+      <ReqoreUIProvider>
+        <FetchContext.Provider value={fetchContext}>
+          <FormEngine
+            compact
+            name='scheme'
+            value={
+              {
+                type: { type: 'string', value: 'permissive' },
+                cookie_name: { type: 'string', value: 'session' },
+                redirect_url: { type: 'string', value: 'https://example.com/login' },
+              } as never
+            }
+            options={options}
+            onChange={vi.fn()}
+          />
+        </FetchContext.Provider>
+      </ReqoreUIProvider>
+    );
+
+    await waitFor(() =>
+      expect(container.querySelector('[data-field-hidden="redirect_url"]')).toBeTruthy()
+    );
+    expect(container.querySelector('[data-field-hidden="cookie_name"]')).toBeNull();
+  });
+
   it('hides it in the classic form too, and shows it once its dependency holds', async () => {
     const classic = (value: Record<string, unknown>) => (
       <ReqoreUIProvider>

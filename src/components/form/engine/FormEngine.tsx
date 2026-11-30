@@ -3809,11 +3809,21 @@ const FormEngineImpl = ({
   );
 
   /* The hidden fields (their `depends_on` does not hold) that hold a value: kept, not dropped silently, so the form
-     says so in a note - and whether the value is valid, as no field shows it. */
+     says so in a note - and whether the value is valid, as no field shows it. A field whose value is its own default
+     is left out: the form filled it, nobody set it, and "its value is kept" would claim a choice that was never made. */
   const hiddenFieldsWithValues = useMemo(
     (): IHiddenFieldWithValue[] =>
       dependencyLockedNames
         .filter((name) => !isOptionValueEmpty((availableOptions as TQorusForm)?.[name]?.value))
+        .filter((name) => {
+          const field = (availableOptions as TQorusForm)?.[name] as IQorusFormField | undefined;
+          const fallback = getDefaultValue(options?.[name]);
+          return (
+            fallback === undefined ||
+            !!(field as { is_expression?: boolean } | undefined)?.is_expression ||
+            !isEqual(field?.value, fallback)
+          );
+        })
         .map((name) => {
           const field = (availableOptions as TQorusForm)[name] as IQorusFormField;
           const schema = options?.[name];
@@ -4149,7 +4159,16 @@ const FormEngineImpl = ({
             // which renders consumer-injected editors by field type/ui_type.
             componentOverrides={componentOverrides}
             templateAwareUiTypes={templateAwareUiTypes}
-            allowTemplates={!!(allowTemplates && options?.[optionName]?.supports_templates)}
+            // `disallow_template` overrules `supports_templates`: the server sets both on a field that picks one
+            // object (a connection), and offering templates - and the Value · Expression · Visual tabs that come
+            // with them - on a pick-one field asked how to write a value that is only ever chosen
+            allowTemplates={
+              !!(
+                allowTemplates &&
+                options?.[optionName]?.supports_templates &&
+                !(options?.[optionName] as { disallow_template?: boolean } | undefined)?.disallow_template
+              )
+            }
             allowFunctions={!!options?.[optionName]?.supports_expressions}
             // reqraft: form-level expression fields get the Visual/Text shell
             // (DPQL text mode); opt out per-form via `templateFieldProps`.
