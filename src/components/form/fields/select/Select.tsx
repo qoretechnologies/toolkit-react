@@ -123,7 +123,7 @@ export const SelectFormField = memo(
     size: componentSize,
     ...rest
   }: ISelectFormFieldProps) => {
-    const fieldWords = useReqraftLabels().fields;
+    const { fields: fieldWords, formEngine: formWords } = useReqraftLabels();
     /* A chosen value's color where the caller gives none: blue in the classic look; none in the calm one, where blue
        says only "a filter is on" and the value itself says what is chosen (as `useSelectedChoiceIntent` does for a
        field's radios). The expression builder's operation is the case that was reported. */
@@ -344,7 +344,7 @@ export const SelectFormField = memo(
       () =>
         hideItemCount ? undefined : (
           {
-            label: size(items),
+            label: formWords.itemCount(size(items)),
             align: 'right' as const,
             flat: flat ?? false,
             intent:
@@ -353,7 +353,7 @@ export const SelectFormField = memo(
               : undefined,
           }
         ),
-      [size(items), hideItemCount]
+      [items, hideItemCount, flat, formWords]
     );
 
     const autoSelectedItem = useMemo(

@@ -1567,6 +1567,9 @@ export interface IFormEngineProps extends Omit<IReqoreCollectionProps, 'onChange
    */
   expandFirstRequired?: boolean;
 
+  /** Open editable required rows as they become available. Each row opens once and can be closed normally. */
+  expandRequiredFields?: boolean;
+
   /**
    * Names of read-first rows to open on mount, in addition to whatever the
    * user opens afterwards.
@@ -1721,6 +1724,7 @@ const FormEngineImpl = ({
   inheritedFromParent,
   autoFocusFirstRequired,
   expandFirstRequired,
+  expandRequiredFields,
   initialExpandedOptions,
   expandOptionsRequest,
   alwaysExpandedOptions: alwaysExpandedOptionsProp,
@@ -3489,6 +3493,24 @@ const FormEngineImpl = ({
     setExpandedOptions((prev) => [...prev, ...toExpand.filter((name) => !prev.includes(name))]);
   }, [initialExpandedOptions, compact, availableOptions]);
 
+  const openedRequiredNames = useRef(new Set<string>());
+  useLayoutEffect(() => {
+    if (!expandRequiredFields || !compact || readOnly || !schemaInForce) return;
+    const arrived = Object.keys(availableOptions).filter((name) => {
+      const field = options?.[name];
+      return (
+        field?.required &&
+        !field.disabled &&
+        !field.readonly &&
+        !dependencyLockedNames.includes(name) &&
+        !openedRequiredNames.current.has(name)
+      );
+    });
+    if (!arrived.length) return;
+    arrived.forEach((name) => openedRequiredNames.current.add(name));
+    setExpandedOptions((current) => [...current, ...arrived.filter((name) => !current.includes(name))]);
+  }, [expandRequiredFields, compact, readOnly, schemaInForce, availableOptions, options, dependencyLockedNames, setExpandedOptions]);
+
   // --- Rows that stay open (opt-in) ----------------------------------------
   // Opened before the form paints, as soon as the schema holds them (it can arrive in pieces), and kept open by
   // `setExpandedOptions` and `collapseOption`.
@@ -4035,6 +4057,7 @@ const FormEngineImpl = ({
             const items = schemaMsgs.map(({ intent, title, content, details, detailsName }, index) => (
               <ReqoreMessage
                 intent={calmNoteIntent(intent, calm) as never}
+                minimal={calm && !calmNoteIntent(intent, calm)}
                 title={title}
                 key={title || index}
                 opaque={false}

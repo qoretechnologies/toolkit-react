@@ -1,7 +1,7 @@
 import { ReqoreUIProvider, useReqoreTheme } from '@qoretechnologies/reqore';
 import { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useRef, useState } from 'react';
-import { expect, fn, waitFor } from 'storybook/test';
+import { expect, fn, userEvent, waitFor } from 'storybook/test';
 import {
   _testsClickText,
   _testsWaitForText,
@@ -438,7 +438,7 @@ export const Calm: Story = {
     docs: {
       description: {
         story:
-          'The default appearance (calm) over the same filled form, with no `appearance` passed: the sections are plain panels on the theme’s panel surface with label/value rows split by hairlines, labels gray, group headings in sentence case, the count a quiet number, no dot on a healthy row, No as a word, and a short meter whose done part is gray.',
+          'The default appearance (calm) over the same filled form, with no `appearance` passed: the sections are plain panels on the theme’s panel surface with label/value rows split by hairlines, labels gray, group headings in sentence case, the count a quiet number, help text on the panel surface, no dot on a healthy row, No as a word, and a short meter whose done part is gray.',
       },
     },
   },
@@ -498,7 +498,7 @@ export const Calm: Story = {
     // A note that only informs is not blue.
     const note = row('lang')!.querySelector<HTMLElement>('.options-readfirst-info-panel .reqore-message')!;
     expect(note).toBeTruthy();
-    expect(isGrey(getComputedStyle(note).backgroundColor)).toBe(true);
+    expect(getComputedStyle(note).backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(isGrey(getComputedStyle(note).borderTopColor)).toBe(true);
 
     // Yes/No is a word, not a colored chip.
@@ -729,6 +729,26 @@ export const CalmNewForm: Story = {
     expect(line).toContain('2 to fill in');
     expect(box('attention')!.querySelector('.options-readfirst-group-dot')).toBeTruthy();
     await waitFor(() => expect(isAmber(getComputedStyle(word()).color)).toBe(true));
+  },
+};
+
+export const RequiredEditorsOpenTogether: Story = {
+  args: { value: newFormValue, expandRequiredFields: true, expandMode: 'multi' },
+  parameters: {
+    docs: { description: { story:
+      'A new form opens the controls for its required fields together. A reader can finish one field and keep editing the others.' } },
+  },
+  play: async ({ canvasElement }) => {
+    const editor = (name: string) => canvasElement.querySelector(
+      `[data-field="${name}"] .options-readfirst-done`
+    );
+    await waitFor(() => {
+      expect(editor('display_name')).toBeVisible();
+      expect(editor('version')).toBeVisible();
+    });
+    await userEvent.click(editor('version')!);
+    await waitFor(() => expect(editor('version')).toBeNull());
+    expect(editor('display_name')).toBeVisible();
   },
 };
 

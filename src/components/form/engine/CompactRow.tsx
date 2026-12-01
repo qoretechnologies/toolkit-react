@@ -1692,6 +1692,7 @@ export const CompactRow = memo(
         flat
         // Calm: a note that only informs takes no colour (`calmNoteIntent`).
         intent={calmNoteIntent(m.intent, calm) as never}
+        minimal={calm && !calmNoteIntent(m.intent, calm)}
         title={m.title}
         style={{ marginBottom: 8 }}
       >
