@@ -228,7 +228,22 @@ export const CompactToolbar = memo((reqoreProps: Partial<IReqoreControlGroupProp
           answer. */}
       {parts.completion && (completion.total || completion.shown) && !readOnly ?
         <StyledCompletion className='options-readfirst-completion' $calm={calm}>
-          <StyledCompletionLine>
+          {parts.completion === 'concise' ?
+            attentionCount ?
+              <StyledAttentionLink
+                $color={attentionFaultCount ? (calm ? cWarning : inks.warning) : cQuiet}
+                {...attentionToggleProps}
+              >
+                {attentionFaultCount ?
+                  feWords.itemsToCheck(attentionCount)
+                : feWords.requiredFieldsLeft(attentionCount)}
+              </StyledAttentionLink>
+            : <StyledSummary className='options-readfirst-status' $color={cText}>
+                {invalidCount ?
+                  (readinessLabels?.incomplete ?? feWords.incomplete)
+                : (readinessLabels?.complete ?? feWords.ready)}
+              </StyledSummary>
+          : <StyledCompletionLine>
             <StyledSummary
               className='options-readfirst-status'
               // Calm: the word in the text colour. "Ready" is not a healthy
@@ -291,8 +306,8 @@ export const CompactToolbar = memo((reqoreProps: Partial<IReqoreControlGroupProp
                 · {completion.pct}%
               </StyledSummary>
             : <StyledPct className='options-readfirst-pct'>{completion.pct}%</StyledPct>}
-          </StyledCompletionLine>
-          {completion.total ?
+          </StyledCompletionLine>}
+          {completion.total && parts.completion !== 'concise' ?
             <StyledMeter
               className='options-readfirst-completion-bar'
               $set={setPct}

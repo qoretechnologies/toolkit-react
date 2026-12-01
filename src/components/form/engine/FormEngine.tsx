@@ -205,8 +205,8 @@ export type TFormEngineBoxKey = 'attention' | 'set' | 'optional';
 
 /** Which parts of the compact toolbar to render — see `compactToolbar`. */
 export interface IFormEngineToolbarParts {
-  /** The "Ready / 4 of 6 set / 67%" line and its meter. */
-  completion?: boolean;
+  /** Show the completion meter, or use one short, actionable summary without a meter. */
+  completion?: boolean | 'concise';
   /** The "Filter fields…" input. */
   search?: boolean;
   /** The field-picker dropdown (add optional fields, reset, revert). */

@@ -293,6 +293,8 @@ export interface IFormEngineLabels {
    * said apart from `needAttention` and in the quiet colour.
    */
   toFillIn: (count: number) => string;
+  requiredFieldsLeft: (count: number) => string;
+  itemsToCheck: (count: number) => string;
   /** The same count where it is not a link: after `needAttention` on the line, and in a list item's header. */
   toFillInCount: (count: number) => string;
   /** `needAttention` where it is not a link: a calm list item's header, which says what its fields still need. */
@@ -749,6 +751,8 @@ export const DEFAULT_REQRAFT_LABELS: IReqraftLabels = {
     ready: 'Ready',
     needAttention: (count) => `${count} need attention →`,
     setOfTotal: (set, total) => `${set}/${total} set`,
+    requiredFieldsLeft: (count) => `${count} required ${count === 1 ? 'field' : 'fields'} left`,
+    itemsToCheck: (count) => `${count} ${count === 1 ? 'item' : 'items'} to check`,
     toFillIn: (count) => `${count} to fill in →`,
     toFillInCount: (count) => `${count} to fill in`,
     needAttentionCount: (count) => `${count} need attention`,

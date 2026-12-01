@@ -964,7 +964,7 @@ export const StyledGroupBody = styled.div<{
      It spans both content columns because it has no label/value split, and it
      drops the inter-row hairline (the ::after rule) since it always sits last. */
   .readfirst-more-row {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     border: 1px dashed ${({ $moreBorder }) => $moreBorder};
     background: transparent;
     width: 100%;
@@ -1138,7 +1138,7 @@ export const StyledGroupBody = styled.div<{
     grid-column: 2;
     grid-row: 1;
   }
-  &.readfirst-narrow .readfirst-row > :nth-child(2) {
+  &.readfirst-narrow .readfirst-row:not(.readfirst-more-row) > :nth-child(2) {
     grid-column: 1 / -1;
     grid-row: 2;
   }
@@ -1167,7 +1167,7 @@ export const StyledGroupBody = styled.div<{
     right: 10px;
     height: 22px;
   }
-  &.readfirst-narrow .readfirst-row:not(.readfirst-row-editing) > :nth-child(1) {
+  &.readfirst-narrow .readfirst-row:not(.readfirst-row-editing, .readfirst-more-row) > :nth-child(1) {
     padding-right: 46px;
   }
 
@@ -1211,7 +1211,7 @@ export const StyledGroupBody = styled.div<{
   }
   /* Narrow stacks label-over-value: the value sits on the line below the label,
      slightly indented under it, so it reads as the label's. */
-  &.readfirst-narrow .readfirst-row > :nth-child(2) {
+  &.readfirst-narrow .readfirst-row:not(.readfirst-more-row) > :nth-child(2) {
     padding-left: ${COMPACT_STACKED_VALUE_INDENT}px;
   }
   &.readfirst-narrow > *:not(.options-readfirst-card)${NOT_PLACE}::before,

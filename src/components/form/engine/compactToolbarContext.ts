@@ -1,4 +1,5 @@
 import React from 'react';
+import type { IFormEngineToolbarParts } from './FormEngine';
 import { createContext } from 'use-context-selector';
 
 /** Compact field sort modes (Fields menu → "Sort by"). 'schema' keeps the
@@ -37,13 +38,7 @@ export interface ICompactToolbarContext {
   readOnly?: boolean;
   /** Which parts to render, already resolved from the engine's `compactToolbar`
    *  prop — every key present, no undefined to re-default here. */
-  parts: {
-    completion: boolean;
-    search: boolean;
-    fields: boolean;
-    help: boolean;
-  };
-  // Completion meter
+  parts: Required<IFormEngineToolbarParts>;
   invalidCount: number;
   attentionCount: number;
   /** How many of `attentionCount` are faults (invalid, or a required field the person
