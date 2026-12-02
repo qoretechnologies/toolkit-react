@@ -76,21 +76,29 @@ export const ActiveMenuItemIntent: Story = {
   },
 };
 
-/** The mock menu with every item a transparent line, as an app's sidebar draws its rows. */
+/**
+ * The mock menu with every item a transparent line that says nothing of `minimal`, as an app's sidebar
+ * draws its rows: each then takes the menu's own `minimal`.
+ */
 const transparentItems = (items: TReqraftMenu): TReqraftMenu =>
-  items.map((item) =>
-    'divider' in item ? item
-    : {
-        ...item,
-        transparent: true,
-        ...('submenu' in item && item.submenu ? { submenu: transparentItems(item.submenu) } : {}),
-      }
-  ) as TReqraftMenu;
+  items.map((item) => {
+    if ('divider' in item) {
+      return item;
+    }
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { minimal, ...rest } = item;
+    return {
+      ...rest,
+      transparent: true,
+      ...('submenu' in item && item.submenu ? { submenu: transparentItems(item.submenu) } : {}),
+    };
+  }) as TReqraftMenu;
 
 export const ActiveMenuItemEffect: Story = {
   args: {
     path: '/Interfaces/mapper',
-    // transparent rows, as an app's sidebar draws them: the current one still draws its fill
+    // transparent rows that take the menu's minimal, as an app's sidebar draws them: the current one
+    // still draws its fill, solid
     menu: transparentItems(typedMenu),
     activeItemEffect: {
       gradient: { colors: { 0: '#f2f2f2', 100: '#f2f2f2' }, direction: 'to bottom' },
@@ -101,7 +109,7 @@ export const ActiveMenuItemEffect: Story = {
     docs: {
       description: {
         story:
-          'Renders ReqraftMenu with the /Interfaces/mapper path and an activeItemEffect of a solid light fill with dark words: the active entry is drawn in that look, the one its app marks "here" with elsewhere, instead of an intent tint, and its icon takes the words\' color. The rows are transparent lines, as an app\'s sidebar draws them, and the active one still draws its fill.',
+          'Renders ReqraftMenu with the /Interfaces/mapper path and an activeItemEffect of a solid light fill with dark words: the active entry is drawn in that look, the one its app marks "here" with elsewhere, instead of an intent tint, and its icon takes the words\' color. The rows are transparent lines that take the menu\'s minimal look, as an app\'s sidebar draws them, and the active one still draws its fill, solid.',
       },
     },
   },
@@ -114,6 +122,8 @@ export const ActiveMenuItemEffect: Story = {
       );
       // one entry, the active one, wears the look
       expect(filled).toHaveLength(1);
+      // solid: a minimal row draws the effect at a quarter of its strength, a faint wash
+      expect(getComputedStyle(filled[0]).backgroundImage).not.toContain('rgba(');
       expect(getComputedStyle(filled[0]).color).toBe('rgb(17, 17, 17)');
     });
   },
