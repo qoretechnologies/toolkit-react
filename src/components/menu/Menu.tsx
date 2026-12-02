@@ -143,6 +143,10 @@ export const ReqraftMenuItem = ({
         : `${activeIntent}:lighten:10`
       }
       {...itemProps}
+      // The current item drawn in `activeEffect` draws its fill even when its items are transparent
+      // lines: a transparent item draws no background, so the effect's fill was dropped and its words,
+      // set for that fill, sat on the menu's own dark surface.
+      {...(isActive && activeEffect ? { transparent: false } : {})}
     />
   );
 };

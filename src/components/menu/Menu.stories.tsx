@@ -76,10 +76,22 @@ export const ActiveMenuItemIntent: Story = {
   },
 };
 
+/** The mock menu with every item a transparent line, as an app's sidebar draws its rows. */
+const transparentItems = (items: TReqraftMenu): TReqraftMenu =>
+  items.map((item) =>
+    'divider' in item ? item
+    : {
+        ...item,
+        transparent: true,
+        ...('submenu' in item && item.submenu ? { submenu: transparentItems(item.submenu) } : {}),
+      }
+  ) as TReqraftMenu;
+
 export const ActiveMenuItemEffect: Story = {
   args: {
     path: '/Interfaces/mapper',
-    menu: typedMenu,
+    // transparent rows, as an app's sidebar draws them: the current one still draws its fill
+    menu: transparentItems(typedMenu),
     activeItemEffect: {
       gradient: { colors: { 0: '#f2f2f2', 100: '#f2f2f2' }, direction: 'to bottom' },
       color: '#111111',
@@ -89,7 +101,7 @@ export const ActiveMenuItemEffect: Story = {
     docs: {
       description: {
         story:
-          'Renders ReqraftMenu with the /Interfaces/mapper path and an activeItemEffect of a solid light fill with dark words: the active entry is drawn in that look, the one its app marks "here" with elsewhere, instead of an intent tint, and its icon takes the words\' color.',
+          'Renders ReqraftMenu with the /Interfaces/mapper path and an activeItemEffect of a solid light fill with dark words: the active entry is drawn in that look, the one its app marks "here" with elsewhere, instead of an intent tint, and its icon takes the words\' color. The rows are transparent lines, as an app\'s sidebar draws them, and the active one still draws its fill.',
       },
     },
   },
