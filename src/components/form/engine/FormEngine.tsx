@@ -333,6 +333,15 @@ const getAbsorbingHosts = (options: IOptionsSchema | undefined): Record<string, 
   return absorbedBy;
 };
 
+/** Whether the defaults note can describe the value. Expressions and structured values need their editor. */
+const holdsScalarDefault = (schema?: TQorusFormFieldSchema, field?: IQorusFormField): boolean => {
+  const fallback = getDefaultValue(schema);
+  return !!field &&
+    !(field as { is_expression?: boolean }).is_expression &&
+    fallback !== undefined && fallback !== null && fallback !== '' &&
+    typeof fallback !== 'object' && isEqual(field.value, fallback);
+};
+
 const NO_INHERITED_SCOPE: Record<string, unknown> = Object.freeze({});
 
 /**
@@ -3511,9 +3520,21 @@ const FormEngineImpl = ({
       );
     });
     if (!arrived.length) return;
-    arrived.forEach((name) => openedRequiredNames.current.add(name));
-    setExpandedOptions((current) => [...current, ...arrived.filter((name) => !current.includes(name))]);
-  }, [expandRequiredFields, compact, readOnly, schemaInForce, availableOptions, options, dependencyLockedNames, setExpandedOptions]);
+    const rows = new Set<string>();
+    for (const name of arrived) {
+      openedRequiredNames.current.add(name);
+      const host = absorbingHosts[name];
+      // An absorbed field has no row to open. Keep its untouched scalar default in
+      // the defaults note; when it needs an editor, open the row that actually holds it.
+      const field = (availableOptions as TQorusForm)[name];
+      if (host && holdsScalarDefault(options[name], field)) continue;
+      rows.add(host ?? name);
+    }
+    setExpandedOptions((current) => {
+      const additions = Array.from(rows).filter((name) => !current.includes(name));
+      return additions.length ? [...current, ...additions] : current;
+    });
+  }, [expandRequiredFields, compact, readOnly, schemaInForce, availableOptions, options, dependencyLockedNames, absorbingHosts, setExpandedOptions]);
 
   // --- Rows that stay open (opt-in) ----------------------------------------
   // Opened before the form paints, as soon as the schema holds them (it can arrive in pieces), and kept open by
@@ -4858,20 +4879,7 @@ const FormEngineImpl = ({
       ) {
         return false;
       }
-      const fallback = getDefaultValue(schema);
-      const field = availableOptions?.[name] as IQorusFormField | undefined;
-      if (fallback === undefined || fallback === null || fallback === '' || !field) {
-        return false;
-      }
-      if ((field as { is_expression?: boolean }).is_expression) {
-        return false;
-      }
-      /* A plain value only (text, a number, yes / no, a choice): "Uses 3 fields for Connection" would say
-         nothing that a hash or a list's own row does not say better. */
-      if (typeof fallback === 'object') {
-        return false;
-      }
-      return isEqual(field.value, fallback);
+      return holdsScalarDefault(schema, availableOptions?.[name] as IQorusFormField | undefined);
     };
     groupKeys.forEach((groupName) => {
       grouped[groupName].forEach((entry) => {

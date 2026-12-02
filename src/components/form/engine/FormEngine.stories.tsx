@@ -2220,12 +2220,14 @@ export const AnAbsorbedDefaultIsChangedInTheRowThatHoldsIt: Story = {
     docs: {
       description: {
         story:
-          'A code field that absorbs its Language, on a new form where the language holds its default: the line under the form says "Uses Qore for Language" with a Change. Language has no row of its own (it is chosen in the Source Code row), so Change opens the Source Code row, where the language control is. It used to open nothing.',
+          'A form opens its required editors automatically. A code field absorbs the required Language, which holds its default: the line under the form says "Uses Qore for Language" with a Change. Language has no row of its own (it is chosen in the Source Code row), so Change opens the Source Code row, where the language control is. It used to open nothing.',
       },
     },
   },
   args: {
     compact: true,
+    expandRequiredFields: true,
+    appearance: 'calm',
     minColumnWidth: '360px',
     componentOverrides: { 'code-editor': CodeEditorStandinNoSyntax },
     value: {
@@ -2237,6 +2239,7 @@ export const AnAbsorbedDefaultIsChangedInTheRowThatHoldsIt: Story = {
         type: 'string',
         ui_type: 'string',
         display_name: 'Language',
+        required: true,
         default_value: 'qore',
         allowed_values: [
           { display_name: 'Qore', value: { type: 'string', value: 'qore' }, image: qoreLogo },
