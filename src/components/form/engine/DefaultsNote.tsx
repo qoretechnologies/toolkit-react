@@ -15,14 +15,18 @@ export interface IDefaultField {
   choice: boolean;
   /** What the schema says of its default (`default_value_desc`): "Falls back to 30 seconds when unset." */
   description?: string;
+  /** A yes/no field's value: the note then says it as a statement ("Enabled", "Not enabled"). */
+  yesNo?: boolean;
 }
 
 /**
  * What is said of a field that holds its default: "Uses Qore for Language", or "Uses 30 for Timeout — Falls back to
  * …". The field is always named, a choice's too: "Uses Session (fresh each time)" never said which field it was about.
+ * A yes/no field is a statement about the field, "Enabled" or "Not enabled": "Uses Yes for Enabled?" read as a
+ * fragment.
  */
-export const defaultNoteText = ({ label, value, description }: IDefaultField): string => {
-  const uses = reqraftLabels().formEngine.usesDefault(value, label);
+export const defaultNoteText = ({ label, value, description, yesNo }: IDefaultField): string => {
+  const uses = reqraftLabels().formEngine.usesDefault(value, label, yesNo);
 
   return description ? `${uses} — ${description}` : uses;
 };

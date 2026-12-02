@@ -122,3 +122,34 @@ export const ADefaultIsSaidOnAFormThatIsOnlyRead: Story = {
     expect(note('lang')!.querySelector('.form-default-change')).toBeNull();
   },
 };
+
+const CONNECTION: IQorusFormSchema = {
+  name: { type: 'string', display_name: 'Name', required: true },
+  enabled: { type: 'bool', display_name: 'Enabled?', default_value: true } as never,
+  monitor: { type: 'bool', display_name: 'Monitored?', default_value: false } as never,
+};
+
+export const AYesNoDefaultIsAStatement: Story = {
+  args: {
+    options: CONNECTION,
+    value: {
+      name: { type: 'string', value: 'warehouse' },
+      enabled: { type: 'bool', value: true },
+      monitor: { type: 'bool', value: false },
+    } as unknown as IOptions,
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A connection whose two yes/no fields hold their defaults, untouched: under the form they read as statements, "Enabled · Change" and "Not monitored · Change", never "Uses Yes for Enabled?".',
+      },
+    },
+  },
+  play: async () => {
+    await waitFor(() => expect(note('enabled')?.textContent).toMatch(/^Enabled/));
+    expect(note('enabled')?.textContent).not.toMatch(/Uses|Yes|\?/);
+    expect(note('monitor')?.textContent).toMatch(/^Not monitored/);
+    expect(note('monitor')?.textContent).not.toMatch(/Uses|No\b|\?/);
+  },
+};

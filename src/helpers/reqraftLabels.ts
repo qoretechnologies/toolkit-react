@@ -325,8 +325,9 @@ export interface IFormEngineLabels {
   oneOfRequired: string;
   nothingSet: string;
   /** A field that holds its default, which nobody set: "Uses Qore", or "Uses 30 for Timeout" where the value does
-   *  not name itself. */
-  usesDefault: (value: string, label?: string) => string;
+   *  not name itself. A yes/no field (`yesNo`, its value) is said as a statement about it: "Enabled", "Not enabled",
+   *  never "Uses Yes for Enabled?". */
+  usesDefault: (value: string, label?: string, yesNo?: boolean) => string;
   /** Opens a field that holds its default, to change it. */
   changeDefault: string;
   /** The same, named for a screen reader: "Change Language". */
@@ -492,6 +493,13 @@ export const formatCount = (count: number): string => {
 };
 
 /** The English words: what a host gets for any word it does not give. */
+/** A yes/no field's label as a statement: its question mark dropped ("Enabled?" → "Enabled"). */
+const yesNoStatement = (label: string): string => label.trim().replace(/\s*\?$/, '');
+
+/** The first word in lower case, unless it is an acronym ("Enabled" → "enabled", "SSL only" stays). */
+const lowerFirstWord = (text: string): string =>
+  /^[A-Z][a-z]/.test(text) ? `${text[0].toLowerCase()}${text.slice(1)}` : text;
+
 export const DEFAULT_REQRAFT_LABELS: IReqraftLabels = {
   templateList: DEFAULT_TEMPLATE_LIST_LABELS,
   templatePicker: DEFAULT_TEMPLATE_PICKER_LABELS,
@@ -781,7 +789,13 @@ export const DEFAULT_REQRAFT_LABELS: IReqraftLabels = {
     boxPending: 'To fill in',
     oneOfRequired: 'One of the below is required',
     nothingSet: 'Nothing is set.',
-    usesDefault: (value, label) => (label ? `Uses ${value} for ${label}` : `Uses ${value}`),
+    usesDefault: (value, label, yesNo) =>
+      label && yesNo !== undefined ?
+        yesNo ?
+          yesNoStatement(label)
+        : `Not ${lowerFirstWord(yesNoStatement(label))}`
+      : label ? `Uses ${value} for ${label}`
+      : `Uses ${value}`,
     changeDefault: 'Change',
     changeDefaultLabel: (label) => `Change ${label}`,
     noFieldsMatch: 'No fields match the current filters.',

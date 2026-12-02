@@ -189,6 +189,7 @@ import {
   shouldAutoCollapseCompactOption,
   isUnsetSchemaHash,
   formatOptionValue,
+  defaultYesNo,
 } from './readFirst';
 import {
   OpenBoxMark,
@@ -5689,6 +5690,11 @@ const FormEngineImpl = ({
                         ),
                       choice: !!(options?.[name]?.allowed_values as unknown[] | undefined)?.length,
                       description: options?.[name]?.default_value_desc as string | undefined,
+                      // a yes/no field is said as a statement ("Enabled"), not "Uses Yes for Enabled?"
+                      yesNo: defaultYesNo(
+                        availableOptions?.[name] as IQorusFormField | undefined,
+                        options?.[name]
+                      ),
                     }))}
                     color={cMuted}
                     onChange={readOnly ? undefined : changeDefault}
