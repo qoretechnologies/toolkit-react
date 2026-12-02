@@ -128,7 +128,11 @@ export const StyledCompactPanel = styled(ReqorePanel)<{
   $letPin?: boolean;
   /** True when a narrow form's header carries a consumer's label, icon or
    *  actions beside the toolbar, which then has to take a line of its own. */
-  $stackHeader?: boolean;
+  /**
+   * A narrow header the consumer dressed: `stack` (a label or an icon: the toolbar takes a line of
+   * its own under it), or `toolbarLine` (actions alone: they end the toolbar's line).
+   */
+  $headerShape?: 'stack' | 'toolbarLine';
   /** Calm appearance: the panel is transparent, so the pinned toolbar paints
    *  `$headerBg` itself (see below). */
   $calm?: boolean;
@@ -174,9 +178,43 @@ export const StyledCompactPanel = styled(ReqorePanel)<{
      is as wide as the form, so at phone width the label was squeezed to
      nothing and the consumer's own action was pushed past the panel's edge and
      clipped. Flattening the action group (\`display: contents\`) lets its
-     members wrap with the label, and \`order\` moves the toolbar after them. */
-  ${({ $stackHeader }) =>
-    $stackHeader ?
+     members wrap with the label, and \`order\` moves the toolbar after them.
+
+     With actions and no label or icon there is nothing for them to share the
+     first line with: stacked, each was alone on a line above the search (a lone
+     refresh button over "Filter fields…"). They end the toolbar's line instead,
+     and the toolbar gives them the room. */
+  ${({ $headerShape }) =>
+    $headerShape === 'toolbarLine' ?
+      css`
+        /* the action group is flattened, as for \`stack\`, so its members order on the header's
+           own line: the toolbar first and growing, the host's actions after it; and the search is
+           the toolbar's last line (a readiness line may sit above it), so the actions end that
+           line rather than the middle of the toolbar */
+        && > .reqore-panel-title {
+          flex-wrap: nowrap;
+          align-items: flex-end;
+        }
+        && > .reqore-panel-title > .reqore-panel-title-header {
+          flex: 0 0 auto;
+        }
+        && > .reqore-panel-title > .reqore-control-group {
+          display: contents;
+        }
+        && > .reqore-panel-title > .reqore-control-group > * {
+          order: 1;
+          flex: 0 0 auto;
+          align-self: flex-end;
+        }
+        && > .reqore-panel-title .options-readfirst-toolbar {
+          order: 0;
+          flex: 1 1 0;
+          min-width: 0;
+        }
+      `
+    : ''}
+  ${({ $headerShape }) =>
+    $headerShape === 'stack' ?
       css`
         && > .reqore-panel-title {
           flex-wrap: wrap;

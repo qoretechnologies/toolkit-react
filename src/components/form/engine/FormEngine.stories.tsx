@@ -4298,6 +4298,92 @@ export const CompactWithPanelPropsNarrow: Story = {
   },
 };
 
+/**
+ * A narrow header dressed with actions alone (a side panel's Refresh): the action ends the
+ * toolbar's line, beside the search, never alone on a line of its own above it.
+ */
+const assertActionsEndTheToolbarLine = async (canvasElement: HTMLElement) => {
+  await _testsWaitForText('order-fulfilment');
+  const form = canvasElement.querySelector<HTMLElement>('.options-readfirst-scroll')!;
+  await waitFor(() => expect(form.querySelector('.readfirst-narrow')).toBeTruthy());
+  const refresh = await waitFor(() => {
+    const button = canvasElement.querySelector<HTMLElement>('[aria-label="Refresh options"]');
+    expect(button, 'the host action').toBeTruthy();
+    return button!;
+  });
+  const search = form.querySelector<HTMLElement>('.options-readfirst-toolbar input')!;
+  expect(search, 'the search').toBeTruthy();
+  const middle = (element: HTMLElement) => {
+    const rect = element.getBoundingClientRect();
+    return rect.top + rect.height / 2;
+  };
+  // one line: the action's middle within a few pixels of the search's
+  expect(Math.abs(middle(refresh) - middle(search)), 'the action is on the search line').toBeLessThan(
+    8
+  );
+  expect(refresh.getBoundingClientRect().left, 'after the search').toBeGreaterThan(
+    search.getBoundingClientRect().right - 1
+  );
+  const formRect = form.getBoundingClientRect();
+  expect(refresh.getBoundingClientRect().right, 'inside the form').toBeLessThanOrEqual(
+    formRect.right + 1
+  );
+  expect(search.getBoundingClientRect().width, 'the search keeps its room').toBeGreaterThan(150);
+  expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth + 1);
+};
+
+export const CompactWithPanelActionsOnlyNarrow: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "A compact form in a 480px side panel whose host adds one header action (Refresh options) and no label: the action ends the toolbar's line, beside the search and its help button, instead of sitting alone on a line above them.",
+      },
+    },
+  },
+  args: {
+    ...Compact.args,
+    compactPanelProps: {
+      actions: [{ icon: 'RefreshLine', tooltip: 'Refresh options', 'aria-label': 'Refresh options' }],
+    },
+  },
+  decorators: [
+    (StoryComponent: React.ComponentType) => (
+      <div style={{ maxWidth: 480, margin: '0 auto', border: '1px dashed #ffffff22' }}>
+        <StoryComponent />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await assertActionsEndTheToolbarLine(canvasElement);
+  },
+};
+
+export const CompactWithPanelActionsOnlyPhone: Story = {
+  ...CompactWithPanelActionsOnlyNarrow,
+  decorators: [],
+  parameters: {
+    qlip: { viewport: { width: 390, height: 844 } },
+    docs: {
+      description: {
+        story:
+          "The same form on a 390px phone: the host's Refresh options ends the toolbar's line beside the search, and nothing scrolls sideways.",
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await _testsWithViewport(390, 844, async (narrowed) => {
+      await _testsWaitForText('order-fulfilment');
+      if (narrowed) {
+        await assertActionsEndTheToolbarLine(canvasElement);
+        expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+          document.documentElement.clientWidth
+        );
+      }
+    });
+  },
+};
+
 const revealOutside = fn();
 
 export const CompactOutsideAttention: Story = {
