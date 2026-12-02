@@ -100,6 +100,7 @@ import {
   isFixedCompactAllowedValueOption,
   isNamedValuesField,
   isOptionValueEmpty,
+  isUnsetSchemaHash,
   optionHasImages,
   getExpressionAst,
   markdownToProse,
@@ -268,6 +269,8 @@ export const CompactRow = memo(
     optionName,
     optionField,
     hidden = false,
+    stackedEditors,
+    valid,
     clustered = false,
     clusterFirst = false,
     clusterLast = false,
@@ -276,6 +279,8 @@ export const CompactRow = memo(
     optionName: string;
     optionField: IQorusFormField;
     hidden?: boolean;
+    stackedEditors: boolean;
+    valid: boolean;
     /** Siblings this row renders inside its own container instead of leaving
      *  them a row each — declared by the schema's `absorb_fields`. The pair it
      *  exists for is a code editor and its language: one decision, so one
@@ -1138,7 +1143,7 @@ export const CompactRow = memo(
     /* Open as a card, a long body keeps its heading on screen (`cardHeaderPin.ts`). */
     const cardPin = useCardHeaderPin(
       rowRef,
-      !!stickyCardHeaders && isExpanded && (!readOnly || readOnlyOpens) && !inlineEditable,
+      !!stickyCardHeaders && isExpanded && (!readOnly || readOnlyOpens) && (!inlineEditable || stackedEditors),
       stickyHostOffset
     );
     React.useEffect(() => {
@@ -1478,26 +1483,6 @@ export const CompactRow = memo(
       !editEntryValue.current ||
       isEqual(editEntryValue.current.value, originalValue.current?.[optionName]?.value);
     const editRowRevertButton = openedWithFormLoadValue ? null : revertButton;
-    const closeExpandedFieldButton = alwaysOpen ? null : (
-      <ReqoreButton
-        className='options-readfirst-done'
-        size='small'
-        // Calm: a neutral button. Closing a field is not a healthy figure and
-        // not the page's one primary action, so it takes neither colour.
-        intent={!isPassiveCloseAction && !calm ? 'success' : undefined}
-        flat={isPassiveCloseAction}
-        minimal={isPassiveCloseAction}
-        fixed
-        icon={isPassiveCloseAction ? 'CloseLine' : 'CheckLine'}
-        aria-label={isPassiveCloseAction ? feWords.closeField : feWords.done}
-        tooltip={isPassiveCloseAction ? feWords.closeField : feWords.done}
-        onClick={() => {
-          // what was typed inside the field's pause reaches the form before the row closes
-          pendingEdits.flush();
-          collapseOption(optionName);
-        }}
-      />
-    );
 
     // Info tiers: Tier 1 (danger/warning + dependency hints) must be visible
     // without interaction; Tier 2 (info/success, default notes) sits behind ⓘ.
@@ -1524,16 +1509,19 @@ export const CompactRow = memo(
     };
     const schemaMessages: TInfoMsg[] =
       infoActive ?
-        (getShownSchemaMessages((schema as any)?.messages as any[], availableOptions, options).map(
-          (m) => ({
-            intent: m.intent,
-            title: m.title,
-            content: m.content,
-            details: (m as { details?: string }).details,
-            detailsName: (m as { detailsName?: string }).detailsName,
-            attention: (m as { attention?: boolean }).attention,
-          })
-        ) as TInfoMsg[])
+        (getShownSchemaMessages(
+          schema?.messages,
+          availableOptions,
+          options,
+          stackedEditors && !!schema?.short_desc
+        ).map((m) => ({
+          intent: m.intent,
+          title: m.title,
+          content: m.content,
+          details: (m as { details?: string }).details,
+          detailsName: (m as { detailsName?: string }).detailsName,
+          attention: (m as { attention?: boolean }).attention,
+        })) as TInfoMsg[])
       : [];
     // A row states what is wrong with what it holds, read-only or not: "This
     // field is required" under an empty required field, a value that is not a
@@ -1594,6 +1582,32 @@ export const CompactRow = memo(
       allMsgs.some((m) => m.intent === 'danger') ? 'danger'
       : allMsgs.some((m) => m.intent === 'warning') ? 'warning'
       : undefined;
+    const filledAndValid =
+      valid && worstIntent !== 'danger' &&
+      !isOptionValueEmpty(optionField?.value) &&
+      !isUnsetSchemaHash(optionField?.value, schema);
+    const showCheck = !isPassiveCloseAction && (!calm || filledAndValid);
+    const closeLabel = showCheck ? feWords.done : feWords.closeField;
+    const closeExpandedFieldButton = alwaysOpen ? null : (
+      <ReqoreButton
+        className='options-readfirst-done'
+        size='small'
+        // Calm: a neutral button. Closing a field is not a healthy figure and
+        // not the page's one primary action, so it takes neither colour.
+        intent={!isPassiveCloseAction && !calm ? 'success' : undefined}
+        flat={!showCheck}
+        minimal={!showCheck}
+        fixed
+        icon={isPassiveCloseAction ? 'CloseLine' : showCheck ? 'CheckLine' : 'ArrowUpSLine'}
+        aria-label={closeLabel}
+        tooltip={closeLabel}
+        onClick={() => {
+          // what was typed inside the field's pause reaches the form before the row closes
+          pendingEdits.flush();
+          collapseOption(optionName);
+        }}
+      />
+    );
     const intentColor =
       worstIntent === 'danger' ? cDanger
       : worstIntent === 'warning' ? cWarning
@@ -1851,7 +1865,7 @@ export const CompactRow = memo(
       : null;
 
     if (isExpanded && (!readOnly || readOnlyOpens)) {
-      if (inlineEditable) {
+      if (inlineEditable && !stackedEditors) {
         // closing the row by its label keeps what was typed, as Done does
         const collapse = () => {
           pendingEdits.flush();
@@ -2076,13 +2090,15 @@ export const CompactRow = memo(
         >
           <div
             className='options-readfirst-card-header'
+            data-stacked={stackedEditors || undefined}
             style={{
-              display: 'flex',
-              // a heading of one line is centred on the card's actions; one with a description or tags under
-              // its name lines up by its top (centered, a taller heading's name sat above the buttons)
-              alignItems: schema?.short_desc || cardTags.length ? 'flex-start' : 'center',
-              justifyContent: 'space-between',
-              gap: 12,
+              // The stacked header lays the description across both columns below the name and actions.
+              ...(!stackedEditors && {
+                display: 'flex',
+                alignItems: schema?.short_desc || cardTags.length ? 'flex-start' : 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+              }),
               /* Pinned, the heading paints the card as it looks at rest, its tint over an opaque surface, so the
                  body scrolls out of sight under it, and its surface reaches over the card's gap under it, so the
                  rows go under a margin rather than right under its words. Padding the margin takes back, so it keeps
@@ -2149,8 +2165,13 @@ export const CompactRow = memo(
                 )}
               </StyledCardLabel>
               {schema?.short_desc ?
-                <ReqoreP size='small' effect={{ opacity: 0.6 }} style={{ marginTop: 2 }}>
-                  {schema.short_desc}
+                <ReqoreP
+                  className='options-readfirst-card-desc'
+                  size='small'
+                  effect={{ opacity: rowInks.descOpacity }}
+                  style={{ marginTop: 2 }}
+                >
+                  {markdownToProse(schema.short_desc)}
                 </ReqoreP>
               : null}
               {cardTags.length ?
@@ -2254,15 +2275,17 @@ export const CompactRow = memo(
                   longDescriptionShownByDefault
                 />
               : null}
-              <RowMenuContext.Provider value={rowMenu}>
-                <PendingEditsContext.Provider value={pendingEdits}>
-                  {/* The card's header names the field, as the inline row's label does: a choice group under it
-                      does not say its name again ("Language:" under "Language"). */}
-                  <RowLabelledContext.Provider value>
-                    {renderOption(optionName, optionField)}
-                  </RowLabelledContext.Provider>
-                </PendingEditsContext.Provider>
-              </RowMenuContext.Provider>
+              <RowOpenPickerContext.Provider value={openThePicker}>
+                <RowMenuContext.Provider value={rowMenu}>
+                  <PendingEditsContext.Provider value={pendingEdits}>
+                    {/* The card's header names the field, as the inline row's label does: a choice group under it
+                        does not say its name again ("Language:" under "Language"). */}
+                    <RowLabelledContext.Provider value>
+                      {renderOption(optionName, optionField)}
+                    </RowLabelledContext.Provider>
+                  </PendingEditsContext.Provider>
+                </RowMenuContext.Provider>
+              </RowOpenPickerContext.Provider>
             </FocusedEditing>
           </div>
         </StyledEditCard>

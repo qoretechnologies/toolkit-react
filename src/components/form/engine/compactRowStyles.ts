@@ -506,6 +506,17 @@ export const StyledEditCard = styled.div<{ $bg: string; $border: string; $calm?:
         border-radius: 8px;
       `}
 
+  > .options-readfirst-card-header[data-stacked] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 12px;
+    > :first-child { display: contents; }
+    .options-readfirst-card-label { grid-area: 1 / 1; }
+    > :last-child { grid-area: 1 / 2; }
+    .options-readfirst-card-desc, .options-readfirst-card-tags { grid-column: 1 / -1; }
+  }
+
   /* Single-value editors (operators, long-string, markdown, richtext, byte-size)
      carry the card's own "Clear value" action, so suppress the value input's
      built-in ReqoreInput clear — ReqoreInput has no prop to hide it, and a

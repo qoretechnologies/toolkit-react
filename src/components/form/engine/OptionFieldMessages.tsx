@@ -57,6 +57,11 @@ export interface IConditionalFieldMessage {
   attention?: boolean;
 }
 
+/** Plain, unconditional field documentation can accompany the description in Help. */
+export const isSupplementalFieldNote = (message: IConditionalFieldMessage & { details?: string }) =>
+  message.intent === 'info' && !!message.content && !message.title && !message.details &&
+  !message.when && !message.unless && !message.attention;
+
 /** Whether a message asks the user to act on its field: a warning, unless it says it does not. */
 export const messageDrawsAttention = (message: { intent?: string; attention?: boolean }): boolean =>
   message.intent === 'warning' && message.attention !== false;
@@ -101,8 +106,12 @@ export const isConditionalMessageShown = (
 export const getShownSchemaMessages = <T extends IConditionalFieldMessage>(
   messages: T[] | undefined,
   allOptions?: TQorusForm,
-  optionsSchema?: IQorusFormSchema
-): T[] => (messages || []).filter((m) => isConditionalMessageShown(m, allOptions, optionsSchema));
+  optionsSchema?: IQorusFormSchema,
+  supplementalNotesInHelp = false
+): T[] => (messages || []).filter((message) =>
+  !(supplementalNotesInHelp && isSupplementalFieldNote(message)) &&
+  isConditionalMessageShown(message, allOptions, optionsSchema)
+);
 
 /**
  * Name one `depends_on` entry so the reader can act on it.

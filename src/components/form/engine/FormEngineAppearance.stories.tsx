@@ -1,7 +1,7 @@
 import { ReqoreUIProvider, useReqoreTheme } from '@qoretechnologies/reqore';
 import { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useRef, useState } from 'react';
-import { expect, fn, userEvent, waitFor } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import {
   _testsClickText,
   _testsWaitForText,
@@ -465,7 +465,7 @@ export const Calm: Story = {
 
     // Sentence case everywhere, gray labels.
     expectNoUppercase('.options-readfirst-group-label');
-    expect(document.querySelector('.options-readfirst-group-label')?.textContent).toBe('Info');
+    expect(document.querySelector('.options-readfirst-group-label')?.textContent).toBe('Resources');
     const label = row('display_name')!.querySelector<HTMLElement>('.options-readfirst-label-text')!;
     const value = row('display_name')!.querySelector<HTMLElement>('.options-readfirst-valuetext')!;
     expect(getComputedStyle(label).color).not.toBe(getComputedStyle(value).color);
@@ -732,23 +732,118 @@ export const CalmNewForm: Story = {
   },
 };
 
+const deliveryNote = 'More choices appear after a value is entered.';
+const conditionalNote = 'Use the dispatch desk address for this label.';
+const guidedOptions: Record<
+  string,
+  TAppearanceField & { validation_regex?: string; validation_regex_desc?: string }
+> = {
+  title: {
+    type: 'string',
+    display_name: 'Title',
+    required: true,
+    group: 'info',
+    validation_regex: '^D',
+    validation_regex_desc: 'A title beginning with D',
+    short_desc: 'The name printed on the label.',
+  },
+  address: {
+    type: 'long-string',
+    display_name: 'Address',
+    required: true,
+    group: 'other',
+    short_desc: 'The destination for deliveries.',
+    messages: [
+      { intent: 'info', content: deliveryNote },
+      { intent: 'info', content: conditionalNote, when: ['title=Dispatch'] },
+    ],
+  },
+};
+
+const checkOpenEditors = async (canvas: HTMLElement) => {
+  const editor = (name: string) =>
+    canvas.querySelector<HTMLElement>(`[data-field="${name}"] .options-readfirst-card-header`)!;
+  await waitFor(() => expect(editor('address')).toBeVisible());
+  const bounds = (element: Element) => element.getBoundingClientRect();
+  const labels = ['title', 'address'].map((name) => {
+    const header = editor(name);
+    const label = header.querySelector('.options-readfirst-card-label')!;
+    const description = header.querySelector('.options-readfirst-card-desc')!;
+    const collapse = header.querySelector('[aria-label="Close field"]')!;
+    expect(collapse).toBeVisible();
+    expect(header.querySelector('[aria-label="Done"]')).toBeNull();
+    expect(header.parentElement!.textContent).toContain('Required');
+    expect(bounds(description).left).toBeCloseTo(bounds(label).left, 0);
+    expect(bounds(description).top).toBeGreaterThanOrEqual(bounds(label).bottom);
+    const input = within(header.parentElement!).getByRole('textbox');
+    expect(bounds(input).top).toBeGreaterThanOrEqual(bounds(description).bottom);
+    const center = (element: Element) => bounds(element).top + bounds(element).height / 2;
+    expect(Math.abs(center(collapse) - center(label))).toBeLessThanOrEqual(1);
+    return {
+      left: bounds(label).left,
+      inputLeft: bounds(input).left,
+      opacity: getComputedStyle(description).opacity,
+    };
+  });
+  expect(labels[0]).toEqual(labels[1]);
+  expect(canvas.querySelector('.options-readfirst-group-label')).toBeNull();
+  expect(canvas.textContent).not.toContain(deliveryNote);
+};
+
 export const RequiredEditorsOpenTogether: Story = {
-  args: { value: newFormValue, expandRequiredFields: true, expandMode: 'multi' },
+  args: { options: guidedOptions, value: {}, expandRequiredFields: true, expandMode: 'multi' },
   parameters: {
-    docs: { description: { story:
-      'A new form opens the controls for its required fields together. A reader can finish one field and keep editing the others.' } },
+    docs: {
+      description: {
+        story:
+          'A new form opens a short text field and a multiline address together. Their names, help and actions align. Empty required fields can be collapsed, and a completed field can be marked Done.',
+      },
+    },
   },
   play: async ({ canvasElement }) => {
-    const editor = (name: string) => canvasElement.querySelector(
-      `[data-field="${name}"] .options-readfirst-done`
+    await checkOpenEditors(canvasElement);
+    const name = canvasElement.querySelector<HTMLElement>('[data-field="title"]')!;
+    const input = within(name).getByRole('textbox');
+    await userEvent.type(input, 'x');
+    await waitFor(() => expect(name.textContent).toContain('A title beginning with D'));
+    expect(name.querySelector('[aria-label="Done"]')).toBeNull();
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Dispatch');
+    await waitFor(() => expect(name.querySelector('[aria-label="Done"]')).toBeVisible());
+    await _testsWaitForText(conditionalNote);
+    await userEvent.click(name.querySelector('[aria-label="Done"]')!);
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('[data-field="title"] .options-readfirst-card-header')
+      ).toBeNull()
     );
-    await waitFor(() => {
-      expect(editor('display_name')).toBeVisible();
-      expect(editor('version')).toBeVisible();
+    expect(
+      canvasElement.querySelector('[data-field="address"] .options-readfirst-card-header')
+    ).toBeVisible();
+  },
+};
+
+export const RequiredEditorsOnAPhone: Story = {
+  args: RequiredEditorsOpenTogether.args,
+  parameters: {
+    qlip: { viewport: { width: 390, height: 844 } },
+    docs: {
+      description: {
+        story:
+          'On a phone each input starts under its name and muted description. Additional documentation is available from the field’s Help button.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await _testsWithViewport(390, 844, async () => {
+      await checkOpenEditors(canvasElement);
+      await userEvent.click(
+        canvasElement.querySelector('[data-field="address"] .options-readfirst-help')!
+      );
+      await _testsWaitForText(deliveryNote);
+      await userEvent.keyboard('{Escape}');
+      await _testsWaitForTextToNotExist(deliveryNote);
     });
-    await userEvent.click(editor('version')!);
-    await waitFor(() => expect(editor('version')).toBeNull());
-    expect(editor('display_name')).toBeVisible();
   },
 };
 

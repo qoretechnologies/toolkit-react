@@ -1567,7 +1567,7 @@ export interface IFormEngineProps extends Omit<IReqoreCollectionProps, 'onChange
    */
   expandFirstRequired?: boolean;
 
-  /** Open editable required rows as they become available. Each row opens once and can be closed normally. */
+  /** Open editable required rows as they become available. Each opens once. In calm forms the open editors share a stacked layout. */
   expandRequiredFields?: boolean;
 
   /**
@@ -3144,6 +3144,10 @@ const FormEngineImpl = ({
   ]);
 
   const validityData = useMemo(() => getValidityData(), [getValidityData]);
+  const invalidFieldNames = useMemo(
+    () => new Set(validityData.invalidFields.map((field) => field.fieldName)),
+    [validityData]
+  );
   const optionsAreValid = validityData.isValid;
 
   useEffect(() => {
@@ -3951,6 +3955,7 @@ const FormEngineImpl = ({
 
   const getTypeForOption = useCallback((type: string) => type, []);
 
+  const stackedEditors = !!(compact && calm && expandRequiredFields);
   const renderOption = useCallback(
     (
       optionName: string,
@@ -4045,7 +4050,8 @@ const FormEngineImpl = ({
               : getShownSchemaMessages(
                   (options?.[optionName] as any)?.messages,
                   availableOptions,
-                  options
+                  options,
+                  stackedEditors && !!optionSchema?.short_desc
                 )) as {
               intent?: string;
               title?: string;
@@ -4320,6 +4326,7 @@ const FormEngineImpl = ({
       );
     },
     [
+      stackedEditors,
       options,
       operators,
       readOnly,
@@ -4895,14 +4902,11 @@ const FormEngineImpl = ({
     // nothing is set, collapsing it leaves a card with no visible content at all.
     const onlyOptionalRows =
       bucketCount('optional') > 0 && bucketCount('attention') === 0 && bucketCount('set') === 0;
-    // 'general' / 'optional' are the SYNTHETIC fallback group keys getOptionGroup
-    // assigns to fields with no explicit `group` — printing a "General"/"Optional"
-    // sub-label for those is just noise, so suppress it. BUT a consumer may also
-    // use 'general' as a REAL group (defining it in the `groups` prop and tagging
-    // fields with `group: 'general'`); in that case it's a named group like any
-    // other and DOES get its sub-label.
-    const showGroupSubLabel = (groupName: string) =>
-      (groupName !== 'general' && groupName !== 'optional') || !!groups?.[groupName];
+    const groupHeading = (groupName: string) => {
+      if (!groups?.[groupName] && (groupName === 'general' || groupName === 'optional')) return undefined;
+      const label = getOptionGroupLabel(groupName, groups).trim();
+      return calm && /^(info|general|other)$/i.test(label) ? groups?.[groupName]?.subtitle : label;
+    };
 
     // `preselected` means "show this option by default when a new form is
     // loaded, so it's visible to the user". An empty non-required preselected
@@ -5008,6 +5012,8 @@ const FormEngineImpl = ({
               } as IQorusFormField)
             : ((shownOptions as TQorusForm)[entry.name] as IQorusFormField)
           }
+          stackedEditors={stackedEditors}
+          valid={!invalidFieldNames.has(entry.name)}
           hidden={entry.hidden}
           clustered={clustered}
           clusterFirst={clusterFirst}
@@ -5096,18 +5102,19 @@ const FormEngineImpl = ({
         group apart when both render in the same body. */
     const renderGroupBlock = (groupName: string, rows: TRowEntry[], key: string = groupName) => {
       const groupConfig = groups?.[groupName];
+      const heading = groupHeading(groupName);
       return (
         <React.Fragment key={key}>
-          {showGroupSubLabel(groupName) ?
+          {heading ?
             <StyledStatusBoxGroupLabel
               className='options-readfirst-group-label'
               $calm={calm}
               $color={cKey}
             >
-              {getOptionGroupLabel(groupName, groups)}
+              {heading}
             </StyledStatusBoxGroupLabel>
           : null}
-          {showGroupSubLabel(groupName) && groupConfig?.subtitle ?
+          {groupConfig?.subtitle && groupConfig.subtitle !== heading ?
             <ReqoreP
               className='options-readfirst-group-subtitle'
               size='small'
@@ -5186,7 +5193,7 @@ const FormEngineImpl = ({
       // never showed; in one list that split put a set Description above an
       // empty Method Name. Named groups keep their sub-labels and their order.
       const UNLABELLED = '';
-      const keyOf = (groupName: string) => (showGroupSubLabel(groupName) ? groupName : UNLABELLED);
+      const keyOf = (groupName: string) => (groupHeading(groupName) ? groupName : UNLABELLED);
       const nestedKeys = uniq(groupKeys.map(keyOf));
       const listedByGroup: Record<string, TRowEntry[]> = {};
       const addableByGroup: Record<string, TRowEntry[]> = {};
@@ -5235,6 +5242,7 @@ const FormEngineImpl = ({
             {showHelpForOption && (
               <OptionsHelpDialog
                 onClose={() => setShowHelpForOption(undefined)}
+                includeSupplementalNotes={stackedEditors}
                 option={options[showHelpForOption]}
               />
             )}
