@@ -10,6 +10,7 @@ import ReqoreMenu, { IReqoreMenuProps } from '@qoretechnologies/reqore/dist/comp
 import { IReqoreMenuDividerProps } from '@qoretechnologies/reqore/dist/components/Menu/divider';
 import { IReqoreMenuItemProps } from '@qoretechnologies/reqore/dist/components/Menu/item';
 import { TReqoreIntent } from '@qoretechnologies/reqore/dist/constants/theme';
+import { IReqoreEffect } from '@qoretechnologies/reqore/dist/components/Effect';
 import { map, reduce, size } from 'lodash';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
@@ -41,6 +42,12 @@ export interface IReqraftMenuProps extends Partial<Omit<IReqoreMenuProps, 'resiz
   onResizeChange?: (width: number) => void;
   defaultWidth?: number;
   activeItemIntent?: TReqoreIntent;
+  /**
+   * How the item for the current path is drawn, in place of the tint `activeItemIntent` makes: an app
+   * whose other navigation (a rail, a tab strip) marks where you are in one look gives its menu the same
+   * one, so the menu and the rail never mark "here" in two colours. Its `color` is the item's icon too.
+   */
+  activeItemEffect?: IReqoreEffect;
 
   topChildren?: React.ReactNode;
   bottomChildren?: React.ReactNode;
@@ -69,8 +76,15 @@ export const ReqraftMenuItem = ({
   path,
   isCollapsed,
   activeIntent = 'info',
+  activeEffect,
   ...props
-}: TReqraftMenuItem & { path?: string; isCollapsed?: boolean; activeIntent?: TReqoreIntent }) => {
+}: TReqraftMenuItem & {
+  path?: string;
+  isCollapsed?: boolean;
+  activeIntent?: TReqoreIntent;
+  /** The current item's look (`IReqraftMenuProps.activeItemEffect`), in place of the intent's tint. */
+  activeEffect?: IReqoreEffect;
+}) => {
   // The item's own props decide what is drawn and are never handed on: a ReqoreMenuItem drawn `as` another
   // component (a router Link) passes the props it does not know to its element, so `activePaths` reached the
   // DOM. `to` and `href` are handed on; the link uses them.
@@ -99,6 +113,7 @@ export const ReqraftMenuItem = ({
             {...submenuData}
             path={path}
             activeIntent={activeIntent}
+            activeEffect={activeEffect}
           />
         ))}
       </ReqoreMenuSection>
@@ -110,8 +125,9 @@ export const ReqraftMenuItem = ({
       customTheme={{ main: '#050505' }}
       verticalPadding='big'
       effect={
-        isActive ?
-          {
+        !isActive ? undefined
+        : activeEffect ? activeEffect
+        : {
             gradient: {
               colors: {
                 0: `${activeIntent}:darken:3:0.4`,
@@ -120,9 +136,12 @@ export const ReqraftMenuItem = ({
               },
             },
           }
-        : undefined
       }
-      leftIconColor={isActive ? `${activeIntent}:lighten:10` : undefined}
+      leftIconColor={
+        !isActive ? undefined
+        : activeEffect ? activeEffect.color
+        : `${activeIntent}:lighten:10`
+      }
       {...itemProps}
     />
   );
@@ -140,6 +159,7 @@ export const ReqraftMenu = ({
   resizable,
   path,
   activeItemIntent,
+  activeItemEffect,
   topChildren,
   bottomChildren,
   ...rest
@@ -309,6 +329,7 @@ export const ReqraftMenu = ({
             path={path}
             isCollapsed={!query && !!(menuData as IReqraftMenuItem).submenu}
             activeIntent={activeItemIntent}
+            activeEffect={activeItemEffect}
           />
         ))}
       </ReqoreControlGroup>

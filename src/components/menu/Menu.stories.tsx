@@ -76,6 +76,37 @@ export const ActiveMenuItemIntent: Story = {
   },
 };
 
+export const ActiveMenuItemEffect: Story = {
+  args: {
+    path: '/Interfaces/mapper',
+    menu: typedMenu,
+    activeItemEffect: {
+      gradient: { colors: { 0: '#f2f2f2', 100: '#f2f2f2' }, direction: 'to bottom' },
+      color: '#111111',
+    },
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders ReqraftMenu with the /Interfaces/mapper path and an activeItemEffect of a solid light fill with dark words: the active entry is drawn in that look, the one its app marks "here" with elsewhere, instead of an intent tint, and its icon takes the words\' color.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await testsWaitForText('Interfaces & More');
+    await waitFor(() => {
+      const items = Array.from(canvasElement.querySelectorAll<HTMLElement>('.reqore-menu-item'));
+      const filled = items.filter((item) =>
+        getComputedStyle(item).backgroundImage.includes('rgb(242, 242, 242)')
+      );
+      // one entry, the active one, wears the look
+      expect(filled).toHaveLength(1);
+      expect(getComputedStyle(filled[0]).color).toBe('rgb(17, 17, 17)');
+    });
+  },
+};
+
 export const WithDefaultQuery: Story = {
   args: {
     menu: typedMenu,
