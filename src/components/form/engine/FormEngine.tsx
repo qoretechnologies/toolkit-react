@@ -5272,15 +5272,14 @@ const FormEngineImpl = ({
                   // StyledCompactPanel.
                   $stickyBoxes={compactStickyBoxHeaders || stickyCardHeaders}
                   $letPin={!compactNested}
-                  // A narrow header the consumer dressed stacks its toolbar
-                  // under the label and actions (see StyledCompactPanel).
-                  $stackHeader={
-                    compactNarrow &&
-                    !!(
-                      compactPanelProps?.label ||
-                      compactPanelProps?.icon ||
-                      compactPanelProps?.actions?.length
-                    )
+                  // A narrow header the consumer dressed stacks its toolbar under
+                  // the label and actions; one dressed with actions alone keeps
+                  // them on the toolbar's line (see StyledCompactPanel).
+                  $headerShape={
+                    !compactNarrow ? undefined
+                    : compactPanelProps?.label || compactPanelProps?.icon ? 'stack'
+                    : compactPanelProps?.actions?.length ? 'toolbarLine'
+                    : undefined
                   }
                   flat
                   // Calm: no surface and no lift at all. A theme that gives
