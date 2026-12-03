@@ -2878,10 +2878,8 @@ export const CompactRow = memo(
           // mobile, where a dim value blends into the prose. The bold name still
           // outranks it; the empty dash stays faint.
           $color={
-            calmRequiredWord ?
-              rowStatus === 'pending' ?
-                rowInks.mutedReason
-              : rowInks.warning
+            // amber from the start: an empty required field is never drawn like a value
+            calmRequiredWord ? rowInks.warning
             : empty || hidden ? rowInks.emptyValue
             : cKey
           }
