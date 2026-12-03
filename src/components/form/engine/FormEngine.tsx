@@ -1203,6 +1203,15 @@ export interface IFormEngineProps extends Omit<IReqoreCollectionProps, 'onChange
    */
   compactNested?: boolean;
   /**
+   * Calm compact mode only: a form of at most this many fields renders plainly, the fields one under another with
+   * their labels, with no readiness line or meter, no search and no "To fill in" / "Set" sections, as a nested
+   * sub-form does. The triage chrome is there to sort many fields; over one to four fields it only repeats what
+   * the rows say (an empty required field still says so in amber). Default `1` (a form of one field); a host whose
+   * small forms are complete in themselves raises it (`4` draws a form of up to four fields plainly). `0` keeps the
+   * chrome on every form.
+   */
+  compactPlainUpTo?: number;
+  /**
    * Compact mode only: who owns the form's vertical scroll.
    *
    * - `'host'` (default) — the surrounding page, panel or drawer scrolls, and
@@ -1696,6 +1705,7 @@ const FormEngineImpl = ({
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   compactFlush = false,
   compactNested = false,
+  compactPlainUpTo = 1,
   compactScroll = 'host',
   compactPanelProps,
   compactCollapsedGroups: compactCollapsedGroupsProp,
@@ -4555,6 +4565,12 @@ const FormEngineImpl = ({
     ]
   );
 
+  // A calm form drawn plainly: a nested sub-form, or one of a few fields (`compactPlainUpTo`) whose host has found
+  // nothing wrong outside them (the readiness line is the one place that says so).
+  const calmPlain =
+    calm &&
+    (compactNested ||
+      (size(options) <= compactPlainUpTo && !(outsideAttention?.count && outsideAttention.count > 0)));
   // `compactToolbar` resolved to a full object, so neither the context type nor
   // the toolbar itself has to re-default anything. `null` means no toolbar.
   const compactToolbarParts = useMemo(() => {
@@ -4563,10 +4579,10 @@ const FormEngineImpl = ({
     // fields. Its readiness is said once, by the item it sits in, and each row
     // says what it lacks; a search over two to six fields helps nobody, and one
     // per item stacked a second search box under the form's own for every item.
-    if (calm && compactNested) return null;
+    if (calmPlain) return null;
     const all = { completion: true, search: true, fields: true, help: true };
     return compactToolbar === true ? all : { ...all, ...compactToolbar };
-  }, [JSON.stringify(compactToolbar), calm, compactNested]);
+  }, [JSON.stringify(compactToolbar), calmPlain]);
 
   const compactToolbarContextValue = useMemo<ICompactToolbarContext>(
     () => ({
@@ -4825,7 +4841,7 @@ const FormEngineImpl = ({
        or not drawn yet and to be drawn collapsed (Optional, with no search). The row's place there is not in the
        page, so the row would leave it, and the caret with it. */
     const boxIsClosed = (box: TFormEngineBoxKey) => {
-      if (readOnly || (calm && compactNested)) return false;
+      if (readOnly || calmPlain) return false;
       if (statusBoxRefs.current[box]?.isConnected) return !openBoxes.isShown(box);
       return (compactCollapsedGroupsProp ?? ['optional']).includes(box) && !query;
     };
@@ -5388,7 +5404,7 @@ const FormEngineImpl = ({
                         </StyledGroupBody>
                       </div>
                     : null
-                  : calm && compactNested ? renderNestedRows()
+                  : calmPlain ? renderNestedRows()
                   : STATUS_BOXES.map((box) => {
                       const groupsInBox = bucketGroups[box.key];
                       const count = bucketCount(box.key);
@@ -5571,7 +5587,10 @@ const FormEngineImpl = ({
                               // One status dot and a word — and only where a
                               // person is needed. The count is a quiet number.
                               <StyledGroupHeader $calm>
-                                {box.key === 'attention' && readFirstAttentionFaultCount ?
+                                {/* the box of fields a person must fill in carries its amber dot from the start,
+                                    as its rows' amber words do; its heading says "To fill in" until one is left
+                                    empty ("Needs attention") */}
+                                {box.key === 'attention' ?
                                   <StyledStatusDot
                                     className='options-readfirst-group-dot'
                                     $color={cWarning}

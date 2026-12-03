@@ -688,7 +688,7 @@ export const CalmNewForm: Story = {
     docs: {
       description: {
         story:
-          'A brand-new form in the calm look. A new form is not already wrong: its required fields are still to fill in, so the first section reads **To fill in** with no amber dot, each empty required field says **Required · add a value** in the quiet color (under its editor too, while it is open for typing), and the readiness line says "3 to fill in". Opening a required field and leaving it empty makes it a fault: the section becomes **Needs attention**, with its amber dot, that field\'s words turn amber, and the readiness line says "1 need attention · 2 to fill in".',
+          `A brand-new form in the calm look. Each empty required field says **Required · add a value** in amber from the start (under its editor too, while it is open for typing), and its section carries the amber dot, so it never reads as a value; but a new form is not already wrong, so the section reads **To fill in** and the readiness line says "3 to fill in". Opening a required field and leaving it empty makes it a fault: the section becomes **Needs attention**, with its amber dot, and the readiness line says "1 need attention · 2 to fill in".`,
       },
     },
   },
@@ -696,18 +696,19 @@ export const CalmNewForm: Story = {
     await waitFor(() => expect(box('attention')).toBeTruthy(), { timeout: 10000 });
     const heading = () => box('attention')!.querySelector('.reqore-panel-title')!.textContent ?? '';
     expect(heading()).toContain('To fill in');
-    expect(box('attention')!.querySelector('.options-readfirst-group-dot')).toBeNull();
+    // the section's amber dot is there from the start, too
+    expect(box('attention')!.querySelector('.options-readfirst-group-dot')).toBeTruthy();
     const word = () =>
       row('display_name')!.querySelector<HTMLElement>('.options-readfirst-valuetext')!;
     await waitFor(() => expect(word().textContent).toBe(CALM_REQUIRED_LABEL));
-    expect(isAmber(getComputedStyle(word()).color)).toBe(false);
+    // amber from the start: an empty required field is never drawn like a value
+    expect(isAmber(getComputedStyle(word()).color)).toBe(true);
     const link = document.querySelector<HTMLElement>('.options-readfirst-attention-link')!;
     expect(link.textContent).toContain('to fill in');
     expect(isAmber(getComputedStyle(link).color)).toBe(false);
 
-    // Open Name: an open field is not yet a left one, so the line under its editor
-    // says what it needs in the quiet color (a host that opens the first empty field
-    // on a new form must not show it as already wrong).
+    // Open Name: the line under its editor says what it needs, in the same amber; the
+    // section still reads "To fill in" (an open field is not yet a left one).
     await _testsClickText('Name');
     const openMessage = await waitFor(() => {
       // An open row is no longer a read-first row, so it is found by its field alone.
@@ -717,7 +718,7 @@ export const CalmNewForm: Story = {
       expect(found).toBeTruthy();
       return found!;
     });
-    expect(isAmber(getComputedStyle(openMessage).color)).toBe(false);
+    expect(isAmber(getComputedStyle(openMessage).color)).toBe(true);
     expect(heading()).toContain('To fill in');
 
     // Then open another field: Name has been visited and left empty.
@@ -729,6 +730,113 @@ export const CalmNewForm: Story = {
     expect(line).toContain('2 to fill in');
     expect(box('attention')!.querySelector('.options-readfirst-group-dot')).toBeTruthy();
     await waitFor(() => expect(isAmber(getComputedStyle(word()).color)).toBe(true));
+  },
+};
+
+export const CalmSetAndOptionalEmpty: Story = {
+  args: {
+    value: {
+      ...newFormValue,
+      display_name: { type: 'string', value: 'Supplier Payment Release' },
+    },
+  },
+  parameters: {
+    docs: {
+      description: {
+        story: `The calm look beside the amber of an empty required field: a set value (Name) is drawn in the value color, and an empty optional field keeps its muted dash.`,
+      },
+    },
+  },
+  play: async () => {
+    const valueOf = (field: string) =>
+      row(field)?.querySelector<HTMLElement>('.options-readfirst-valuetext');
+    await waitFor(() => expect(valueOf('display_name')?.textContent).toBe('Supplier Payment Release'), {
+      timeout: 10000,
+    });
+    expect(isAmber(getComputedStyle(valueOf('display_name')!).color)).toBe(false);
+    // an empty required one beside it is amber
+    expect(isAmber(getComputedStyle(valueOf('desc')!).color)).toBe(true);
+    // an empty optional one, opened from its section, keeps a muted dash with no dot
+    const optional = box('optional');
+    if (optional) {
+      const empties = [...optional.querySelectorAll<HTMLElement>('.readfirst-row')].filter(
+        (element) => !element.querySelector('.options-readfirst-valuetext')?.textContent?.trim().length ||
+          element.querySelector('.options-readfirst-valuetext')?.textContent?.trim() === '—'
+      );
+      for (const empty of empties) {
+        const text = empty.querySelector<HTMLElement>('.options-readfirst-valuetext');
+        if (text) expect(isAmber(getComputedStyle(text).color)).toBe(false);
+      }
+    }
+  },
+};
+
+const kindChoices = Array.from({ length: 12 }, (_, index) => ({
+  value: { type: 'string', value: `kind-${index + 1}` },
+  display_name: `Kind ${index + 1}`,
+}));
+
+/** No readiness line, no meter, no search and no sections: only the rows. */
+const expectPlainForm = () => {
+  expect(document.querySelector('.options-readfirst-completion')).toBeNull();
+  expect(document.querySelector('.options-readfirst-toolbar')).toBeNull();
+  expect(document.querySelector('.options-readfirst-group')).toBeNull();
+};
+
+export const CalmOneFieldIsPlain: Story = {
+  args: {
+    options: {
+      kind: {
+        type: 'string',
+        display_name: 'Kind',
+        required: true,
+        allowed_values: kindChoices,
+        short_desc: 'What this step does.',
+      },
+    } as unknown as IFormEngineProps['options'],
+    groups: undefined,
+    value: {},
+  },
+  parameters: {
+    docs: {
+      description: {
+        story: `A calm form of one field: no readiness line, meter or search and no "To fill in" section, only the field with its label, whose empty value says "Required · add a value" in amber.`,
+      },
+    },
+  },
+  play: async () => {
+    await waitFor(() => expect(row('kind')).toBeTruthy(), { timeout: 10000 });
+    expectPlainForm();
+    const word = row('kind')!.querySelector<HTMLElement>('.options-readfirst-valuetext')!;
+    expect(word.textContent).toBe(CALM_REQUIRED_LABEL);
+    expect(isAmber(getComputedStyle(word).color)).toBe(true);
+  },
+};
+
+export const CalmThreeFieldsArePlain: Story = {
+  args: {
+    options: {
+      display_name: options.display_name,
+      desc: options.desc,
+      author: options.author,
+    } as unknown as IFormEngineProps['options'],
+    groups: undefined,
+    compactPlainUpTo: 4,
+    value: { display_name: { type: 'string', value: 'Supplier Payment Release' } },
+  },
+  parameters: {
+    docs: {
+      description: {
+        story: `A calm form of three fields whose host draws forms of up to four fields plainly (\`compactPlainUpTo={4}\`; the default is one field) renders plainly: the three rows one under another with their labels, the set Name in the value colour, and the empty required Description in amber (the optional Author stays to add, as on a nested form); no readiness line, search or sections. A larger form (the other stories here) keeps them.`,
+      },
+    },
+  },
+  play: async () => {
+    await waitFor(() => expect(row('desc')).toBeTruthy(), { timeout: 10000 });
+    expectPlainForm();
+    expect(row('display_name')).toBeTruthy();
+    const desc = row('desc')!.querySelector<HTMLElement>('.options-readfirst-valuetext')!;
+    expect(isAmber(getComputedStyle(desc).color)).toBe(true);
   },
 };
 

@@ -509,8 +509,10 @@ export const getOptionFieldMessages = ({
             requirement: true,
           }
         : { label: feWords.required, intent: 'danger', requirement: true };
+      // Calm says it in amber from the start (a grey "Required · add a value" read as a value); the classic look
+      // keeps a new form's requirement plain until the field is visited.
       result.push(
-        requirementPending ? { label: message.label, requirement: true } : message
+        requirementPending && !calm ? { label: message.label, requirement: true } : message
       );
     }
   }

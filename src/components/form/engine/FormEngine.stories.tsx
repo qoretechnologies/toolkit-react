@@ -1589,6 +1589,8 @@ export const AChoiceDrawnByItsPictureSaysWhichIsChosen: Story = {
     },
   },
   args: {
+    // a one-field form whose play is about the triage chrome, which a form of one field leaves out by default
+    compactPlainUpTo: 0,
     compact: true,
     minColumnWidth: '360px',
     initialExpandedOptions: ['language'],
@@ -3413,6 +3415,8 @@ export const CompactReasonBesideItsDash: Story = {
     },
   },
   args: {
+    // a one-field form whose play is about the triage chrome, which a form of one field leaves out by default
+    compactPlainUpTo: 0,
     compact: true,
     options: checkWithAReasonBesideItsDashOptions,
     value: {} as IOptions,
@@ -5410,6 +5414,8 @@ export const CompactValidIdentifierRule: Story = {
     },
   },
   args: {
+    // a one-field form whose play is about the triage chrome, which a form of one field leaves out by default
+    compactPlainUpTo: 0,
     compact: true,
     minColumnWidth: '300px',
     options: {
@@ -9809,6 +9815,8 @@ export const CompactAddedListRowOpensItsRequiredField: Story = {
     },
   },
   args: {
+    // a one-field form whose play is about the triage chrome, which a form of one field leaves out by default
+    compactPlainUpTo: 0,
     compact: true,
     minColumnWidth: '300px',
     options: AuthSchemeOptions,
