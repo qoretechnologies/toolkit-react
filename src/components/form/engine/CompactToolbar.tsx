@@ -206,11 +206,15 @@ export const CompactToolbar = memo((reqoreProps: Partial<IReqoreControlGroupProp
   // The GREEN run is what is done, not merely what has a value: a field that is
   // set but flagged belongs to the amber run, and counting it twice pushed that
   // run off the end of the track.
-  const setPct = completion.total ? (completion.done / completion.total) * 100 : 0;
+  // What the host found outside the fields is part of the whole: with every field set and one
+  // thing missing outside them, the line read "Incomplete · 6/6 set · 1 needs attention · 100%"
+  // over a full meter. While anything needs attention the meter is not full and no 100% shows.
+  const whole = completion.total + outsideAttentionCount;
+  const setPct = whole ? (completion.done / whole) * 100 : 0;
   // The amber run is what is WRONG. On a new form the required fields are only still
   // to fill in, so the track shows them as not done yet, without amber.
-  const attentionPct =
-    completion.total ? (fieldAttentionFaultCount / completion.total) * 100 : 0;
+  const attentionPct = whole ? ((fieldAttentionFaultCount + outsideAttentionCount) / whole) * 100 : 0;
+  const shownPct = attentionCount ? Math.min(Math.round(setPct), 99) : completion.pct;
 
   return (
     <ReqoreControlGroup
@@ -303,9 +307,9 @@ export const CompactToolbar = memo((reqoreProps: Partial<IReqoreControlGroupProp
             {!completion.total ? null
             : calm ?
               <StyledSummary className='options-readfirst-pct' style={{ color: cQuiet }}>
-                · {completion.pct}%
+                · {shownPct}%
               </StyledSummary>
-            : <StyledPct className='options-readfirst-pct'>{completion.pct}%</StyledPct>}
+            : <StyledPct className='options-readfirst-pct'>{shownPct}%</StyledPct>}
           </StyledCompletionLine>}
           {completion.total && parts.completion !== 'concise' ?
             <StyledMeter
