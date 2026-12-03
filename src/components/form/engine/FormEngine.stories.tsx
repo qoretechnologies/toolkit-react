@@ -4420,6 +4420,39 @@ export const CompactOutsideAttention: Story = {
   },
 };
 
+/** The share of the meter's track a run covers, from its pseudo-element's width. */
+const meterRunShare = (pseudo: '::before' | '::after'): number => {
+  const meter = document.querySelector<HTMLElement>('.options-readfirst-completion-bar')!;
+  const run = parseFloat(getComputedStyle(meter, pseudo).width);
+  return run / meter.getBoundingClientRect().width;
+};
+
+export const CompactOutsideAttentionIsNotComplete: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A compact form whose two fields are both set while its host has found one thing missing outside them. The readiness line reads "Incomplete · 2/2 set · 1 need attention" with 67%, never 100%, and the meter is not full: the outside problem takes its own amber share of the track.',
+      },
+    },
+  },
+  args: CompactOutsideAttention.args,
+  play: async () => {
+    const pct = await waitFor(() => {
+      const element = document.querySelector<HTMLElement>('.options-readfirst-pct');
+      expect(element).toBeTruthy();
+      return element!;
+    });
+    await waitFor(() => expect(pct.textContent).toContain('67%'));
+    await expect(document.querySelector('.options-readfirst-completion')?.textContent).not.toContain(
+      '100%'
+    );
+    // the done run stops short of the end, and the outside problem fills the rest in amber
+    await waitFor(() => expect(meterRunShare('::before')).toBeLessThan(0.7));
+    await expect(meterRunShare('::after')).toBeGreaterThan(0.3);
+  },
+};
+
 export const CompactReadOnly: Story = {
   parameters: {
     docs: {
