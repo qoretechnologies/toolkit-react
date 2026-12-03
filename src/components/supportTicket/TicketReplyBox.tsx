@@ -1,6 +1,11 @@
 import type { TReqoreDropdownItems } from '@qoretechnologies/reqore/dist/components/Dropdown/list';
 import { ReactNode } from 'react';
-import { Composer, IComposerSendAction, TComposerEditor } from '../composer/Composer';
+import {
+  Composer,
+  IComposerSendAction,
+  TComposerEditor,
+  TComposerSendResult,
+} from '../composer/Composer';
 import { fileToAttachment as defaultFileToAttachment } from './fileToAttachment';
 import { IAttachmentUpload } from './meta';
 
@@ -13,11 +18,12 @@ type TAttachMenuItems = TReqoreDropdownItems;
 
 export interface ITicketReplyBoxProps {
   /** Send the composed message. `internal` is only ever true when
-   *  `allowInternalNote` is set (the staff surface). */
+   *  `allowInternalNote` is set (the staff surface). Answer `false`, or reject, when
+   *  the reply did not go out: the composer keeps the text and the files. */
   onSend: (
     body: string,
     options: { internal: boolean; attachments?: IAttachmentUpload[] }
-  ) => void | Promise<void>;
+  ) => TComposerSendResult | Promise<TComposerSendResult>;
   /** File → base64 upload conversion; defaults to the shared `fileToAttachment`. */
   fileToAttachment?: (file: File) => Promise<IAttachmentUpload>;
   /** the send round-trip is in flight */
@@ -120,12 +126,12 @@ export const TicketReplyBox = ({
   const handleSend = async (
     body: string,
     { files, action }: { files: File[]; action?: string }
-  ): Promise<void> => {
+  ): Promise<TComposerSendResult> => {
     const internal = action === 'internal';
     const attachments = files.length
       ? await Promise.all(files.map(fileToAttachment))
       : undefined;
-    await onSend(body, { internal, attachments });
+    return onSend(body, { internal, attachments });
   };
 
   return (
