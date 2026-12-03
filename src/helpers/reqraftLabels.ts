@@ -324,9 +324,9 @@ export interface IFormEngineLabels {
   boxPending: string;
   oneOfRequired: string;
   nothingSet: string;
-  /** A field that holds its default, which nobody set: "Uses Qore", or "Uses 30 for Timeout" where the value does
-   *  not name itself. A yes/no field (`yesNo`, its value) is said as a statement about it: "Enabled", "Not enabled",
-   *  never "Uses Yes for Enabled?". */
+  /** A field that holds its default, which nobody set, as a statement about the field: "Default mode: Simulate",
+   *  "Timeout: 30" ("Uses Qore" only where there is no field to name). A yes/no field (`yesNo`, its value) is its
+   *  label or its negation: "Enabled", "Not enabled", never "Uses Yes for Enabled?". */
   usesDefault: (value: string, label?: string, yesNo?: boolean) => string;
   /** Opens a field that holds its default, to change it. */
   changeDefault: string;
@@ -794,7 +794,7 @@ export const DEFAULT_REQRAFT_LABELS: IReqraftLabels = {
         yesNo ?
           yesNoStatement(label)
         : `Not ${lowerFirstWord(yesNoStatement(label))}`
-      : label ? `Uses ${value} for ${label}`
+      : label ? `${label}: ${value}`
       : `Uses ${value}`,
     changeDefault: 'Change',
     changeDefaultLabel: (label) => `Change ${label}`,

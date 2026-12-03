@@ -2220,7 +2220,7 @@ export const AnAbsorbedDefaultIsChangedInTheRowThatHoldsIt: Story = {
     docs: {
       description: {
         story:
-          'A form opens its required editors automatically. A code field absorbs the required Language, which holds its default: the line under the form says "Uses Qore for Language" with a Change. Language has no row of its own (it is chosen in the Source Code row), so Change opens the Source Code row, where the language control is. It used to open nothing.',
+          'A form opens its required editors automatically. A code field absorbs the required Language, which holds its default: the line under the form says "Language: Qore" with a Change. Language has no row of its own (it is chosen in the Source Code row), so Change opens the Source Code row, where the language control is. It used to open nothing.',
       },
     },
   },
@@ -2261,7 +2261,7 @@ export const AnAbsorbedDefaultIsChangedInTheRowThatHoldsIt: Story = {
       expect(element, 'the default line names the language').toBeTruthy();
       return element!;
     });
-    expect(note.textContent).toContain('Uses Qore for Language');
+    expect(note.textContent).toContain('Language: Qore');
 
     fireEvent.click(note.querySelector('.form-default-change') as HTMLElement);
 
@@ -4683,11 +4683,11 @@ export const CompactBasic: Story = {
 
     // A scalar row (Number option = 42, ui_type number) edits inline. (The
     // '123' options are ui_type richtext — complex — and open the card.) 42 is its default and nobody set it,
-    // so it is said under the form ("Uses 42 for Number option") until it is changed.
+    // so it is said under the form ("Number option: 42") until it is changed.
     await waitFor(() =>
       expect(
         document.querySelector('.form-default-note[data-field-default="numberOption"]')?.textContent
-      ).toContain('Uses 42 for Number option')
+      ).toContain('Number option: 42')
     );
     await fireEvent.click(
       document.querySelector(
@@ -6889,7 +6889,7 @@ export const CompactEnumRichtextValue: Story = {
       () =>
         expect(
           document.querySelector('.form-default-note[data-field-default="lang"]')?.textContent
-        ).toContain('Uses Qore'),
+        ).toContain('Language: Qore'),
       { timeout: 10000 }
     );
     // Change → the RADIO renders (not a rich-text box) with every language.

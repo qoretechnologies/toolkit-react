@@ -20,7 +20,7 @@ export interface IDefaultField {
 }
 
 /**
- * What is said of a field that holds its default: "Uses Qore for Language", or "Uses 30 for Timeout — Falls back to
+ * What is said of a field that holds its default, as a statement about the field: "Language: Qore", or "Timeout: 30 — Falls back to
  * …". The field is always named, a choice's too: "Uses Session (fresh each time)" never said which field it was about.
  * A yes/no field is a statement about the field, "Enabled" or "Not enabled": "Uses Yes for Enabled?" read as a
  * fragment.
@@ -40,7 +40,7 @@ export interface IDefaultsNoteProps {
 }
 
 /**
- * The defaults a form uses, under its boxes: one quiet line each, "Uses Qore for Language · Change", nothing when there are none.
+ * The defaults a form uses, under its boxes: one quiet line each, "Language: Qore · Change", nothing when there are none.
  *
  * A field the person never touched whose value is its default is not something they set, so it is not listed as
  * "Set": on a new workflow the only thing "Set" was "Language: Qore", which a person who does not write code never

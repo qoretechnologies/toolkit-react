@@ -12,8 +12,9 @@ describe('a default the form says under its boxes', () => {
     expect(uses('No', 'SSL only', false)).toBe('Not SSL only');
   });
 
-  it('still names the value of any other field', () => {
-    expect(uses('Qore', 'Language')).toBe('Uses Qore for Language');
+  it('says any other field as a statement about it, never "Uses Simulate for Default mode"', () => {
+    expect(uses('Qore', 'Language')).toBe('Language: Qore');
+    expect(uses('Simulate', 'Default mode')).toBe('Default mode: Simulate');
     expect(uses('Qore')).toBe('Uses Qore');
     // a yes/no value with no field to name is the value
     expect(uses('Yes', undefined, true)).toBe('Uses Yes');

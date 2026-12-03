@@ -1,5 +1,5 @@
 /**
- * A field the person never touched whose value is its default reads as a default under the form ("Uses Qore ·
+ * A field the person never touched whose value is its default reads as a default under the form ("Language: Qore ·
  * Change"), not as a "Set" row. A field they changed or opened, or one whose
  * value is not its default, is an ordinary row. Story: `Form/Engine/Defaults`.
  */
@@ -41,8 +41,8 @@ const note = (name: string) =>
 test('a default nobody set is said under the form, not drawn as a row', async () => {
   renderForm({ timeout: { type: 'int', value: 30 } });
 
-  await waitFor(() => expect(note('lang')?.textContent).toContain('Uses Qore for Language'));
-  expect(note('timeout')?.textContent).toContain('Uses 30 for Timeout');
+  await waitFor(() => expect(note('lang')?.textContent).toContain('Language: Qore'));
+  expect(note('timeout')?.textContent).toContain('Timeout: 30');
   expect(document.querySelector('.readfirst-row[data-field="lang"]')).toBeNull();
   // the defaults are said in the schema's order
   const order = [...document.querySelectorAll('.form-default-note')].map((el) =>
@@ -71,6 +71,6 @@ test('"Change" opens the field as a row', async () => {
 test('a form that is only read says the default, with nothing to change it by', async () => {
   renderForm({ lang: { type: 'string', value: 'qore' } }, true);
 
-  await waitFor(() => expect(note('lang')?.textContent).toContain('Uses Qore for Language'));
+  await waitFor(() => expect(note('lang')?.textContent).toContain('Language: Qore'));
   expect(note('lang')!.querySelector('.form-default-change')).toBeNull();
 });
