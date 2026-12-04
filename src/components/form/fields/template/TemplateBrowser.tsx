@@ -3,7 +3,7 @@ import { useReqraftLabels } from '../../../../helpers/reqraftLabels';
 import { ReqoreDropdown } from '@qoretechnologies/reqore';
 import { IReqoreDropdownProps } from '@qoretechnologies/reqore/dist/components/Dropdown';
 import { IReqoreFormTemplates } from '@qoretechnologies/reqore/dist/components/Textarea';
-import { useCallback, useMemo, useRef } from 'react';
+import { Fragment, ReactNode, useCallback, useMemo, useRef } from 'react';
 import {
   ITemplateNode,
   openLoneGroup,
@@ -28,6 +28,11 @@ export interface ITemplateBrowserProps extends Omit<IReqoreDropdownProps, 'items
   focusFilter?: boolean;
   /** Whether the field takes a record whole (`ITemplateTreeOptions.wholeRecords`). */
   wholeRecords?: boolean;
+  /**
+   * What the popover offers below the picker (an expression, written or built): given the popover's `close`, so a
+   * choice there puts it away as a pick does. Drawn when there is nothing to pick, too.
+   */
+  afterPicker?: (close: () => void) => ReactNode;
 }
 
 /**
@@ -55,6 +60,7 @@ export const TemplateBrowser = ({
   focusFilter,
   onItemSelect,
   wholeRecords,
+  afterPicker,
   ...rest
 }: ITemplateBrowserProps & Record<string, unknown>) => {
   // the template contexts too, each taken whole or gone into, as typing offers them
@@ -112,18 +118,29 @@ export const TemplateBrowser = ({
         (rest as IReqoreDropdownProps).passPopoverData?.(controls as any);
       }}
       customElements={
-        roots.length ?
+        roots.length || afterPicker ?
           [
-            <TemplatePicker
-              key={id}
-              id={id}
-              roots={roots}
-              focusFilter={focusFilter}
-              fill
-              keysFromPage={!focusFilter}
-              onPick={handOn}
-              onClose={() => popover.current?.close?.()}
-            />,
+            ...(roots.length ?
+              [
+                <TemplatePicker
+                  key={id}
+                  id={id}
+                  roots={roots}
+                  focusFilter={focusFilter}
+                  fill
+                  keysFromPage={!focusFilter}
+                  onPick={handOn}
+                  onClose={() => popover.current?.close?.()}
+                />,
+              ]
+            : []),
+            ...(afterPicker ?
+              [
+                <Fragment key={`${id}-after`}>
+                  {afterPicker(() => popover.current?.close?.())}
+                </Fragment>,
+              ]
+            : []),
           ]
         : undefined
       }

@@ -732,7 +732,7 @@ export const OptionWithAnyType: Story = {
     docs: {
       description: {
         story:
-          "Renders four options typed as any that take templates and no expressions. An untyped value is written as text, which takes templates as chips, so none has tabs: no Template tab beside the Value it would repeat. The number 1234 is written as typed; a click in an empty one lists the templates, and a rich-text template picked from the list makes the value rich text, in its own editor. The operator can set a value of a type from the field menu - True or false gives the yes / no control.",
+          "Renders four options typed as any that take templates and no expressions. An untyped value is written as text, which takes templates as chips; beside each is the one \"Use a value\" button every field has, and no tabs. The number 1234 is written as typed; a click in an empty one lists the templates, and a rich-text template picked from the list makes the value rich text, in its own editor. The operator can set a value of a type from the field menu - True or false gives the yes / no control.",
       },
     },
   },
@@ -780,7 +780,7 @@ export const OptionWithAnyType: Story = {
   },
   play: async ({ canvasElement }) => {
     const fields = () => [...canvasElement.querySelectorAll<HTMLElement>('.value-tabs-field')];
-    // each option is its value, written as text: the text takes the templates, so there is no tab to choose
+    // each option is its value, written as text, with no tabs: the text takes the templates
     await waitFor(() => expect(fields()).toHaveLength(4), { timeout: 10000 });
     for (const field of fields()) {
       expect(field.querySelectorAll('.value-tab')).toHaveLength(0);
@@ -12838,10 +12838,10 @@ export const YesNoHoldingATemplateRead: Story = {
   },
 };
 
-// --- Value · Expression · Visual ------------------------------------------------------------------------------
-// A form option's value is entered on tabs - one value, three views - or on Value · Template where the option
-// takes templates only. Text, numbers and whole numbers are written as text on Value (templates as chips,
-// expressions detected); a yes / no, a date and fixed choices keep their own control.
+// --- A value, and "Use a value" -----------------------------------------------------------------------------------
+// A form option's value is entered on its own control, with one "Use a value" button beside it for the rest: its
+// values, an expression written or built, and the way back. Text, numbers and whole numbers are written as text
+// (templates as chips, expressions detected); a yes / no, a date and fixed choices keep their own control.
 
 const TEMPLATE_OR_EXPRESSION_OPTIONS = {
   quantity: { type: 'int', display_name: 'Quantity', supports_templates: true, supports_expressions: true, expressions: mockExpressions },
@@ -12931,47 +12931,95 @@ const editOption = async (field: string) => {
   });
 };
 
-/** An option's tabs, and the one it is on. */
-const optionTabs = (row: HTMLElement) =>
-  [...row.querySelectorAll<HTMLElement>('.value-tab')].map((tab) => tab.getAttribute('data-tab'));
+/* An option has no value tabs: its own control is the plain value, and its one "Use a value" button offers the
+   rest - its values, an expression written or built, and the way back to the control. The view it is on is its
+   `data-view`. */
+const VIEW_ITEM: Record<string, string> = {
+  expression: '.dynamic-value-write',
+  visual: '.dynamic-value-visual',
+  value: '.dynamic-value-plain',
+};
+const valueButtonOf = (row: HTMLElement) => row.querySelector<HTMLElement>('.dynamic-value-button');
+const openValueMenu = async (row: HTMLElement) => {
+  await userEvent.click(valueButtonOf(row) as HTMLElement);
+  await waitFor(() => expect(document.querySelector('.reqore-popover-content')).toBeTruthy());
+};
+/** Puts the button's menu away: Escape, which its picker's search hears, else a click beside it. */
+const closeValueMenu = async () => {
+  await userEvent.keyboard('{Escape}');
+  if (document.querySelector('.reqore-popover-content')) await userEvent.click(document.body);
+  await waitFor(() => expect(document.querySelector('.reqore-popover-content')).toBeNull());
+};
+/** What an option's button offers: its values (`values`) and the items of its menu. */
+const optionOffer = async (row: HTMLElement) => {
+  if (!valueButtonOf(row)) return [];
+  await openValueMenu(row);
+  const offered = [
+    ...(document.querySelector('.reqore-popover-content .template-picker') ? ['values'] : []),
+    ...Object.entries(VIEW_ITEM)
+      .filter(([, selector]) => document.querySelector(selector))
+      .map(([key]) => key),
+  ];
+  await closeValueMenu();
+  return offered;
+};
+/** The text of an item of an option's menu, read with the menu open and put away again. */
+const optionMenuItem = async (row: HTMLElement, view: string) => {
+  await openValueMenu(row);
+  const text = document.querySelector<HTMLElement>(VIEW_ITEM[view])?.textContent?.trim();
+  await closeValueMenu();
+  return text;
+};
 const optionActiveTab = (row: HTMLElement) =>
-  row.querySelector<HTMLElement>('.value-tab[aria-pressed="true"]')?.getAttribute('data-tab');
+  row.querySelector<HTMLElement>('.value-field')?.getAttribute('data-view');
+/** Puts an option on a view through its button's menu. */
 const chooseTab = async (row: HTMLElement, tab: string) => {
-  await userEvent.click(row.querySelector<HTMLElement>(`.value-tab[data-tab="${tab}"]`) as HTMLElement);
-  await waitFor(() => expect(optionActiveTab(optionRow(row.getAttribute('data-field') as string))).toBe(tab));
+  const field = row.getAttribute('data-field') as string;
+  await openValueMenu(row);
+  const item = await waitFor(() => {
+    const el = document.querySelector<HTMLElement>(VIEW_ITEM[tab]);
+    expect(el, `${tab} in the menu`).toBeTruthy();
+    return el as HTMLElement;
+  });
+  await userEvent.click(item);
+  await waitFor(() => expect(optionActiveTab(optionRow(field))).toBe(tab));
 };
 
-export const ValueTabPerOptionType: Story = {
+export const ValuePerOptionType: Story = {
   parameters: {
     docs: {
       description: {
         story:
-          'Renders a form whose options take templates and expressions, and opens each on its Value tab: a whole number, a number and text are written as text (templates as chips, expressions detected); a yes / no, a date and fixed choices keep their own control. Text and numbers have the tabs Value · Expression · Visual; a yes / no and a date, whose own control takes no template, Value · Template · Expression · Visual; the fixed choices, which take no expression, Value · Template.',
+          'Renders a form whose options take templates and expressions, and opens each on its own control: a whole number, a number and text are written as text (templates as chips, expressions detected); a yes / no, a date and fixed choices keep their own control. Beside each is one "Use a value" button, with no tabs: it offers the row\'s values, then Write an expression and Build it visually - the fixed choices, which take no expression, offer their values only.',
       },
     },
   },
   render: () => <TemplateOrExpressionForm />,
   play: async () => {
-    for (const [field, asText, tabs] of [
-      ['quantity', true, ['value', 'expression', 'visual']],
-      ['price', true, ['value', 'expression', 'visual']],
-      ['note', true, ['value', 'expression', 'visual']],
-      // their own control takes no template: their templates are on Template
-      ['active', false, ['value', 'template', 'expression', 'visual']],
-      ['due', false, ['value', 'template', 'expression', 'visual']],
-      // a value that must be one of the choices takes no expression: its templates are on Template
-      ['status', false, ['value', 'template']],
+    for (const [field, asText, offers] of [
+      ['quantity', true, ['values', 'expression', 'visual']],
+      ['price', true, ['values', 'expression', 'visual']],
+      ['note', true, ['values', 'expression', 'visual']],
+      ['active', false, ['values', 'expression', 'visual']],
+      ['due', false, ['values', 'expression', 'visual']],
+      // a value that must be one of the choices takes no expression: its button offers its values
+      ['status', false, ['values']],
     ] as const) {
       const row = await editOption(field);
-      await waitFor(() => expect(optionTabs(row)).toEqual(tabs));
+      await waitFor(() => expect(valueButtonOf(row)).toBeTruthy());
+      expect(await optionOffer(row)).toEqual(offers);
       expect(optionActiveTab(row)).toBe('value');
+      expect(row.querySelector('.value-tab[data-tab]'), `${field} has no tabs`).toBeNull();
       expect(!!row.querySelector('.value-tab-text [data-slate-editor]'), `${field} written as text`).toBe(asText);
       if (asText) {
-        // the text takes the room its row gives it, as wide as the tabs' row - not a small box beside nothing
+        // the text takes the room its row gives it, beside the button - not a small box beside nothing
         const text = row.querySelector<HTMLElement>('.value-tab-text.reqore-control-wrapper, .value-tab-text [data-slate-editor]')!
           .closest('.reqore-control-wrapper') as HTMLElement;
         const tabsRow = row.querySelector<HTMLElement>('.value-tabs-field') as HTMLElement;
-        expect(text.getBoundingClientRect().width, `${field} text width`).toBeGreaterThan(tabsRow.getBoundingClientRect().width * 0.9);
+        const button = valueButtonOf(row) as HTMLElement;
+        expect(text.getBoundingClientRect().width, `${field} text width`).toBeGreaterThan(
+          (tabsRow.getBoundingClientRect().width - button.getBoundingClientRect().width) * 0.8
+        );
       }
       if (!asText) expect(row.querySelector('input, .reqore-checkbox'), `${field} has its own control`).toBeTruthy();
     }
@@ -13019,68 +13067,49 @@ const ConditionOptionForm = () => {
   );
 };
 
-/** A tab's label, and what its hover says. */
-const tabLabel = (row: HTMLElement, tab: string) =>
-  row.querySelector<HTMLElement>(`.value-tab[data-tab="${tab}"]`)?.textContent?.trim();
-const tabHoverText = async (row: HTMLElement, tab: string) => {
-  await userEvent.hover(row.querySelector<HTMLElement>(`.value-tab[data-tab="${tab}"]`) as HTMLElement);
-  const text = await waitFor(() => {
-    const popover = document.querySelector<HTMLElement>('.reqore-popover-content');
-    expect(popover, `${tab}'s hover`).toBeTruthy();
-    return popover!.textContent ?? '';
-  });
-  await userEvent.unhover(row.querySelector<HTMLElement>(`.value-tab[data-tab="${tab}"]`) as HTMLElement);
-  await waitFor(() => expect(document.querySelector('.reqore-popover-content')).toBeNull());
-  return text;
-};
-
-export const ConditionOptionTabsSayExpression: Story = {
+export const ConditionOptionSaysExpression: Story = {
   parameters: {
     docs: {
       description: {
         story:
-          'Renders a form with a condition field (Rule; its host marks it one) holding the expression @pos >= 10, and a yes / no value (Active), and opens each. The condition\'s tabs read Value · Template · Expression · Visual, as every yes / no\'s do (its Template tab picks a yes / no field of the row as the whole condition): a condition is written as an expression, and the hovers say so: "Write the condition as an expression" and "Build the condition visually". Active\'s Expression tab says "Write an expression - it also takes templates".',
+          'Renders a form with a condition field (Rule; its host marks it one) holding the expression @pos >= 10, and a yes / no value (Active), and opens each. The condition\'s "Use a value" menu says what it is written as: "Write the condition as an expression" and "Build the condition visually"; Active\'s says "Write an expression" and "Build it visually".',
       },
     },
   },
   render: () => <ConditionOptionForm />,
   play: async () => {
     const rule = await editOption('rule');
-    await waitFor(() => expect(optionTabs(rule)).toEqual(['value', 'template', 'expression', 'visual']));
-    // one name for the tab in every field (a tab named Condition left the reader asking if it was an expression)
-    expect(tabLabel(rule, 'expression')).toBe('Expression');
-    expect(await tabHoverText(rule, 'expression')).toContain(
-      'Write the condition as an expression'
-    );
-    expect(await tabHoverText(rule, 'visual')).toContain('Build the condition visually');
+    await waitFor(() => expect(valueButtonOf(rule)).toBeTruthy());
+    expect(await optionOffer(rule)).toEqual(['values', 'expression', 'visual', 'value']);
+    expect(await optionMenuItem(rule, 'expression')).toBe('Write the condition as an expression');
+    expect(await optionMenuItem(rule, 'visual')).toBe('Build the condition visually');
     const active = await editOption('active');
-    await waitFor(() => expect(tabLabel(active, 'expression')).toBe('Expression'));
-    expect(await tabHoverText(active, 'expression')).toContain(
-      'Write an expression - it also takes templates'
-    );
+    await waitFor(() => expect(valueButtonOf(active)).toBeTruthy());
+    expect(await optionMenuItem(active, 'expression')).toBe('Write an expression');
+    expect(await optionMenuItem(active, 'visual')).toBe('Build it visually');
   },
 };
 
-export const ConditionOptionTabsSayExpressionOnAPhone: Story = {
-  ...ConditionOptionTabsSayExpression,
+export const ConditionOptionSaysExpressionOnAPhone: Story = {
+  ...ConditionOptionSaysExpression,
   parameters: {
-    ...ConditionOptionTabsSayExpression.parameters,
+    ...ConditionOptionSaysExpression.parameters,
     qlip: { viewport: { width: 390, height: 844 } },
     docs: {
       description: {
         story:
-          "The same form on a phone (390 px): the condition's tabs read Value · Template · Expression · Visual and stay inside its row.",
+          'The same form on a phone (390 px): the condition\'s "Use a value" button stays inside its row, and its menu says "Write the condition as an expression".',
       },
     },
   },
   play: async () => {
     await _testsWithViewport(390, 844, async (narrowed) => {
       const rule = await editOption('rule');
-      await waitFor(() => expect(tabLabel(rule, 'expression')).toBe('Expression'));
+      await waitFor(() => expect(valueButtonOf(rule)).toBeTruthy());
       if (narrowed) {
-        const tabs = rule.querySelector<HTMLElement>('.value-tabs') as HTMLElement;
-        expect(tabs.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth + 0.5);
+        expect(valueButtonOf(rule)!.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth + 0.5);
       }
+      expect(await optionMenuItem(rule, 'expression')).toBe('Write the condition as an expression');
     });
   },
 };
@@ -13090,7 +13119,7 @@ export const ValueToExpressionAndVisual: Story = {
     docs: {
       description: {
         story:
-          "Renders the form and opens Quantity (12) on the Expression tab: the value written as expression text (12), with the form's templates offered beside it ($); the form still holds 12. A click in the text lists what can be written at the caret, in the one completion list: after 12 only an operator can, so no template is listed, and the templates beside the text cannot be used, saying why. With ` + ` typed, a click offers Browse all templates, which opens the picker with the row's fields (no `12 pos`). Visual shows the expression built from it - 12 its first operand.",
+          "Renders the form and opens Quantity (12) as expression text: the value written as expression text (12), with the form's templates offered beside it ($); the form still holds 12. A click in the text lists what can be written at the caret, in the one completion list: after 12 only an operator can, so no template is listed, and the templates beside the text cannot be used, saying why. With ` + ` typed, a click offers Browse all templates, which opens the picker with the row's fields (no `12 pos`). Visual shows the expression built from it - 12 its first operand.",
       },
     },
   },
@@ -13336,7 +13365,7 @@ export const SavedTemplateOpensOnValue: Story = {
     docs: {
       description: {
         story:
-          'Renders the form and opens "Saved template", a whole number holding the field pos: it opens on Value, the field a chip in the text it is written in; the form holds the bare template.',
+          'Renders the form and opens "Saved template", a whole number holding the field pos: it opens on its own control, the field a chip in the text it is written in; the form holds the bare template.',
       },
     },
   },
@@ -13439,7 +13468,7 @@ export const TheTextListsWhatCanBeWrittenAtTheCaret: Story = {
     docs: {
       description: {
         story:
-          "Renders a whole number with nothing in it and opens its Expression tab. A click in the empty text opens the template picker with the row's fields (a click in an empty field shows its templates) - and no template context alone ($data:), which is no value - and so does Tab into it; pos picked from it is the text. A click after pos lists what can follow a value, operators, and no template (`pos pos` is refused); the templates beside the text cannot be used there, saying why. == picked from it goes after pos, which stays (an operator used to take pos's place). A click offers Browse all templates, and bezeichnung picked in the picker it opens makes pos == bezeichnung. A click on pos opens the picker at its group with pos chosen, and bezeichnung picked takes its place (a click on pos used to list nothing). Once the field holds bezeichnung == bezeichnung it says the expression gives true or false, and draws no Preview, which would only repeat the text - never an earlier expression's; the capture leaves the picker a click on a chip opens open.",
+          "Renders a whole number with nothing in it and opens it as expression text. A click in the empty text opens the template picker with the row's fields (a click in an empty field shows its templates) - and no template context alone ($data:), which is no value - and so does Tab into it; pos picked from it is the text. A click after pos lists what can follow a value, operators, and no template (`pos pos` is refused); the templates beside the text cannot be used there, saying why. == picked from it goes after pos, which stays (an operator used to take pos's place). A click offers Browse all templates, and bezeichnung picked in the picker it opens makes pos == bezeichnung. A click on pos opens the picker at its group with pos chosen, and bezeichnung picked takes its place (a click on pos used to list nothing). Once the field holds bezeichnung == bezeichnung it says the expression gives true or false, and draws no Preview, which would only repeat the text - never an earlier expression's; the capture leaves the picker a click on a chip opens open.",
       },
     },
   },
@@ -13546,7 +13575,7 @@ export const TemplatePickedAfterAnAtSign: Story = {
     docs: {
       description: {
         story:
-          "Renders a whole number with nothing in it, on its Value tab. `@` typed in its text opens the list of the row's fields and templates, and Enter picks the first, pos: the chip takes the `@`'s place, and the form holds the template alone. On the Expression tab the chip is drawn as the Value tab draws it, blue (the `@` used to stay in front of the chip, and the Expression tab drew it gray).",
+          "Renders a whole number with nothing in it, on its own control. `@` typed in its text opens the list of the row's fields and templates, and Enter picks the first, pos: the chip takes the `@`'s place, and the form holds the template alone. On the expression text the chip is drawn as its own control draws it, blue (the `@` used to stay in front of the chip, and the expression text drew it gray).",
       },
     },
   },
@@ -13586,7 +13615,7 @@ export const SavedTemplateOnAYesNoOpensOnTemplate: Story = {
     docs: {
       description: {
         story:
-          'Renders the form and opens "Flag template", a yes / no holding the field pos: a yes / no keeps its own control on Value, which cannot show a template, so it opens on Template, showing pos (it opened on Expression). Its Value tab says where the template is shown, and offers to replace it with a value.',
+          'Renders the form and opens "Flag template", a yes / no holding the field pos: a yes / no keeps its own control, which cannot show a template, so it opens on the template, its chip showing pos. "Type a plain value" from its "Use a value" menu replaces the template: the field holds nothing and shows its own control.',
       },
     },
   },
@@ -13597,15 +13626,14 @@ export const SavedTemplateOnAYesNoOpensOnTemplate: Story = {
     await waitFor(() => expect(row.querySelector('.template-selector')?.textContent).toContain('pos'));
     expect(row.querySelector('.expression-field')).toBeNull();
     await chooseTab(row, 'value');
-    await waitFor(() =>
-      expect(optionRow('flag_template').querySelector('.value-tab-cannot-show')?.textContent).toContain('Template tab')
-    );
+    await waitFor(() => expect(heldOption(document.body, 'flag_template')?.value).toBeUndefined());
+    expect(optionRow('flag_template').querySelector('.value-tab-cannot-show')).toBeNull();
   },
 };
 
 // --- A control of its own takes its templates on Template ---------------------------------------
-// Binary data and a date take templates and expressions, but their Value tab is a control of their own that takes
-// no template: a previous state's output was reachable only by writing it on the Expression tab.
+// Binary data and a date take templates and expressions, but their own control takes no template: a previous state's
+// output was reachable only by writing it as an expression. Their "Use a value" button lists it.
 
 /** Fields of the row a binary and a date option can take. */
 const OWN_CONTROL_ROW_FIELDS = {
@@ -13649,96 +13677,73 @@ const OwnControlTemplateForm = () => {
   );
 };
 
-/** Open an option on its Template tab and pick a field of the row there. */
-const pickOnTheTemplateTab = async (
-  canvasElement: HTMLElement,
-  field: string,
-  type: string,
-  pick: string,
-  narrow = false
-) => {
+/** Open an option and pick a field of the row from its "Use a value" button. */
+const pickFromTheValueButton = async (canvasElement: HTMLElement, field: string, type: string, pick: string) => {
   const row = await editOption(field);
-  await waitFor(() => expect(optionTabs(row)).toEqual(['value', 'template', 'expression', 'visual']));
+  await waitFor(() => expect(valueButtonOf(row)).toBeTruthy());
   expect(optionActiveTab(row)).toBe('value');
-  if (!narrow) {
-    // with the room for them, every tab is named
-    expect(['value', 'template', 'expression', 'visual'].map((tab) => tabLabel(row, tab))).toEqual([
-      'Value',
-      'Template',
-      'Expression',
-      'Visual',
-    ]);
-  }
-  await chooseTab(row, 'template');
-  await userEvent.click(optionRow(field).querySelector<HTMLElement>('.template-selector') as HTMLElement);
+  // its values, beside the expression: its own control takes no template
+  expect(await optionOffer(row)).toEqual(['values', 'expression', 'visual']);
+  await openValueMenu(row);
   await userEvent.click(await pickerRow(pick));
   await waitFor(() => expect(heldOption(canvasElement, field)).toEqual({ type, value: `$record:{${pick}}` }));
   await waitFor(() => expect(optionRow(field).querySelector('.template-selector')?.textContent).toContain(pick));
-  // it is the template, not an expression written around it
+  // it is the template, shown as its chip, not an expression written around it
   expect(optionActiveTab(optionRow(field))).toBe('template');
   expect(optionRow(field).querySelector('.expression-field')).toBeNull();
 };
 
-export const BinaryOptionTakesATemplateOnItsTemplateTab: Story = {
+export const BinaryOptionTakesATemplateFromItsButton: Story = {
   parameters: {
     docs: {
       description: {
         story:
-          'Renders a form with "File data", binary data that takes templates and expressions, empty. It has the tabs Value · Template · Expression · Visual: its Value tab is a box for Base64, hex or a data: URL that takes no template. On Template, the row\'s field contents is picked from the list, and the form holds that template (it had no Template tab, so a previous state\'s output had to be written on Expression).',
+          'Renders a form with "File data", binary data that takes templates and expressions, empty. Its own control is a box for Base64, hex or a data: URL that takes no template; its "Use a value" button offers the row\'s fields, then the expression. The field contents is picked there, and the form holds that template, shown as its chip.',
       },
     },
   },
   render: () => <OwnControlTemplateForm />,
   play: async ({ canvasElement }) => {
-    await pickOnTheTemplateTab(canvasElement, 'file_data', 'binary', 'contents');
+    await pickFromTheValueButton(canvasElement, 'file_data', 'binary', 'contents');
   },
 };
 
-export const BinaryOptionTakesATemplateOnItsTemplateTabOnAPhone: Story = {
+export const BinaryOptionTakesATemplateFromItsButtonOnAPhone: Story = {
   parameters: {
     qlip: { viewport: { width: 390, height: 844 } },
     docs: {
       description: {
         story:
-          'The same form on a phone (390 px), where the four tabs named are wider than the row: the open tab keeps its name and the others show their icon, named by their hover, so all four stay inside the row. On Template, contents is picked, and the form holds that template.',
+          'The same form on a phone (390 px): the box and the "Use a value" button stay inside the row. contents is picked from the button, and the form holds that template.',
       },
     },
   },
   render: () => <OwnControlTemplateForm />,
   play: async ({ canvasElement }) => {
     await _testsWithViewport(390, 844, async (narrowed) => {
-      await pickOnTheTemplateTab(canvasElement, 'file_data', 'binary', 'contents', narrowed);
+      await pickFromTheValueButton(canvasElement, 'file_data', 'binary', 'contents');
       if (narrowed) {
-        const row = optionRow('file_data');
-        const tabs = row.querySelector<HTMLElement>('.value-tabs') as HTMLElement;
-        expect(tabs.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth + 0.5);
-        // the open tab is named; the others are their icon, with their name for assistive technology
-        await waitFor(() => expect(tabLabel(row, 'template')).toBe('Template'));
-        for (const [tab, name] of [
-          ['value', 'Value'],
-          ['expression', 'Expression'],
-          ['visual', 'Visual'],
-        ]) {
-          expect(tabLabel(row, tab), tab).toBe('');
-          expect(row.querySelector(`.value-tab[data-tab="${tab}"]`)?.getAttribute('aria-label')).toBe(name);
-        }
+        const button = valueButtonOf(optionRow('file_data')) as HTMLElement;
+        expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth + 0.5);
       }
     });
   },
 };
 
-export const DateOptionTakesATemplateOnItsTemplateTab: Story = {
+export const DateOptionTakesATemplateFromItsButton: Story = {
   parameters: {
     docs: {
       description: {
         story:
-          'Renders a form with "Due", a date that takes templates and expressions, empty. It has the tabs Value · Template · Expression · Visual: its Value tab is a date picker that takes no template. On Template, the row\'s field received is picked from the list, and the form holds that template.',
+          'Renders a form with "Due", a date that takes templates and expressions, empty. Its own control is a date picker that takes no template; the row\'s field received is picked from its "Use a value" button, and the form holds that template, shown as its chip.',
       },
     },
+    // Interaction-only: `BinaryOptionTakesATemplateFromItsButton` pictures the same end state on another type.
+    qlip: { skip: true },
   },
   render: () => <OwnControlTemplateForm />,
   play: async ({ canvasElement }) => {
-    await pickOnTheTemplateTab(canvasElement, 'due', 'date', 'received');
+    await pickFromTheValueButton(canvasElement, 'due', 'date', 'received');
   },
 };
 
@@ -13758,7 +13763,7 @@ export const ReferenceIsTheSameChipOnValueAndExpression: Story = {
     docs: {
       description: {
         story:
-          'Renders a small form and opens Note, text holding "SUP-" and the field pos, on Value and then on Expression. When either tab shows it, the field is the same chip: its label the size of the text around it, and as tall in both.',
+          'Renders a small form and opens Note, text holding "SUP-" and the field pos, on its own control and then as expression text. When either shows it, the field is the same chip: its label the size of the text around it, and as tall in both.',
       },
     },
   },
@@ -13795,7 +13800,7 @@ export const SavedTextWithTemplatesStaysText: Story = {
     docs: {
       description: {
         story:
-          'Renders the form and opens Note, text holding "SUP-" and the field pos: it opens on Value, the field a chip in the text. On Expression it reads concat("SUP-", pos).',
+          'Renders the form and opens Note, text holding "SUP-" and the field pos: it opens on its own control, the field a chip in the text. As expression text it reads concat("SUP-", pos).',
       },
     },
   },
@@ -13822,7 +13827,7 @@ export const SavedExpressionOpensOnExpression: Story = {
     docs: {
       description: {
         story:
-          'Renders the form and opens Computed, a whole number holding the expression pos + 1: it opens on Expression, as DPQL text. On Value it says it cannot show this expression as a value and offers to replace it - the expression is kept until it is replaced. Replaced, it is a value: the field pos chosen on the Value tab is that field, not an expression - kept when the Expression tab is opened straight after the pick, and shown there as its chip, with no Preview under it: the server’s rendering of it is the same chip.',
+          'Renders the form and opens Computed, a whole number holding the expression pos + 1: it opens as expression text (DPQL). Asked for a plain value it says it cannot show this expression as a value and offers to replace it - the expression is kept until it is replaced. Replaced, it is a value: the field pos chosen on its own control is that field, not an expression - kept when the expression text is opened straight after the pick, and shown there as its chip, with no Preview under it: the server’s rendering of it is the same chip.',
       },
     },
   },
@@ -13839,7 +13844,7 @@ export const SavedExpressionOpensOnExpression: Story = {
     expect(heldOption(canvasElement, 'computed').is_expression).toBe(true);
     await userEvent.click(optionRow('computed').querySelector('.value-tab-replace') as HTMLElement);
     await waitFor(() => expect(heldOption(canvasElement, 'computed')?.value).toBeUndefined());
-    // replaced, it is a value: a field chosen on the Value tab is that field, not an expression
+    // replaced, it is a value: a field chosen on its own control is that field, not an expression
     const text = await waitFor(() => {
       const el = optionRow('computed').querySelector<HTMLElement>('[data-slate-editor].value-tab-text');
       expect(el).toBeTruthy();
@@ -13854,8 +13859,8 @@ export const SavedExpressionOpensOnExpression: Story = {
       return el as HTMLElement;
     });
     await userEvent.click(field);
-    // and the Expression tab opened straight after the pick, before the field has sent it: the pick is kept
-    await userEvent.click(optionRow('computed').querySelector('.value-tab[data-tab="expression"]') as HTMLElement);
+    // and the expression text opened straight after the pick, before the field has sent it: the pick is kept
+    await chooseTab(optionRow('computed'), 'expression');
     await waitFor(() => expect(heldOption(canvasElement, 'computed')).toEqual({ type: 'int', value: '$record:{pos}' }));
     await waitFor(() =>
       expect(optionRow('computed').querySelector('.expression-field [data-slate-editor]')?.textContent).toContain('pos')
@@ -13880,7 +13885,7 @@ export const TemplateOnlyOptionIsItsValue: Story = {
     docs: {
       description: {
         story:
-          'Renders the form and opens "Template only", a whole number that takes templates and no expressions, holding pos. Its value is written as text, which takes templates as chips, so it has no tabs: no Template tab beside the Value it would repeat, and no Expression or Visual. The text shows pos as its chip, and a click in it lists the row\'s fields, pos and bezeichnung, to pick from.',
+          'Renders the form and opens "Template only", a whole number that takes templates and no expressions, holding pos. Its value is written as text, which takes templates as chips; its "Use a value" button offers the row\'s values and no expression. The text shows pos as its chip, and a click in it lists the row\'s fields, pos and bezeichnung, to pick from.',
       },
     },
   },
@@ -13896,7 +13901,8 @@ export const TemplateOnlyOptionIsItsValue: Story = {
       expect(el?.querySelector('.reqore-tag')?.textContent).toContain('pos');
       return el as HTMLElement;
     });
-    expect(optionTabs(row)).toEqual([]);
+    // the same "Use a value" button as every field, offering the row's values; no expression
+    expect(await optionOffer(row)).toEqual(['values']);
     expect(row.querySelector('.expression-field')).toBeNull();
     expect(heldOption(canvasElement, 'template_only')).toEqual({ type: 'int', value: '$record:{pos}' });
     // its templates are picked in the text: a click in it lists the row's fields
@@ -13924,7 +13930,7 @@ export const ExpressionTypedOnValueIsOfferedWithUndo: Story = {
     docs: {
       description: {
         story:
-          'Renders the form, opens Quantity, a whole number, on Value and writes 12 + 2: it is not a whole number, and the field says so, and offers it as an expression to the right of the text - "Use as expression", or the cross to keep it as text. It is offered, not switched to (an expression typed used to become one without asking). Used as one, it moves to Expression, with an Undo that puts the text back on Value; put back, it is offered again.',
+          'Renders the form, opens Quantity, a whole number, on its own control and writes 12 + 2: it is not a whole number, and the field says so, and offers it as an expression to the right of the text - "Use as expression", or the cross to keep it as text. It is offered, not switched to (an expression typed used to become one without asking). Used as one, it moves to expression text, with an Undo that puts the text back on Value; put back, it is offered again.',
       },
     },
   },
@@ -13976,7 +13982,7 @@ export const ExpressionTypedOnValueIsOfferedWithUndo: Story = {
   },
 };
 
-/** An untyped option (`any`): its Value tab takes any text, and an expression typed there is one. */
+/** An untyped option (`any`): its own control takes any text, and an expression typed there is one. */
 const UntypedValueForm = () => {
   const [value, setValue] = useState<IOptions>({
     anything: { type: 'any', value: 12 },
@@ -14011,7 +14017,7 @@ export const ExpressionTypedOnAnUntypedValueIsOfferedToo: Story = {
     docs: {
       description: {
         story:
-          'Renders an untyped option (any) holding 12 and writes 12 + 2 on its Value tab: as on every option that takes an expression, it is offered as one, and used as one it moves to Expression, with an Undo. It used to be kept as the text "12 + 2", and offered as nothing: detection did not run where an untyped option takes its value.',
+          'Renders an untyped option (any) holding 12 and writes 12 + 2 on its own control: as on every option that takes an expression, it is offered as one, and used as one it moves to expression text, with an Undo. It used to be kept as the text "12 + 2", and offered as nothing: detection did not run where an untyped option takes its value.',
       },
     },
   },
@@ -14052,7 +14058,7 @@ export const ExpressionTypedOnValueAfterTheExpressionTabShowsWhatWasTyped: Story
     docs: {
       description: {
         story:
-          'Renders the form, opens Quantity (12) on the Expression tab and goes back to Value, then writes " + 2" there and uses it as an expression, as offered: it moves to Expression, and the Text view shows 12 + 2, the expression the option now holds. The Text view showed 12, what it had shown on the first visit, and leaving the tab saved that: what was typed was lost.',
+          'Renders the form, opens Quantity (12) as expression text and goes back to a plain value, then writes " + 2" there and uses it as an expression, as offered: it moves to expression text, and the Text view shows 12 + 2, the expression the option now holds. The Text view showed 12, what it had shown on the first visit, and leaving the tab saved that: what was typed was lost.',
       },
     },
   },
@@ -14106,7 +14112,7 @@ export const ExpressionTypedOnValueAfterTheExpressionTabShowsWhatWasTyped: Story
   },
 };
 
-/** The Expression tab's text, without the marks a chip leaves in it. */
+/** The expression text's text, without the marks a chip leaves in it. */
 const expressionTextOf = (field: string) =>
   optionRow(field)
     .querySelector('.expression-field [data-slate-editor]')
@@ -14119,7 +14125,7 @@ export const UnparsedExpressionKeptAcrossTabs: Story = {
     docs: {
       description: {
         story:
-          'Renders the form, opens Quantity (12) on the Expression tab and writes "12 +", which does not parse. The field keeps 12: the Value tab shows it, and says the Expression tab holds text that does not parse. When the Expression tab is opened again, directly or after the Visual tab, the text is "12 +" as written, not the 12 the field holds.',
+          'Renders the form, opens Quantity (12) as expression text and writes "12 +", which does not parse. The field keeps 12: its own control shows it, and says the expression text holds text that does not parse. When the expression text is opened again, directly or after the visual builder, the text is "12 +" as written, not the 12 the field holds.',
       },
     },
   },
@@ -14149,11 +14155,11 @@ export const UnparsedExpressionKeptAcrossTabs: Story = {
       optionRow('quantity').querySelector('.value-tab-expression-draft')?.textContent
     ).toContain('does not parse');
 
-    // the Expression tab gives back what was written there
+    // the expression text gives back what was written there
     await chooseTab(optionRow('quantity'), 'expression');
     await waitFor(() => expect(expressionTextOf('quantity')).toBe('12 +'));
 
-    // and so does a round through the Visual tab
+    // and so does a round through the visual builder
     await chooseTab(optionRow('quantity'), 'visual');
     await chooseTab(optionRow('quantity'), 'expression');
     await waitFor(() => expect(expressionTextOf('quantity')).toBe('12 +'));
@@ -14169,7 +14175,7 @@ export const ExpressionTabTextInTheMonoStackAtTheFieldsSize: Story = {
     docs: {
       description: {
         story:
-          "Renders the form and opens Quantity (12) on the Value tab, then on the Expression tab. The expression is written in reqore's mono stack (ui-monospace, SFMono-Regular, …), not the browser's default fixed-width font, and at the size and line height the Value tab's text is written in: nothing in the editor is drawn larger (\"202\" used to be larger on the Expression tab).",
+          "Renders the form and opens Quantity (12) on its own control, then as expression text. The expression is written in reqore's mono stack (ui-monospace, SFMono-Regular, …), not the browser's default fixed-width font, and at the size and line height its own control's text is written in: nothing in the editor is drawn larger (\"202\" used to be larger as expression text).",
       },
     },
   },
@@ -14178,7 +14184,7 @@ export const ExpressionTabTextInTheMonoStackAtTheFieldsSize: Story = {
     const row = await editOption('quantity');
     const valueText = await waitFor(() => {
       const el = row.querySelector<HTMLElement>('.value-tab-text [data-slate-editor]');
-      expect(el, 'the Value tab text').toBeTruthy();
+      expect(el, 'its own control text').toBeTruthy();
       return el as HTMLElement;
     });
     const { fontSize, lineHeight } = getComputedStyle(valueText);
@@ -14198,7 +14204,7 @@ export const ExpressionTabTextInTheMonoStackAtTheFieldsSize: Story = {
       fontSize,
       lineHeight,
     });
-    // its frame as tall as the Value tab's, for the one line both hold
+    // its frame as tall as its own control's, for the one line both hold
     const frameHeight = (el: HTMLElement) =>
       Math.round((el.closest('.reqore-panel') as HTMLElement).getBoundingClientRect().height);
     expect(frameHeight(editor)).toBe(valueFrameHeight);
@@ -14216,7 +14222,7 @@ export const ExpressionClearedEmptiesTheValue: Story = {
     docs: {
       description: {
         story:
-          'Renders the form and opens Quantity (12) on the Expression tab, then clears the text with its ×. Quantity holds nothing, as clearing it on the Value tab leaves it: the Value tab is empty, and so is the Expression tab when it is opened again.',
+          'Renders the form and opens Quantity (12) as expression text, then clears the text with its ×. Quantity holds nothing, as clearing its own control leaves it: the control is empty, and so is the expression text when it is opened again.',
       },
     },
   },
@@ -14254,7 +14260,7 @@ export const ExpressionWrittenOnExpressionShowsWhenTheTabIsBack: Story = {
     docs: {
       description: {
         story:
-          'Renders the form, opens Quantity (12) on the Expression tab and writes " + 1", then opens Value and comes back: the Text view shows 12 + 1, the expression the option holds - not 12, the value it was opened on.',
+          'Renders the form, opens Quantity (12) as expression text and writes " + 1", then goes to a plain value and back: the Text view shows 12 + 1, the expression the option holds - not 12, the value it was opened on.',
       },
     },
   },
@@ -14298,7 +14304,7 @@ export const ARecordFieldIsTheSameChipOnEveryTab: Story = {
     docs: {
       description: {
         story:
-          'Renders the form and opens Computed (the expression pos + 1) on its Expression tab, where the server writes the field as @pos, then on its Visual tab, where it is the operand $record:{pos}. The field pos is the same chip on both: the same label, color and icon (one chip for one record field). Before, the Expression tab drew it light blue with black text.',
+          'Renders the form and opens Computed (the expression pos + 1) as expression text, where the server writes the field as @pos, then built visually, where it is the operand $record:{pos}. The field pos is the same chip on both: the same label, color and icon (one chip for one record field). Before, the expression text drew it light blue with black text.',
       },
     },
   },
@@ -14306,20 +14312,20 @@ export const ARecordFieldIsTheSameChipOnEveryTab: Story = {
   play: async () => {
     const row = await editOption('computed');
     await waitFor(() => expect(optionActiveTab(row)).toBe('expression'));
-    // on the Expression tab, the field of `@pos + 1`
+    // as expression text, the field of `@pos + 1`
     const onExpression = await waitFor(() => {
       const chip = optionRow('computed').querySelector<HTMLElement>(
         '.expression-field [data-slate-editor] .reqore-tag'
       );
-      expect(chip, 'the field on the Expression tab').toBeTruthy();
+      expect(chip, 'the field as expression text').toBeTruthy();
       return referenceChipLook(chip!);
     });
     await expect(onExpression.label).toBe('pos');
-    // on the Visual tab, the operand $record:{pos}: the same chip
+    // built visually, the operand $record:{pos}: the same chip
     await chooseTab(optionRow('computed'), 'visual');
     const onVisual = await waitFor(() => {
       const [chip] = chipsSaying(optionRow('computed'), onExpression.label);
-      expect(chip, 'the operand on the Visual tab').toBeTruthy();
+      expect(chip, 'the operand built visually').toBeTruthy();
       return referenceChipLook(chip);
     });
     await expect(onExpression).toEqual(onVisual);
@@ -14329,7 +14335,7 @@ export const ARecordFieldIsTheSameChipOnEveryTab: Story = {
 /** Computed as the form was given it: the expression pos + 1. */
 const COMPUTED_EXPRESSION = TEMPLATE_OR_EXPRESSION_VALUE.computed;
 
-/** Opens Computed (the expression pos + 1) on its Expression tab and clears it with the text's ×: it holds nothing. */
+/** Opens Computed (the expression pos + 1) as expression text and clears it with the text's ×: it holds nothing. */
 const clearComputed = async (canvasElement: HTMLElement) => {
   const row = await editOption('computed');
   await waitFor(() => expect(optionActiveTab(row)).toBe('expression'));
@@ -14344,7 +14350,7 @@ const clearComputed = async (canvasElement: HTMLElement) => {
   await waitFor(() => expect(heldOption(canvasElement, 'computed')?.value).toBeUndefined());
 };
 
-/** Opens Computed (the expression pos + 1) on Value, replaces it with a value and writes 5 there: it holds 5. */
+/** Opens Computed (the expression pos + 1) as a plain value, replaces it with a value and writes 5 there: it holds 5. */
 const replaceComputedWithFive = async (canvasElement: HTMLElement) => {
   const row = await editOption('computed');
   await chooseTab(row, 'value');
@@ -14361,7 +14367,7 @@ const replaceComputedWithFive = async (canvasElement: HTMLElement) => {
       const el = optionRow('computed').querySelector<HTMLElement>(
         '[data-slate-editor].value-tab-text, .value-tab-text [data-slate-editor]'
       );
-      expect(el, 'the Value tab is written in').toBeTruthy();
+      expect(el, 'its own control is written in').toBeTruthy();
       return el as HTMLElement;
     })
   );
@@ -14390,7 +14396,7 @@ export const CancelingAClearedExpressionPutsItBack: Story = {
     docs: {
       description: {
         story:
-          'Renders the form, opens Computed (the expression pos + 1), clears it on the Expression tab and cancels the edit: Computed holds pos + 1 again, as an expression, and its row says it. Before, the expression came back without what marks it as one: the row said "2 fields", exp and args, and it was stored as that hash.',
+          'Renders the form, opens Computed (the expression pos + 1), clears it as expression text and cancels the edit: Computed holds pos + 1 again, as an expression, and its row says it. Before, the expression came back without what marks it as one: the row said "2 fields", exp and args, and it was stored as that hash.',
       },
     },
   },
@@ -14413,15 +14419,15 @@ export const EscapeOnAClearedExpressionPutsItBack: Story = {
     docs: {
       description: {
         story:
-          'Renders the form, opens Computed (the expression pos + 1), clears it on the Expression tab and presses Escape: as Cancel edit, Computed holds pos + 1 again, as an expression.',
+          'Renders the form, opens Computed (the expression pos + 1), clears it as expression text and presses Escape: as Cancel edit, Computed holds pos + 1 again, as an expression.',
       },
     },
   },
   render: () => <TemplateOrExpressionForm />,
   play: async ({ canvasElement }) => {
     await clearComputed(canvasElement);
-    // from the tab the field is open on: a key pressed in the text is the text's first (its list closes on it)
-    (optionRow('computed').querySelector('.value-tab[aria-pressed="true"]') as HTMLElement).focus();
+    // from the field's button: a key pressed in the text is the text's first (its list closes on it)
+    (optionRow('computed').querySelector('.dynamic-value-button') as HTMLElement).focus();
     await userEvent.keyboard('{Escape}');
     await expectComputedIsItsExpression(canvasElement);
   },
@@ -14432,7 +14438,7 @@ export const RevertingAClearedExpressionPutsItBack: Story = {
     docs: {
       description: {
         story:
-          'Renders the form, opens Computed (the expression pos + 1), replaces it on Value with 5 and closes it with Done, then reverts it from its row: Computed holds pos + 1 again, as an expression, and its row says it. Before, it came back as a hash of exp and args.',
+          'Renders the form, opens Computed (the expression pos + 1), replaces it with a plain value, 5, and closes it with Done, then reverts it from its row: Computed holds pos + 1 again, as an expression, and its row says it. Before, it came back as a hash of exp and args.',
       },
     },
   },
@@ -14458,7 +14464,7 @@ export const RevertInTheEditorPutsBackTheExpression: Story = {
     docs: {
       description: {
         story:
-          'Renders the form, replaces Computed (the expression pos + 1) on Value with 5 and closes it with Done, then opens it again and reverts it there: the revert of an open field takes it back to the expression the form was given, marked as one.',
+          'Renders the form, replaces Computed (the expression pos + 1) with a plain value, 5, and closes it with Done, then opens it again and reverts it there: the revert of an open field takes it back to the expression the form was given, marked as one.',
       },
     },
   },
@@ -14488,7 +14494,7 @@ export const CancelingAnEditThatMadeAnExpressionPutsBackTheValue: Story = {
     docs: {
       description: {
         story:
-          'Renders the form, opens Quantity (12) on Value and writes " + 2", which it offers as an expression; used as one, the edit is canceled: Quantity holds 12 again, a value, not marked as an expression.',
+          'Renders the form, opens Quantity (12) on its own control and writes " + 2", which it offers as an expression; used as one, the edit is canceled: Quantity holds 12 again, a value, not marked as an expression.',
       },
     },
   },
@@ -14556,7 +14562,7 @@ export const RevertingARemovedExpressionPutsItBack: Story = {
     docs: {
       description: {
         story:
-          "Renders Computed (the expression pos + 1) in the form that is not compact, removes its value and reverts it from its row's ⋯ menu: Computed holds pos + 1 again, as an expression, and its Expression tab shows it (it stayed empty).",
+          "Renders Computed (the expression pos + 1) in the form that is not compact, removes its value and reverts it from its row's ⋯ menu: Computed holds pos + 1 again, as an expression, and its expression text shows it (it stayed empty).",
       },
     },
   },
@@ -14626,7 +14632,7 @@ const ReferenceForm = () => {
   );
 };
 
-/** The chips the Value tab's text holds. */
+/** The chips its own control's text holds. */
 const valueTabChips = (field: string) =>
   [...(optionRow(field)?.querySelectorAll<HTMLElement>('.value-tab-text .reqore-tag') ?? [])].map(
     (chip) => chip.textContent?.trim()
@@ -14971,7 +14977,7 @@ export const ValueTabDrawsAReferencedFieldAsItsChip: Story = {
     docs: {
       description: {
         story:
-          'Renders a form whose options each hold a field of the row as an expression that is that one field - value($record:{bezeichnung}) and template($record:{pos}), as a host may hold a reference. Each opens on Expression; on Value it is that field\'s chip, not "can\'t be shown as a value". Looking at it keeps value(...) as it is; template(...) is stored as the bare template once the Expression tab is left, as the Expression tab stores a lone template.',
+          'Renders a form whose options each hold a field of the row as an expression that is that one field - value($record:{bezeichnung}) and template($record:{pos}), as a host may hold a reference. Each opens as expression text; as a plain value it is that field\'s chip, not "can\'t be shown as a value". Looking at it keeps value(...) as it is; template(...) is stored as the bare template once the expression text is left, as the expression text stores a lone template.',
       },
     },
   },
@@ -14986,7 +14992,7 @@ export const ValueTabDrawsAReferencedFieldAsItsChip: Story = {
       await chooseTab(row, 'value');
       await waitFor(() => expect(valueTabChips(field)).toEqual([expect.stringContaining(name)]));
       expect(optionRow(field).querySelector('.value-tab-cannot-show')).toBeNull();
-      // and back on Expression it is the same field
+      // and back as expression text it is the same field
       await chooseTab(optionRow(field), 'expression');
       await chooseTab(optionRow(field), 'value');
       await waitFor(() => expect(valueTabChips(field)).toEqual([expect.stringContaining(name)]));
@@ -15003,7 +15009,7 @@ export const ValueTabPickReplacesAReferencedField: Story = {
     docs: {
       description: {
         story:
-          "Renders the form holding value($record:{bezeichnung}), opens it on Value, empties the text with its × and picks pos from the fields the text offers: it holds the field pos, a value written on the Value tab, and its chip says pos. A field picked into the text goes where the caret is, as into any text. The option's name says, on hover, what it takes: text (in the hover and the help, not by default beside the name). The mouse resting on the chip shows what the field is: pos, a whole number (the hover says the field's type); the capture leaves it open.",
+          "Renders the form holding value($record:{bezeichnung}), opens it on its own control, empties the text with its × and picks pos from the fields the text offers: it holds the field pos, a value written on its own control, and its chip says pos. A field picked into the text goes where the caret is, as into any text. The option's name says, on hover, what it takes: text (in the hover and the help, not by default beside the name). The mouse resting on the chip shows what the field is: pos, a whole number (the hover says the field's type); the capture leaves it open.",
       },
     },
   },
@@ -15070,7 +15076,7 @@ export const AnExpressionTypedAsTextIsOffered: Story = {
     docs: {
       description: {
         story:
-          'Renders the form holding value($record:{bezeichnung}) in By value, a text, opens it on Value, empties the text and writes @pos + @bezeichnung: it reads as an expression, and is offered as one - "Use as expression", or the cross to keep it as text - under the text, which the field keeps (it used to become an expression without asking).',
+          'Renders the form holding value($record:{bezeichnung}) in By value, a text, opens it on its own control, empties the text and writes @pos + @bezeichnung: it reads as an expression, and is offered as one - "Use as expression", or the cross to keep it as text - under the text, which the field keeps (it used to become an expression without asking).',
       },
     },
   },
@@ -15440,7 +15446,7 @@ export const ExpressionKeptWhenTheTabIsLeftAtOnce: Story = {
     docs: {
       description: {
         story:
-          'Renders the form, opens Quantity (12) on the Expression tab, writes "12 + 1" and opens the Value tab at once - before the text has been read: what was written is read first and is the expression the option holds, so the Value tab says it cannot show it.',
+          'Renders the form, opens Quantity (12) as expression text, writes "12 + 1" and asks for a plain value at once - before the text has been read: what was written is read first and is the expression the option holds, so its own control says it cannot show it.',
       },
     },
   },
@@ -15456,7 +15462,7 @@ export const ExpressionKeptWhenTheTabIsLeftAtOnce: Story = {
     await userEvent.click(text);
     await userEvent.keyboard(' + 1');
     // at once, not waiting for the text to be read
-    await userEvent.click(optionRow('quantity').querySelector('.value-tab[data-tab="value"]') as HTMLElement);
+    await chooseTab(optionRow('quantity'), 'value');
     await waitFor(() => expect(heldOption(canvasElement, 'quantity')?.is_expression).toBe(true));
     await waitFor(() => expect(optionRow('quantity').querySelector('.value-tab-cannot-show')).toBeTruthy());
   },
@@ -15579,7 +15585,7 @@ export const TemplateBadgeFromTheHost: Story = {
     docs: {
       description: {
         story:
-          'Renders the same form and opens Source, a text option holding the field pos, which takes templates and expressions (Value · Expression · Visual), as a server\'s text option does. A click in its text lists the row\'s fields, and each says where it comes from as its host names it - "Row field" (it was said only on a Template tab such an option does not have); the capture leaves the list open.',
+          'Renders the same form and opens Source, a text option holding the field pos, which takes templates and expressions (its own control and the "Use a value" button), as a server\'s text option does. A click in its text lists the row\'s fields, and each says where it comes from as its host names it - "Row field" (it was said only on a Template tab such an option does not have); the capture leaves the list open.',
       },
     },
   },
@@ -15587,7 +15593,8 @@ export const TemplateBadgeFromTheHost: Story = {
   play: async () => {
     const row = await editOption('source');
     // what a server's text option takes, expressions included
-    await waitFor(() => expect(optionTabs(row)).toEqual(['value', 'expression', 'visual']));
+    await waitFor(() => expect(valueButtonOf(row)).toBeTruthy());
+    expect(await optionOffer(row)).toEqual(['values', 'expression', 'visual']);
     const editor = await waitFor(() => {
       const el = row.querySelector<HTMLElement>('.value-tab-text [data-slate-editor]');
       expect(el?.querySelector('.reqore-tag')).toBeTruthy();

@@ -100,6 +100,7 @@ import {
 } from '../../engine/rowMenuContext';
 import { SavedValuesContext } from '../allowed-values/savedValues';
 import { useTemplatesListProps } from './templatesListProps';
+import { DynamicValueButton, dynamicValueOffer } from './DynamicValueButton';
 import { useDestructiveButtonProps } from '../../../../hooks/useDestructiveButtonProps';
 
 // Re-export template utilities for consumers
@@ -221,20 +222,23 @@ export interface ITemplateFieldProps extends Partial<
    */
   allowTextExpressions?: boolean;
   /**
-   * The value is entered on tabs: Value · Expression · Visual where the field takes
-   * templates and expressions written as text, Value · Template where it takes templates only. A form's
-   * options set it (FormEngine); an expression's operands and other hosts keep the field as it was.
+   * The form's way of entering a value (the name is older than the look): no tabs - the field's own control is the
+   * plain value, and one "Use a value" button beside it (`DynamicValueButton`) offers the field's templates, grouped
+   * by where they come from, and, where the field takes expressions written as text, "Write an expression" and
+   * "Build it visually". A form's options set it (FormEngine); an expression's operands and other hosts keep the
+   * field as it was.
    */
   valueTabs?: boolean;
   /** SEAM (reqraft): values the host keeps for reuse - see `ITemplateFieldSavedValues`. */
   savedValues?: ITemplateFieldSavedValues;
   /** SEAM (reqraft): the badge a template shows in the template picker - see `TTemplateBadge`. */
   templateBadge?: TTemplateBadge;
-  /** The words of the value tabs, for a host that translates them; English where not given. */
+  /** The words of the value (its button, its expression views), for a host that translates them; English where not given. */
   valueTabsLabels?: Partial<IValueTabsLabels>;
   /**
    * This field's own words for its way into its templates, where the page's (`setReqraftLabels`) do not fit it: its
-   * "Use template" (the button and the ⋮ item), its Template tab, and the picker they open. A test's value field picks
+   * "Use template" (the button and the ⋮ item), its "Use a value" button where it takes no expression, and the
+   * picker they open. A test's value field picks
    * from the values a run captured, so it says "Pick a captured value". The page's words where not given (a field's
    * `template_label`).
    */
@@ -304,6 +308,9 @@ export type { IValueTabsLabels };
 
 /** Why a field that takes templates offers none here: its context's catalogue has none of its type. */
 export const NO_TEMPLATES_ON_OFFER = DEFAULT_REQRAFT_LABELS.templateField.noTemplatesOnOffer;
+
+/** The room a form's value field leaves its own control beside its "Use a value" button before the button goes under it. */
+export const VALUE_ROW_CONTROL_MIN_WIDTH_PX = 240;
 
 /** The keyboard a whole number or a number is typed on, on the Value tab. */
 const TEXTABLE_INPUT_MODES: Record<string, 'numeric' | 'decimal'> = {
@@ -866,19 +873,16 @@ const TemplateFieldImpl = memo(
     const nullWrittenAsText =
       value === null && typeIsAnyLike && !!allowCustomValues && !hasOnlyAllowedValues;
 
-    /* The tabs a value is entered on: Value · Expression · Visual where the field takes
-       templates and expressions written as text, Value · Template · Expression · Visual where it takes them on
-       a control of its own, Value · Template where it takes templates only, none where it takes no templates.
-       One value, three views: see `selectTab`. */
+    /* The views a value is shown in (no tabs: the field's "Use a value" button moves between them): its own control
+       (`value`), a template as its chip (`template`) where that control cannot show one, and an expression as text
+       or built (`expression`, `visual`) where the field takes expressions written as text. See `selectTab`. */
     const valueTabIsText = isWrittenAsTextOnTheValueTab(type as string) && !hasOnlyAllowedValues;
     const tabsKind: 'full' | 'template' | undefined =
       !valueTabs || !allowTemplates || editorHandlesTemplates || rest.arg_schema ? undefined
       : allowFunctions && allowTextExpressions && !hasOnlyAllowedValues ? 'full'
       : 'template';
-    /* Whether the Template tab is offered: where the field takes templates only, and where it takes expressions
-       but its Value tab is a control of its own (binary data, a date, a yes / no) that takes no templates - its
-       templates were reachable only by writing one on the Expression tab. Where the Value tab is
-       text, the text takes the templates as chips and needs no Template tab beside it. */
+    /* Whether a template is shown as its chip (the `template` view): where the field's own control (binary data, a
+       date, a yes / no) takes no templates. Where the control is text, the text takes the template as a chip. */
     const offersTemplateTab = !!tabsKind && !valueTabIsText;
     /** The value is an expression (its AST), as the host says. */
     const valueIsExpression =
@@ -935,6 +939,26 @@ const TemplateFieldImpl = memo(
       tabsKind ? tab === 'expression' || tab === 'visual' : !!isDefaultFunction && !!allowFunctions
     );
     const [templateValue, setTemplateValue] = useState<string | null>(value);
+    /* The row of a form's value field: its own control and the "Use a value" button. Where the two do not fit side
+       by side - the row narrower than the button and room for a control - the button goes under the control. Its
+       own box decides (a drawer, a phone, a host's longer words), and only a change of that answer is set. */
+    const valueRowRef = useRef<HTMLDivElement | null>(null);
+    const [valueRowNarrow, setValueRowNarrow] = useState(false);
+    useEffect(() => {
+      const row = valueRowRef.current;
+      if (!row || typeof ResizeObserver === 'undefined') return undefined;
+      const measure = () => {
+        const button = row.querySelector<HTMLElement>('.dynamic-value-button');
+        const narrow =
+          !!button && row.clientWidth < button.offsetWidth + VALUE_ROW_CONTROL_MIN_WIDTH_PX;
+        setValueRowNarrow((current) => (current === narrow ? current : narrow));
+      };
+      measure();
+      const observer = new ResizeObserver(measure);
+      observer.observe(row);
+      return () => observer.disconnect();
+      // the row is drawn only with tabs on and the field enabled: measured again when it comes or goes
+    }, [tabsKind, rest.disabled]);
 
     // Typed text that turned out to be an expression the author may accept.
     const [dpqlOffer, setDpqlOffer] = useState<{ text: string; expression: any } | null>(null);
@@ -2163,34 +2187,6 @@ const TemplateFieldImpl = memo(
       type,
     ]);
 
-    /* The tabs on a narrow row (a phone): Value · Template · Expression · Visual labelled are wider than the row,
-       which pushed Visual out of it. Where the labelled tabs do not fit, the tabs not open show
-       their icon only - named by their hover and to assistive technology - and the open one keeps its name. The
-       row is measured as it is resized, so they are labelled again once it has the room it needed. */
-    const [tabsRow, setTabsRow] = useState<HTMLDivElement | null>(null);
-    const [tabsCompact, setTabsCompact] = useState(false);
-    /** The width the row needed with every tab labelled, when it was last too narrow for them. */
-    const labelledTabsRowWidth = useRef(0);
-    useEffect(() => {
-      if (!tabsRow || typeof ResizeObserver === 'undefined') {
-        return undefined;
-      }
-      const fit = () =>
-        setTabsCompact((compact) => {
-          if (compact) {
-            return tabsRow.clientWidth < labelledTabsRowWidth.current;
-          }
-          if (tabsRow.scrollWidth > tabsRow.clientWidth + 1) {
-            labelledTabsRowWidth.current = tabsRow.scrollWidth;
-            return true;
-          }
-          return false;
-        });
-      fit();
-      const observer = new ResizeObserver(fit);
-      observer.observe(tabsRow);
-      return () => observer.disconnect();
-    }, [tabsRow]);
 
     // ─── Value · [Template ·] Expression · Visual (or Value · Template) ─────────────────────────────
     if (tabsKind && !rest.disabled) {
@@ -2200,47 +2196,65 @@ const TemplateFieldImpl = memo(
         // the field's own words for its way into its templates, where it has them
         ...(templateLabel ? { template: templateLabel } : {}),
         ...(templateTooltip ? { templateTooltip } : {}),
+        /* A field that takes templates and no expression: its button is its way into its templates, named in the
+           field's own words where it has them. */
+        ...(tabsKind === 'template' && templateLabel ? { useAValue: templateLabel } : {}),
+        ...(tabsKind === 'template' && templateTooltip ? { useAValueTooltip: templateTooltip } : {}),
       };
       /** A type named inside a sentence: the host's own words, or the type catalogue's sentence form (none for no type). */
       const typeInSentence: (type: string | undefined) => string | undefined =
         words.typeName ?? qorusTypes.getTypeSentenceForm;
-      /* A condition field's Expression tab is called Expression, as every field's is: a condition is written as
-         an expression, and the tab's hover says so. */
+      // a condition field (its host marks it one): its menu says it is written as an expression
       const conditionField = isConditionOption(rest);
-      const expressionTabLabel = words.expression;
-      const tabButton = (
-        key: TValueTab,
-        label: string,
-        icon: IReqoreIconName,
-        tooltip?: string
-      ) => {
-        // on a row too narrow for every tab's name, a tab not open is its icon (see `tabsCompact`)
-        const iconOnly = tabsCompact && tab !== key;
-        return (
-          <ReqoreButton
-            key={key}
-            compact
-            size={rest.size}
-            icon={icon}
-            active={tab === key}
-            aria-pressed={tab === key}
-            aria-label={label}
-            data-tab={key}
-            className={`value-tab value-tab-${key}`}
-            tooltip={
-              iconOnly ?
-                tooltip ?
-                  `${label}: ${tooltip}`
-                : label
-              : tooltip
-            }
-            disabled={rest.readOnly || rest.readonly}
-            onClick={() => selectTab(key)}
-          >
-            {iconOnly ? undefined : label}
-          </ReqoreButton>
-        );
+      /* No value tabs: the field's own control is the plain value, and one button beside it - the same on every
+         field type - offers the rest: a value from where the field is, an expression written or built, and the way
+         back to the control. The tab rules stay behind it: leaving the expression keeps a literal or a lone
+         template and nothing else silently. */
+      const holdsTemplateValue =
+        typeof value === 'string' && isValueTemplate(value) && !valueTabIsText;
+      const usePlainValue = async () => {
+        // a template the field's own control cannot show is replaced, as its own remove did
+        if (
+          !valueTabIsText &&
+          (tab === 'template' || holdsTemplateValue || expressionTemplate !== undefined)
+        ) {
+          replaceWithAValue();
+          setExpressionFromText(null);
+          setIsTemplate(false);
+          setTab('value');
+          return;
+        }
+        await selectTab('value');
       };
+      // a condition is written as an expression: its menu says so, as its tabs' hovers did
+      const buttonWords =
+        conditionField ?
+          {
+            ...words,
+            writeExpression: words.conditionTooltip,
+            buildVisually: words.conditionVisualTooltip,
+          }
+        : words;
+      const offer = dynamicValueOffer({
+        hasValues: hasTemplatesOnOffer,
+        takesExpressions: tabsKind === 'full',
+        holdsOther: tab !== 'value',
+      });
+      const valueButton = (
+        <DynamicValueButton
+          offer={offer}
+          templates={listedTemplates}
+          wholeRecords={takesRecords}
+          words={buttonWords}
+          size={rest.size}
+          disabled={rest.readOnly || rest.readonly}
+          listCustomTheme={templatesListProps.listCustomTheme}
+          onPickValue={takeSavedValue}
+          onWriteExpression={() => selectTab('expression')}
+          onBuildVisually={() => selectTab('visual')}
+          onUsePlainValue={usePlainValue}
+        />
+      );
       /* A lone template of another type than the field's is converted when the value is used: said as a
          warning, not a block - whether it converts depends on the data. */
       const loneTemplate =
@@ -2429,7 +2443,7 @@ const TemplateFieldImpl = memo(
           value={typeof value === 'string' && isValueTemplate(value) ? value : null}
           items={filteredTemplates?.items}
           onItemSelect={handleSelectTemplateFromList}
-          onRemoveClick={replaceWithAValue}
+          onRemoveClick={usePlainValue}
           templateBadge={templateBadge}
           size={rest.size}
           // its own words for what it picks, where it has them
@@ -2437,59 +2451,16 @@ const TemplateFieldImpl = memo(
           hasOnlyAllowedValues={hasOnlyAllowedValues}
         />
       );
-      /* A field that takes templates and no expression, whose value is written as text: the text takes its
-         templates as chips, from the list it opens, so a Template tab beside it would be a second way to do the
-         one thing. It is the value alone, with the field's menu beside it. */
-      if (tabsKind === 'template' && valueTabIsText) {
-        const controls = renderControls();
-        return (
-          <ReqoreControlGroup
-            vertical
-            fluid
-            gapSize='small'
-            className='value-tabs-field value-only'
-          >
-            {controls ?
-              <ReqoreControlGroup fluid size={rest.size} verticalAlign='flex-start'>
-                {valueBody()}
-                {controls}
-              </ReqoreControlGroup>
-            : valueBody()}
-          </ReqoreControlGroup>
-        );
-      }
+      const controls = renderControls();
       return (
-        <ReqoreControlGroup vertical fluid gapSize='small' className='value-tabs-field'>
-          <ReqoreControlGroup ref={setTabsRow} fluid size={rest.size} verticalAlign='center'>
-            <ReqoreControlGroup stack size={rest.size} className='value-tabs' fixed>
-              {tabButton('value', words.value, 'EditLine')}
-              {offersTemplateTab ?
-                tabButton(
-                  'template',
-                  words.template,
-                  'MoneyDollarCircleLine',
-                  words.templateTooltip
-                )
-              : null}
-              {tabsKind === 'full' ?
-                [
-                  tabButton(
-                    'expression',
-                    expressionTabLabel,
-                    'CodeLine',
-                    conditionField ? words.conditionTooltip : words.expressionTooltip
-                  ),
-                  tabButton(
-                    'visual',
-                    words.visual,
-                    'NodeTree',
-                    conditionField ? words.conditionVisualTooltip : words.visualTooltip
-                  ),
-                ]
-              : null}
-            </ReqoreControlGroup>
-            {renderControls()}
-          </ReqoreControlGroup>
+        <ReqoreControlGroup
+          vertical
+          fluid
+          gapSize='small'
+          className='value-tabs-field value-field'
+          // which of its views the field is on: its own control, its template, the expression as text or built
+          data-view={tab}
+        >
           {/* the author's expression is not lost and not used: said where the value it did not replace is shown */}
           {tab === 'value' && hasExpressionDraft ?
             <ReqoreMessage
@@ -2502,11 +2473,25 @@ const TemplateFieldImpl = memo(
               {words.expressionDraftNotUsed}
             </ReqoreMessage>
           : null}
-          {tab === 'value' ?
-            valueBody()
-          : tab === 'template' ?
-            templateBody()
-          : expressionBody()}
+          <ReqoreControlGroup
+            fluid
+            size={rest.size}
+            verticalAlign='flex-start'
+            className='value-field-row'
+            /* where the control and the button do not fit side by side (`valueRowNarrow`), the button goes under the
+               control: folded into an overflow menu it would be the hidden way in it replaces */
+            ref={valueRowRef}
+            wrap={valueRowNarrow}
+            responsive={false}
+          >
+            {tab === 'value' ?
+              valueBody()
+            : tab === 'template' ?
+              templateBody()
+            : expressionBody()}
+            {valueButton}
+            {controls}
+          </ReqoreControlGroup>
         </ReqoreControlGroup>
       );
     }

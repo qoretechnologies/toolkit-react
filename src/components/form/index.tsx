@@ -69,4 +69,5 @@ export { ExpressionBuilder } from './expressions/builder';
 export type { IExpressionBuilderProps } from './expressions/builder';
 export * from './fields/rich-text/useTemplateTags';
 export * from './fields/template/TemplateBrowser';
+export * from './fields/template/DynamicValueButton';
 export * from './fields/template/TemplatePicker';

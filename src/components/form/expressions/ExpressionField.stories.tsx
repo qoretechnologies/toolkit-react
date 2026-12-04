@@ -1698,7 +1698,7 @@ export const FieldMenuStaysInTheToolbar: Story = {
     docs: {
       description: {
         story:
-          "Types 1 + 2 on a compact row whose field also has templates: the field enters its value on tabs (Value · Expression · Visual), and the expression is offered; used as one, it moves the field to Expression. The row shows ONE More menu — the field publishes its items into the row's ⋮ rather than drawing its own — and that menu sits in the tabs' row, not part-way down the editor.",
+          "Types 1 + 2 on a compact row whose field also has templates: the field enters its value on its own control, with one \"Use a value\" button beside it, and the expression is offered; used as one, it moves the field to expression text. The row shows ONE More menu — the field publishes its items into the row's ⋮ rather than drawing its own — and that menu sits level with the field's first line, the button's, not part-way down the editor.",
       },
     },
   },
@@ -1751,7 +1751,7 @@ export const FieldMenuStaysInTheToolbar: Story = {
     )) as HTMLElement;
     await userEvent.click(input);
     await userEvent.type(input, '1 + 2');
-    // offered, never switched to without asking; used as one, the field moves to Expression
+    // offered, never switched to without asking; used as one, the field moves to expression text
     await userEvent.click(
       await waitFor(
         () => {
@@ -1765,7 +1765,7 @@ export const FieldMenuStaysInTheToolbar: Story = {
     await waitFor(
       () =>
         expect(
-          canvasElement.querySelector('.value-tab[aria-pressed="true"]')?.getAttribute('data-tab')
+          canvasElement.querySelector('.value-field')?.getAttribute('data-view')
         ).toBe('expression'),
       { timeout: 10000 }
     );
@@ -1776,9 +1776,9 @@ export const FieldMenuStaysInTheToolbar: Story = {
     expect(menus).toHaveLength(1);
     const menu = menus[0] as HTMLElement;
 
-    // The toolbar row is the field's first line — its tabs.
-    const tabs = canvasElement.querySelector('.value-tabs') as HTMLElement;
-    const toolbar = tabs.getBoundingClientRect();
+    // The toolbar row is the field's first line — its "Use a value" button.
+    const button = canvasElement.querySelector('.dynamic-value-button') as HTMLElement;
+    const toolbar = button.getBoundingClientRect();
     const control = menu.getBoundingClientRect();
 
     /* Reported as numbers: "the menu is in the wrong place" is not something a

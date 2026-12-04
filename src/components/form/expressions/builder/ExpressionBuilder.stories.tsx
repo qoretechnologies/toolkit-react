@@ -2220,7 +2220,7 @@ export const WildcardPathAloneIsItsPath: Story = {
     docs: {
       description: {
         story:
-          'Renders @prices{*} - the values of a hash - as the whole value: it is drawn as the path, the chip "record: prices{*}", with no operation to choose. It is edited on the Expression tab.',
+          'Renders @prices{*} - the values of a hash - as the whole value: it is drawn as the path, the chip "record: prices{*}", with no operation to choose. It is edited as expression text.',
       },
     },
   },

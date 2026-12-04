@@ -94,7 +94,7 @@ New subsystem `src/components/form/expressions/`:
 
 Touched: `TemplateField.tsx` (Use-Expression toggle + render `ExpressionField` when `is_expression`), `FormField`/`FormEngine` value plumbing for `is_expression`, the form barrel (exports).
 
-**Field paths.** The server reads a field path written with accessors (`@orders[*].id`, `@prices{*}`, `@items[0].id`, or the same inside `$record:{…}`) into accessor operations: `list_wildcard`, `hash_wildcard`, `wildcard_item`, `index` and `key` over record fields. An expression made only of those is read as the path it is (`fieldPath.ts`). The Visual tab draws it as one display-only chip, the chip a record-field operand has (`record: orders[*].id`), not as an operation with a source and a body. It is edited on the Expression tab, and the operand's menu replaces or removes it. The row summary, the Text view's text of an unfinished expression, and the server's rendering (Explain, the Preview, the read view) read it the same way: the server is asked to render the path as the reference it reads as. What is stored is not changed.
+**Field paths.** The server reads a field path written with accessors (`@orders[*].id`, `@prices{*}`, `@items[0].id`, or the same inside `$record:{…}`) into accessor operations: `list_wildcard`, `hash_wildcard`, `wildcard_item`, `index` and `key` over record fields. An expression made only of those is read as the path it is (`fieldPath.ts`). The Visual tab draws it as one display-only chip, the chip a record-field operand has (`record: orders[*].id`), not as an operation with a source and a body. It is edited as expression text, and the operand's menu replaces or removes it. The row summary, the Text view's text of an unfinished expression, and the server's rendering (Explain, the Preview, the read view) read it the same way: the server is asked to render the path as the reference it reads as. What is stored is not changed.
 
 **Never offered for picking.** A catalogue entry flagged `internal` (`wildcard_item`, which DPQL does not write: it is drawn only inside the wildcard that makes it) is left out of the operation list and the Wrap list (`isOfferedForPicking`). The flag is the server's, with no rule by name in reqraft.
 
@@ -175,17 +175,17 @@ switched at once, and on a form's tabs every detection did.)
 **Where it runs.** Wherever a field takes free text and can hold an
 expression: a `string` (constrained or not), `binary`, `hash`, and the numbers,
 which are typed freely now (`int` and `float` no longer render
-`input[type=number]`; text that is not a number is offered). On a form's Value ·
-Expression · Visual tabs it runs on the Value tab whenever that tab is written
-as text, the untyped `any` / `auto` options included: before 2026-10-22 an
-untyped option's Value tab was left out, because the form forbids it custom
+`input[type=number]`; text that is not a number is offered). On a form's value
+field it runs on its own control whenever that is written as text, the untyped
+`any` / `auto` options included: before 2026-10-22 an untyped option's control
+was left out, because the form forbids it custom
 values, and an expression typed there was kept as text (story
 `ExpressionTypedOnAnUntypedValueSwitchesToo`). Expression-builder operands and
 list items do not detect: they are parts of an expression already.
 
-**On tabs too.** The offer is under the Value tab's text; accepted, the field
-moves to the Expression tab, with an Undo there that puts the text back on
-Value.
+**On a form's value field too.** The offer is under the control's text;
+accepted, the field moves to expression text, with an Undo there that puts the
+text back as the plain value.
 
 **An undone switch is asked about again when the text cannot stay.** Undo is
 the author keeping the text as a value. Text that can be a value of the field's
@@ -343,43 +343,64 @@ The same analysis lives in two server handlers (the LSP's `dpql/parse` and
 the Creator WS equivalent); both were changed together. Deduplicating them
 is a separate cleanup.
 
-## A condition field's tabs
+## A value, and "Use a value": no tabs
 
-A field its host marks as a condition (`metadata.condition`, `isConditionOption`) keeps the tab names every
-field has: Value · Template · Expression · Visual for a yes / no (see below). A condition is written as an
-expression, so the Expression tab's
-hover says so ("Write the condition as an expression", `conditionTooltip`) and the Visual tab's hover says
-"Build the condition visually". The tab was called "Condition" for a while, which read as a fourth way to
-enter a value (it was unclear whether "Condition" meant an expression). Without tabs, the
-classic field's More menu still offers "Write a condition", a verb that says what the item does. Stories:
-`ConditionOptionTabsSayExpression` (+ `OnAPhone`).
+A form's value field (`valueTabs`, the name older than the look) has no tabs. Its own control is the plain
+value: text, a whole number, a number and an untyped value written as text (templates as chips, expressions
+detected), a yes / no, a date and fixed choices their own control. Beside it is ONE button, "Use a value"
+(`DynamicValueButton`), the same on every field type, and its one picker (`TemplateBrowser`) offers the rest:
+
+1. the values the field can use, grouped by where they come from, under "Values";
+2. "Write an expression" and "Build it visually", where the field takes expressions written as text;
+3. "Type a plain value", while the field holds a template or an expression.
+
+`dynamicValueOffer` decides what is offered; nothing to offer, no button. Why one button on every field: tabs
+asked the reader to know three modes before they could enter a value, and a text field whose templates were
+reached only by typing the trigger (or clicking into the text) hid the way in from anyone who did not know it.
+Typing the trigger still works, as a shortcut.
+
+The tab rules stay behind the menu: leaving an expression keeps a literal or a lone template and nothing else
+silently (another expression stays, and the field says it cannot show it, with "Replace it with a value"). A
+template that a field's own control cannot show (binary data, a date, a yes / no) is shown as its chip (the
+`template` view); "Type a plain value" replaces it, as the chip's own remove does. The
+view a field is on is its `data-view` (`value`, `template`, `expression`, `visual`).
+
+Where the control and the button do not fit side by side (the row narrower than the button and 240px,
+`VALUE_ROW_CONTROL_MIN_WIDTH_PX`: a phone, a drawer, a host's longer words), the button goes under the control,
+measured on the row's own box; it is never folded into an overflow menu, which would hide it again.
+
+A condition field (`metadata.condition`, `isConditionOption`) says what it is written as: its menu reads "Write
+the condition as an expression" and "Build the condition visually" (`conditionTooltip`,
+`conditionVisualTooltip`). A field that takes templates and no expression names the button in its own words
+where it has them (`templateLabel`: "Pick a captured value").
+
+Stories: `Components/Form/Template` › `UseAValueOnEveryFieldType`, `UseAValueMenu`, `UseAValuePicksAValue`,
+`UseAValueWritesAnExpressionAndGoesBack`, `UseAValueExpression`, `UseAValueOnATemplateOnlyField`,
+`ItsValueButtonSaysWhatItPicks` (each `OnAPhone` where the phone draws it differently);
+`Components/Form/FormEngine` › `ValuePerOptionType`, `ConditionOptionSaysExpression`. Tests:
+`__tests__/valueTabs.test.tsx`.
 
 ## A field with a control of its own that takes expressions
 
-A field that takes templates and expressions has the tabs Value · Expression · Visual where its value is written
-as text (text, a whole number, a number, an untyped value): the text takes templates as chips. A field whose
-value has a control of its own (binary data, a date, a yes / no) takes no template on that control, so it has
-Value · Template · Expression · Visual: its templates are picked on the Template tab, and a saved lone template
-opens there. Without that tab a template was reachable only by writing it on the Expression tab, which authors
-did not find (Unstructured.io's binary "File Data" mapped from a Get File state). Fixed choices
-take no expression and keep Value · Template (below). Stories: `BinaryOptionTakesATemplateOnItsTemplateTab`,
-`DateOptionTakesATemplateOnItsTemplateTab`, `SavedTemplateOnAYesNoOpensOnTemplate`, `ValueTabPerOptionType`;
-tests: `__tests__/valueTabs.test.tsx`.
+A field whose value is written as text (text, a whole number, a number, an untyped value) takes templates as chips
+in that text, and from its "Use a value" button. A field whose value has a control of its own (binary data, a date,
+a yes / no) takes no template on that control: its templates are picked from the button, and a lone template it
+holds is shown as its chip (the `template` view). Before, such a template was reachable only by writing it as an
+expression, which authors did not find (a binary "File Data" mapped from the state that got the file). Stories:
+`BinaryOptionTakesATemplateFromItsButton`, `DateOptionTakesATemplateFromItsButton`,
+`SavedTemplateOnAYesNoOpensOnTemplate`, `ValuePerOptionType`; tests: `__tests__/valueTabs.test.tsx`.
 
 ## A field that takes templates and no expression
 
 A field that takes templates but not expressions (`supports_templates` without `supports_expressions`, which
-servers turn on by default, so mostly code and contract editors) has no Expression or Visual tab. Where its
-value is written as text (text, a whole number, a number, an untyped value), the text takes templates as
-chips from the lists it opens, so it has no tabs at all: a Template tab beside it was a second way to do the
-one thing. What it holds is read from the text, as on any Value tab: a lone
-template in an untyped field takes the template's type. A field whose value has its own control (a yes/no, a
-date, fixed choices) keeps Value · Template, since the Template tab is the only place it takes one.
+servers turn on by default, so mostly code and contract editors) offers no expression: its "Use a value" button
+lists its values only. What it holds is read from its control, as on any field: a lone template in an untyped
+field takes the template's type.
 
 Where a template comes from, as the host says (`templateBadge`, e.g. the IDE's "the app action that captures
 it"), is shown in every list a template is picked from: first in the row's detail in the list a `$` opens
 (`templateCompletionItems`), and leading the row's description in the list a click opens (`useTemplateTags`);
-`withTemplateSources` marks the catalogue. It was shown only beside the template held on the Template tab.
+`withTemplateSources` marks the catalogue. It was shown only beside the template held on the former Template tab.
 Stories: `TemplateOnlyOptionIsItsValue` (+ `OnAPhone`), `OptionWithAnyType`, `TemplateBadgeFromTheHost`;
 tests: `__tests__/templateSources.test.tsx`.
 

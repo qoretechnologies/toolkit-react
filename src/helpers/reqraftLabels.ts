@@ -105,7 +105,7 @@ export interface IValueTabsLabels {
   conditionVisualTooltip: string;
   /** Said on the Value tab for a condition that is not a lone value or template. */
   cannotShowCondition: string;
-  /** Said on the Value tab for a template it cannot show; `tab` is the tab's own label. */
+  /** Said on the field's own control for a template it cannot show; `tab` is where it is shown instead. */
   templateShownOn: (tab: string) => string;
   replaceWithAValue: string;
   /** A template of another type than the field's; `from` and `to` name the types inside the sentence. */
@@ -123,6 +123,20 @@ export interface IValueTabsLabels {
    * shown here, and the text waits there with its error.
    */
   expressionDraftNotUsed?: string;
+  /**
+   * The one button beside a field's own control for anything that is not a plain value: a value from where the
+   * field is (an earlier step's output, the order's data, a config item), or an expression. The field has no
+   * value tabs; its control is the plain value and this button is the rest.
+   */
+  useAValue: string;
+  /** The button's tooltip. */
+  useAValueTooltip: string;
+  /** The picker's item that opens the expression written as text. */
+  writeExpression: string;
+  /** The picker's item that opens the expression built visually. */
+  buildVisually: string;
+  /** The picker's item that puts the field back on its own control, while it holds a template or an expression. */
+  usePlainValue: string;
 }
 
 /** The words of the menu of saved values of a template field. */
@@ -570,7 +584,8 @@ export const DEFAULT_REQRAFT_LABELS: IReqraftLabels = {
     conditionTooltip: 'Write the condition as an expression',
     conditionVisualTooltip: 'Build the condition visually',
     cannotShowCondition: "This condition can't be shown as a value.",
-    templateShownOn: (tab) => `A template is shown on the ${tab} tab, not here.`,
+    // the field has no tabs: a template its own control cannot show is shown as an expression
+    templateShownOn: () => "This template can't be shown as a value.",
     replaceWithAValue: 'Replace it with a value',
     // the sentence starts with the first type
     conversion: (from, to) =>
@@ -578,7 +593,12 @@ export const DEFAULT_REQRAFT_LABELS: IReqraftLabels = {
     undo: 'Undo',
     undoTooltip: (text) => `Keep "${text}" as a value instead`,
     expressionDraftNotUsed:
-      'The Expression tab holds text that does not parse, so the field keeps this value until it does.',
+      'The expression holds text that does not parse, so the field keeps this value until it does.',
+    useAValue: 'Use a value',
+    useAValueTooltip: 'Use a value from earlier steps or the data, or an expression',
+    writeExpression: 'Write an expression',
+    buildVisually: 'Build it visually',
+    usePlainValue: 'Type a plain value',
   },
   savedValues: {
     save: 'Save this value',
@@ -587,10 +607,10 @@ export const DEFAULT_REQRAFT_LABELS: IReqraftLabels = {
     remove: 'Remove saved value',
   },
   templateBrowser: {
-    whereYouAre: 'Where you are in the templates',
+    whereYouAre: 'Where you are in the values',
     back: 'Back',
-    templates: 'Templates',
-    searchTemplates: 'Search templates',
+    templates: 'Values',
+    searchTemplates: 'Search values',
     searchIn: (level) => `Search in ${level}`,
     onlyIn: (level) => `Only in ${level}`,
     searchEverywhere: 'Search everywhere',

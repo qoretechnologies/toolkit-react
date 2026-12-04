@@ -12,7 +12,7 @@ vi.mock('../src/hooks/useStorage/useStorage', () => ({
 /**
  * `disallow_template` overrules `supports_templates`. A server describes a field that picks one object - a
  * connection - with both: it supports templates and expressions in general, and disallows a template on this
- * field. Read without the second, the field offered value tabs on a value that is only ever chosen.
+ * field. Read without the second, the field offered a way to a template on a value that is only ever chosen.
  */
 
 /** A pick-one field, as a server describes an action's connection. */
@@ -41,6 +41,9 @@ const renderForm = (disallowTemplate: boolean) =>
         <FormEngine
           compact
           name='action'
+          allowTemplates
+          // a value to pick: with nothing to offer, the field has no "Use a value" button either way
+          stringTemplates={{ items: [{ label: 'Shop of the order', value: '$data:{shop}' }] } as never}
           value={{ connection: { type: 'string', value: 'shop-a' } } as never}
           options={pickOne(disallowTemplate)}
           onChange={vi.fn()}
@@ -50,20 +53,19 @@ const renderForm = (disallowTemplate: boolean) =>
     </ReqoreUIProvider>
   );
 
-const tabs = (container: HTMLElement) =>
-  [...container.querySelectorAll<HTMLElement>('.value-tab')].map((tab) =>
-    tab.getAttribute('data-tab')
-  );
+/** The field's way to a value from where it is: its "Use a value" button (it has no value tabs). */
+const valueButtons = (container: HTMLElement) =>
+  [...container.querySelectorAll<HTMLElement>('.dynamic-value-button')];
 
 describe('a field the server disallows templates on', () => {
-  it('offers value tabs while templates are allowed', async () => {
+  it('offers its "Use a value" button while templates are allowed', async () => {
     const { container } = renderForm(false);
-    await waitFor(() => expect(tabs(container).length).toBeGreaterThan(0));
+    await waitFor(() => expect(valueButtons(container).length).toBeGreaterThan(0));
   });
 
   it('offers none once `disallow_template` is set: the value is only ever picked', async () => {
     const { container } = renderForm(true);
     await waitFor(() => expect(container.querySelector('[data-field="connection"]')).not.toBeNull());
-    expect(tabs(container)).toEqual([]);
+    expect(valueButtons(container)).toEqual([]);
   });
 });

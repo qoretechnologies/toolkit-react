@@ -447,7 +447,7 @@ export const AClickBrowsesTheTemplatesAsTheyNest: Story = {
     await userEvent.click(await pickerRow('Receive order'));
     await userEvent.click(await pickerRow('Customer'));
     await userEvent.click(await pickerRow('Address'));
-    await waitFor(() => expect(pickerCrumbs()).toBe('Templates› Receive order› Customer› Address'));
+    await waitFor(() => expect(pickerCrumbs()).toBe('Values› Receive order› Customer› Address'));
     await userEvent.click(await pickerRow('City'));
     await waitFor(() =>
       expect(args.onChange).toHaveBeenLastCalledWith('$data:{receive_order.customer.address.city}')
@@ -481,7 +481,7 @@ export const ItsGroupsAreWords: Story = {
     const template = await pickerRow('Interface Name');
     await expect(fontOf(template)).toMatch(/mono/i);
     // back to the groups, which the picture shows
-    await userEvent.click(within(document.querySelector<HTMLElement>('.template-picker')!).getByText('Templates'));
+    await userEvent.click(within(document.querySelector<HTMLElement>('.template-picker')!).getByText('Values'));
     await expect(fontOf(await pickerRow('Look up customer'))).not.toMatch(/mono/i);
   },
 };

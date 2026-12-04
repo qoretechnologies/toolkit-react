@@ -116,12 +116,12 @@ export const DrillDownAndBack: Story = {
     await userEvent.click(await pickerRow('Receive order'));
     await userEvent.click(await pickerRow('Customer'));
     await userEvent.click(await pickerRow('Address'));
-    await waitFor(() => expect(pickerCrumbs()).toBe('Templates› Receive order› Customer› Address'));
+    await waitFor(() => expect(pickerCrumbs()).toBe('Values› Receive order› Customer› Address'));
     expect(pickerLabels()).toEqual(['City', 'ZIP code']);
     await userEvent.click(document.querySelector<HTMLElement>('.template-picker-back')!);
     await waitFor(() => expect(pickerLabels()).toEqual(['Address', 'Name']));
     const top = Array.from(document.querySelectorAll<HTMLElement>('.template-picker-crumb')).find(
-      (crumb) => crumb.textContent === 'Templates'
+      (crumb) => crumb.textContent === 'Values'
     )!;
     await userEvent.click(top);
     await waitFor(() => expect(pickerLabels()).toContain('Context data'));

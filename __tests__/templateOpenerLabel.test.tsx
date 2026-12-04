@@ -2,8 +2,8 @@
 /*
  * A field's own words for its way into its templates (as the IDE's test value field's: "Pick a captured
  * value"). The page's words (`setReqraftLabels`) are one for every field, so a field that picks something else says
- * it on its schema (`template_label`, `template_tooltip`): on its Template tab, and on its "Use template" where it has
- * no tabs. The page's words where it says nothing.
+ * it on its schema (`template_label`, `template_tooltip`): on its value button where it takes no expression, and on
+ * its "Use template" outside a form. The page's words where it says nothing.
  */
 import { ReqoreUIProvider } from '@qoretechnologies/reqore';
 import { IReqoreDropdownItem } from '@qoretechnologies/reqore/dist/components/Dropdown/list';
@@ -68,15 +68,16 @@ const field = (props: Partial<ITemplateFieldProps>) => (
   />
 );
 
+/** Its "Use a value" button: on a field that takes templates and no expression, its way into its templates. */
 const templateTab = (container: HTMLElement) =>
-  container.querySelector<HTMLElement>('.value-tab[data-tab="template"]');
+  container.querySelector<HTMLElement>('.dynamic-value-button');
 
 beforeEach(() => {
   for (const key of Object.keys(published)) delete published[key];
 });
 
 describe("a field's way into its templates", () => {
-  it('is its Template tab, named in its own words', async () => {
+  it('is its value button, named in its own words', async () => {
     const container = drawn(field({ valueTabs: true, templateLabel: PICK }));
     await waitFor(() => expect(templateTab(container)?.textContent).toContain(PICK));
     expect(templateTab(container)?.textContent).not.toContain('Template');
@@ -94,7 +95,7 @@ describe("a field's way into its templates", () => {
 
   it("keeps the page's words where the field says nothing", async () => {
     const container = drawn(field({ valueTabs: true }));
-    await waitFor(() => expect(templateTab(container)?.textContent).toContain('Template'));
+    await waitFor(() => expect(templateTab(container)?.textContent).toContain('Use a value'));
   });
 
   it("comes from the field's schema in a form", async () => {

@@ -20,7 +20,7 @@ const fetchContext = emptyFetchContext();
  * made true or false. The host hands down the same `pos`, now typed `bool`. Since 9cd612cc the form recognises
  * its own report coming back by its values only, so it took that for its own report and kept the field an
  * `int`: opened, the field showed `pos` as text on its Value tab, where a true or false field shows the field it
- * holds on its Template tab (on its Expression tab before ).
+ * holds as its chip (as expression text before).
  */
 const POS = '$data:pos';
 
@@ -55,27 +55,27 @@ const form = (type: string, onChange = vi.fn()) => (
 const row = (container: HTMLElement) =>
   container.querySelector<HTMLElement>('[data-field="value"]');
 const activeTab = (container: HTMLElement) =>
-  container.querySelector<HTMLElement>('.value-tab[aria-pressed="true"]')?.getAttribute('data-tab');
+  container.querySelector<HTMLElement>('.value-field')?.getAttribute('data-view');
 
 describe('a field whose type the host changes while its value stays the same', () => {
-  it('opens as the type the host gave it: a true or false field holding a field, on its Template tab', async () => {
+  it('opens as the type the host gave it: a true or false field holding a field, as its chip', async () => {
     const { container, rerender } = render(form('int'));
     await waitFor(() => expect(row(container)).toBeTruthy());
 
     rerender(form('bool'));
 
     fireEvent.click(row(container) as HTMLElement);
-    await waitFor(() => expect(container.querySelector('.value-tab')).toBeTruthy());
+    await waitFor(() => expect(container.querySelector('.value-field')).toBeTruthy());
     expect(activeTab(container)).toBe('template');
     expect(container.querySelector('.value-tab-text')).toBeNull();
   });
 
-  it('as a whole number it opened on its Value tab, the field written in its text', async () => {
+  it('as a whole number it opened on its own control, the field written in its text', async () => {
     const { container } = render(form('int'));
     await waitFor(() => expect(row(container)).toBeTruthy());
 
     fireEvent.click(row(container) as HTMLElement);
-    await waitFor(() => expect(container.querySelector('.value-tab')).toBeTruthy());
+    await waitFor(() => expect(container.querySelector('.value-field')).toBeTruthy());
     expect(activeTab(container)).toBe('value');
     expect(container.querySelector('.value-tab-text')).toBeTruthy();
   });
