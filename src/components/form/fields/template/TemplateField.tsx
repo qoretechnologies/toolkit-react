@@ -309,8 +309,14 @@ export type { IValueTabsLabels };
 /** Why a field that takes templates offers none here: its context's catalogue has none of its type. */
 export const NO_TEMPLATES_ON_OFFER = DEFAULT_REQRAFT_LABELS.templateField.noTemplatesOnOffer;
 
-/** The room a form's value field leaves its own control beside its "Use a value" button before the button goes under it. */
+/** The room a form's value field keeps for its own control beside its "Use a value" button; below it the button goes under it. */
 export const VALUE_ROW_CONTROL_MIN_WIDTH_PX = 240;
+
+/** The control's share of the value row: it grows into the row from its floor, and shrinks to fit a narrow one. */
+const VALUE_ROW_CONTROL_STYLE: React.CSSProperties = {
+  flex: `1 1 ${VALUE_ROW_CONTROL_MIN_WIDTH_PX}px`,
+  minWidth: 0,
+};
 
 /** The keyboard a whole number or a number is typed on, on the Value tab. */
 const TEXTABLE_INPUT_MODES: Record<string, 'numeric' | 'decimal'> = {
@@ -939,26 +945,6 @@ const TemplateFieldImpl = memo(
       tabsKind ? tab === 'expression' || tab === 'visual' : !!isDefaultFunction && !!allowFunctions
     );
     const [templateValue, setTemplateValue] = useState<string | null>(value);
-    /* The row of a form's value field: its own control and the "Use a value" button. Where the two do not fit side
-       by side - the row narrower than the button and room for a control - the button goes under the control. Its
-       own box decides (a drawer, a phone, a host's longer words), and only a change of that answer is set. */
-    const valueRowRef = useRef<HTMLDivElement | null>(null);
-    const [valueRowNarrow, setValueRowNarrow] = useState(false);
-    useEffect(() => {
-      const row = valueRowRef.current;
-      if (!row || typeof ResizeObserver === 'undefined') return undefined;
-      const measure = () => {
-        const button = row.querySelector<HTMLElement>('.dynamic-value-button');
-        const narrow =
-          !!button && row.clientWidth < button.offsetWidth + VALUE_ROW_CONTROL_MIN_WIDTH_PX;
-        setValueRowNarrow((current) => (current === narrow ? current : narrow));
-      };
-      measure();
-      const observer = new ResizeObserver(measure);
-      observer.observe(row);
-      return () => observer.disconnect();
-      // the row is drawn only with tabs on and the field enabled: measured again when it comes or goes
-    }, [tabsKind, rest.disabled]);
 
     // Typed text that turned out to be an expression the author may accept.
     const [dpqlOffer, setDpqlOffer] = useState<{ text: string; expression: any } | null>(null);
@@ -2484,22 +2470,31 @@ const TemplateFieldImpl = memo(
               verticalAlign='flex-start'
               horizontalAlign='flex-start'
               className='value-field-row'
-              /* where the control and the button do not fit side by side (`valueRowNarrow`), the button goes under
-                 the control: folded into an overflow menu it would be the hidden way in it replaces */
-              ref={valueRowRef}
-              wrap={valueRowNarrow}
+                /* where the control (at least `VALUE_ROW_CONTROL_MIN_WIDTH_PX`) and the button do not fit side by side -
+                 a phone, a narrow card, a host's longer words - the button goes under the control: folded into an
+                 overflow menu it would be the hidden way in it replaces */
+              wrap
               responsive={false}
             >
-              {tab === 'value' ?
-                controlKeepsItsSize ?
-                  // held at its size: a fluid row stretches its children, the control included
-                  <ReqoreControlGroup fixed size={rest.size}>
-                    {valueBody()}
-                  </ReqoreControlGroup>
-                : valueBody()
-              : tab === 'template' ?
-                templateBody()
-              : expressionBody()}
+              {tab === 'value' && controlKeepsItsSize ?
+                // held at its size: a fluid row stretches its children, the control included
+                <ReqoreControlGroup fixed size={rest.size}>
+                  {valueBody()}
+                </ReqoreControlGroup>
+              : <ReqoreControlGroup
+                  fluid
+                  vertical
+                  size={rest.size}
+                  // grows into the row, and can shrink to its floor: below it the button wraps, never the row's edge
+                  style={VALUE_ROW_CONTROL_STYLE}
+                >
+                  {tab === 'value' ?
+                    valueBody()
+                  : tab === 'template' ?
+                    templateBody()
+                  : expressionBody()}
+                </ReqoreControlGroup>
+              }
               {valueButton}
             </ReqoreControlGroup>
             {controls}

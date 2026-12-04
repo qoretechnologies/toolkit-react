@@ -3003,3 +3003,53 @@ export const UseAValueOnATemplateOnlyField: StoryObj<typeof meta> = {
     await waitFor(() => expect(valueViewOf(canvasElement)).toBe('value'));
   },
 };
+
+const NarrowAndWide = (args: any) => {
+  const [value, setValue] = useState<unknown>('SUP-$record:{pos}');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+      {[320, 720].map((width) => (
+        <div key={width} className={`value-box-${width}`} style={{ width, border: '1px dashed #444', padding: 8 }}>
+          <TemplateField
+            {...args}
+            {...(aValueField as any)}
+            name={`value-${width}`}
+            type={'string' as any}
+            defaultType={'string' as any}
+            value={value}
+            onChange={(_name: string, next: unknown) => setValue(next)}
+          />
+        </div>
+      ))}
+    </div>
+  );
+};
+
+export const UseAValueInANarrowBox: StoryObj<typeof meta> = {
+  render: (args) => <NarrowAndWide {...args} />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders the same text field holding "SUP-" and the field pos in a 320 px box and a 720 px box. In the narrow box the "Use a value" button goes under the text, and neither leaves the box; in the wide one they sit side by side.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const parts = (width: number) => {
+      const box = canvasElement.querySelector<HTMLElement>(`.value-box-${width}`)!;
+      return {
+        box: box.getBoundingClientRect(),
+        text: box.querySelector<HTMLElement>('.value-tab-text')?.getBoundingClientRect(),
+        button: box.querySelector<HTMLElement>('.dynamic-value-button')?.getBoundingClientRect(),
+      };
+    };
+    await waitFor(() => expect(parts(320).button && parts(320).text).toBeTruthy(), { timeout: 10000 });
+    const narrow = parts(320);
+    expect(narrow.button!.right, 'the button inside the narrow box').toBeLessThanOrEqual(narrow.box.right + 0.5);
+    expect(narrow.text!.right, 'the text inside the narrow box').toBeLessThanOrEqual(narrow.box.right + 0.5);
+    expect(narrow.button!.top, 'the button under the text').toBeGreaterThanOrEqual(narrow.text!.bottom - 1);
+    const wide = parts(720);
+    expect(Math.abs(wide.button!.top - wide.text!.top), 'side by side in the wide box').toBeLessThan(8);
+  },
+};
