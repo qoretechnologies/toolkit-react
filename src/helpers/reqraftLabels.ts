@@ -21,6 +21,7 @@ import {
 } from '../components/supportTicket/labels';
 import { DEFAULT_AB_TEST_LABELS, IAbTestLabels } from '../tracking/ui/labels';
 import { DEFAULT_COLOR_VALUE_LABELS, IReqraftColorValueLabels } from '../components/colorValue/labels';
+import { DEFAULT_QORUS_LOGO_LABELS, IReqraftQorusLogoLabels } from '../components/qorusLogo/labels';
 import { DEFAULT_DESCRIPTION_LABELS, IDescriptionLabels } from '../components/Description/labels';
 import { DEFAULT_QORUS_TYPE_LABELS, IQorusTypeLabels } from './qorusTypeLabels';
 
@@ -475,6 +476,8 @@ export interface IReqraftLabels {
   description: IDescriptionLabels;
   /** A color read as a value: its swatch, and what is said where there is none. */
   colorValue: IReqraftColorValueLabels;
+  /** The Qorus logo's names: the Qorus.Cloud lockup's and the wordmark's. */
+  qorusLogo: IReqraftQorusLogoLabels;
   /** The built-in type catalogue, which names types until the server's answers. */
   qorusTypes: IQorusTypeLabels;
 }
@@ -914,6 +917,7 @@ export const DEFAULT_REQRAFT_LABELS: IReqraftLabels = {
   abTest: DEFAULT_AB_TEST_LABELS,
   description: DEFAULT_DESCRIPTION_LABELS,
   colorValue: DEFAULT_COLOR_VALUE_LABELS,
+  qorusLogo: DEFAULT_QORUS_LOGO_LABELS,
   qorusTypes: DEFAULT_QORUS_TYPE_LABELS,
 };
 

@@ -104,6 +104,7 @@ export * from './components/ticketReferences';
 export * from './components/searchFilterBar';
 export * from './components/codeSize';
 export * from './components/colorValue';
+export * from './components/qorusLogo';
 // The Qorus type catalogue: the built-in copy of GET /system/qorus-type-info, what a type is called and takes
 // (`qorusTypeEntry`: by its name, an optional, soft or complex form of one, or its base type), and what a picker
 // that lists every type offers.
