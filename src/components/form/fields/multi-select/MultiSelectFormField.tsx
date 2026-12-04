@@ -57,7 +57,7 @@ export const MultiSelectFormField = memo(
         byKey.set(selectionKey(original), original);
       }
       // Keep the stored representation when a catalogue entry names the same selection.
-      for (const [key, original] of storedItems) byKey.set(key, original);
+      storedItems.forEach((original, key) => byKey.set(key, original));
       return byKey;
     }, [items, storedItems]);
 
