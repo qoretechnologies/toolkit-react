@@ -3031,7 +3031,7 @@ export const UseAValueInANarrowBox: StoryObj<typeof meta> = {
     docs: {
       description: {
         story:
-          'Renders the same text field holding "SUP-" and the field pos in a 320 px box and a 720 px box. In the narrow box the "Use a value" button goes under the text, and neither leaves the box; in the wide one they sit side by side.',
+          'Renders the same text field holding "SUP-" and the field pos in a 320 px box and a 720 px box. In the narrow box the "Use a value" button goes under the text, and neither leaves the box; in the wide one they sit side by side, the button as tall as the text with its chip.',
       },
     },
   },
@@ -3051,5 +3051,7 @@ export const UseAValueInANarrowBox: StoryObj<typeof meta> = {
     expect(narrow.button!.top, 'the button under the text').toBeGreaterThanOrEqual(narrow.text!.bottom - 1);
     const wide = parts(720);
     expect(Math.abs(wide.button!.top - wide.text!.top), 'side by side in the wide box').toBeLessThan(8);
+    // beside a text with a chip in it (a little taller than a button), one height: two controls side by side are one size
+    expect(Math.abs(wide.button!.height - wide.text!.height), 'as tall as the text beside it').toBeLessThanOrEqual(1);
   },
 };

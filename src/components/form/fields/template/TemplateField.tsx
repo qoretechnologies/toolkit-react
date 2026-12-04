@@ -312,6 +312,9 @@ export const NO_TEMPLATES_ON_OFFER = DEFAULT_REQRAFT_LABELS.templateField.noTemp
 /** The room a form's value field keeps for its own control beside its "Use a value" button; below it the button goes under it. */
 export const VALUE_ROW_CONTROL_MIN_WIDTH_PX = 240;
 
+/** The "Use a value" button's box: the height of its line, up to the height of a control of one line. */
+const VALUE_BUTTON_LINE_STYLE: React.CSSProperties = { alignSelf: 'stretch', maxHeight: 40 };
+
 /** The control's share of the value row: it grows into the row from its floor, and shrinks to fit a narrow one. */
 const VALUE_ROW_CONTROL_STYLE: React.CSSProperties = {
   flex: `1 1 ${VALUE_ROW_CONTROL_MIN_WIDTH_PX}px`,
@@ -2495,7 +2498,11 @@ const TemplateFieldImpl = memo(
                   : expressionBody()}
                 </ReqoreControlGroup>
               }
-              {valueButton}
+              {/* as tall as the line it is on - a one-line control with a chip in it is a little taller than a button
+                 (two controls side by side are one size) - but never taller than a control of one line */}
+              <ReqoreControlGroup fixed fill size={rest.size} style={VALUE_BUTTON_LINE_STYLE}>
+                {valueButton}
+              </ReqoreControlGroup>
             </ReqoreControlGroup>
             {controls}
           </ReqoreControlGroup>
