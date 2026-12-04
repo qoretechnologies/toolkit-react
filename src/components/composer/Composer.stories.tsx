@@ -1,6 +1,7 @@
 import { ReqoreButton, ReqoreTag, ReqoreUIProvider } from '@qoretechnologies/reqore';
 import { StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, mocked, userEvent, waitFor, within } from 'storybook/test';
+import { sleep } from '../../stories/Tests/utils';
 import { StoryMeta } from '../../types';
 import { Composer } from './Composer';
 
@@ -71,29 +72,56 @@ export const Plain: Story = {
 };
 
 /**
- * A send that did not go through keeps what was written: `onSend` resolves `false`,
- * and the text stays in the box instead of being cleared.
+ * A send that went out clears the composer; one that did not (`onSend` answers `false`
+ * or rejects) keeps its text and its staged files for another try.
  */
-export const FailedSendKeepsTheText: Story = {
+export const FailedSendKeepsTheDraft: Story = {
   parameters: {
     docs: {
       description: {
         story:
-          'Renders the plain composer whose send fails — onSend resolves false — so the typed text stays in the box rather than being cleared, and the reader can send it again.',
+          'Renders the plain composer with a drafted message and a staged log file. Sending it clears the composer; the next message fails to send twice, answered false and then rejected, and its text and its file stay in place for another try.',
       },
     },
   },
-  args: { editor: 'plain', onSend: fn(async () => false) },
+  args: {
+    editor: 'plain',
+    defaultText: 'Here is the log from the nightly run.',
+    defaultFiles: [new File(['started 02:00'], 'nightly-run.log', { type: 'text/plain' })],
+  },
   async play({ canvasElement, args }) {
     const canvas = within(canvasElement);
-    const textarea = canvasElement.querySelector('textarea');
-    await expect(textarea).not.toBeNull();
+    const textarea = canvasElement.querySelector('textarea')!;
 
-    await userEvent.type(textarea!, 'please keep me');
     await userEvent.click(canvas.getByText('Send'));
-    await waitFor(() => expect(args.onSend).toHaveBeenCalled());
-    // the reply did not go through: it is still there
-    await expect(textarea!).toHaveValue('please keep me');
+    await waitFor(() => expect(textarea).toHaveValue(''));
+    await expect(canvas.queryByText('nightly-run.log')).not.toBeInTheDocument();
+
+    mocked(args.onSend).mockResolvedValueOnce(false);
+    await userEvent.type(textarea, 'And the trace from the retry.');
+    await userEvent.upload(
+      canvasElement.querySelector<HTMLInputElement>('input[type="file"]')!,
+      new File(['retried 02:05'], 'retry-trace.log', { type: 'text/plain' })
+    );
+    await userEvent.click(canvas.getByText('Send'));
+    await waitFor(() =>
+      expect(args.onSend).toHaveBeenLastCalledWith('And the trace from the retry.', {
+        files: [expect.objectContaining({ name: 'retry-trace.log' })],
+        action: undefined,
+      })
+    );
+    // A composer that cleared on the failure would have done so by now.
+    await sleep(200);
+    await expect(textarea).toHaveValue('And the trace from the retry.');
+    await expect(canvas.getByText('retry-trace.log')).toBeInTheDocument();
+
+    mocked(args.onSend).mockRejectedValueOnce(new Error('The connection dropped'));
+    const sends = mocked(args.onSend).mock.calls.length;
+    await userEvent.click(canvas.getByText('Send'));
+    await waitFor(() => expect(args.onSend).toHaveBeenCalledTimes(sends + 1));
+    await sleep(200);
+    await expect(textarea).toHaveValue('And the trace from the retry.');
+    await expect(canvas.getByText('retry-trace.log')).toBeInTheDocument();
   },
 };
 

@@ -1,9 +1,10 @@
 import { setProjectAnnotations } from '@storybook/react-vite';
 import { createElement } from 'react';
-import { afterEach, beforeAll, beforeEach, expect } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, TestRunner } from 'vitest';
 import { server } from 'vitest/browser';
 import { guardRealNetwork } from '../src/stories/realNetworkGuard';
 import { TOUCH_STORY_PROJECT } from '../src/stories/touchScreen';
+import { guardUnhandledRejections } from '../src/stories/unhandledRejectionGuard';
 import * as previewAnnotations from './preview';
 // storybook-addon-mock drives `parameters.mockData` through `faker`, which
 // patches window.fetch/XHR. Its own `withRoundTrip` decorator only (re)configures
@@ -57,19 +58,18 @@ afterEach(() => {
   }
 });
 
-// React Query cancels in-flight (mocked) requests when a story unmounts, which
-// surfaces as an EMPTY unhandled rejection (no message, no stack). It's benign —
-// the stories pass and the app behaves correctly — but Vitest's strict detection
-// fails the whole run on it. Swallow ONLY these empty rejections; anything with a
-// real message/stack still propagates and fails the test as it should.
-if (typeof window !== 'undefined') {
-  window.addEventListener('unhandledrejection', (event) => {
-    const reason = event.reason as { message?: string; stack?: string } | null | undefined;
-    const isEmpty =
-      reason == null || (typeof reason === 'object' && !reason.message && !reason.stack);
-    if (isEmpty) event.preventDefault();
-  });
-}
+// A story fails on a promise rejection it leaves unhandled, except the empty ones React Query's cancellations
+// raise (see unhandledRejectionGuard). Vitest would fail the run on them itself, but not once the page has an
+// `unhandledrejection` listener of its own, as it does here. A rejection is told in a task of its own, after the
+// microtasks that left it unhandled, so the check waits for one.
+const rejections = guardUnhandledRejections(window, () => {
+  const story = TestRunner.getCurrentTest();
+  return story && `${story.file.name.split('/').pop()} > ${story.name}`;
+});
+afterEach(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  rejections.check();
+});
 
 // Font parity with .storybook/preview-body.html.
 const style = document.createElement('style');
