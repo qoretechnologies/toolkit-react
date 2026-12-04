@@ -55,6 +55,8 @@ describe('a compact form', () => {
   it('says on the row what is wrong with a value of another type, and counts it as needing attention', async () => {
     renderForm({
       compact: true,
+      // one field is drawn plainly (`compactPlainUpTo`, default 1); the count is the form's chrome
+      compactPlainUpTo: 0,
       options: {
         port: { type: 'int', ui_type: 'int', display_name: 'Port', required: true },
       },

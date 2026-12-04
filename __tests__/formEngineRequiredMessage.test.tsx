@@ -47,6 +47,8 @@ const renderForm = (value: Record<string, unknown> = {}, props: Record<string, u
       <FetchContext.Provider value={fetchContext}>
         <FormEngine
           compact
+          // one field is drawn plainly (`compactPlainUpTo`, default 1); this is about the form's chrome
+          compactPlainUpTo={0}
           name='iface'
           value={value as never}
           options={SCHEMA}

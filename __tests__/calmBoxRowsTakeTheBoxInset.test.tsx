@@ -29,6 +29,8 @@ describe("a calm status box's rows", () => {
           <FormEngine
             compact
             appearance='calm'
+            // one field is drawn plainly (`compactPlainUpTo`, default 1); this is about the form's chrome
+            compactPlainUpTo={0}
             name='inset'
             options={{ name: { type: 'string', display_name: 'Name' } } as never}
             value={{ name: { type: 'string', value: 'a' } } as never}

@@ -287,6 +287,8 @@ describe('FormEngine with a value that is not a choice', () => {
         <FetchContext.Provider value={fetchContext}>
           <FormEngine
             compact
+            // one field is drawn plainly (`compactPlainUpTo`, default 1); this is about the form's chrome
+            compactPlainUpTo={0}
             name='delivery'
             value={value}
             options={options}
@@ -490,6 +492,8 @@ describe('FormEngine with a tool-catalog field', () => {
         <FetchContext.Provider value={fetchContext}>
           <FormEngine
             compact
+            // one field is drawn plainly (`compactPlainUpTo`, default 1); this is about the form's chrome
+            compactPlainUpTo={0}
             name='endpoint'
             value={value}
             options={options}

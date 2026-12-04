@@ -827,7 +827,7 @@ export const CalmThreeFieldsArePlain: Story = {
   parameters: {
     docs: {
       description: {
-        story: `A calm form of three fields whose host draws forms of up to four fields plainly (\`compactPlainUpTo={4}\`; the default is one field) renders plainly: the three rows one under another with their labels, the set Name in the value colour, and the empty required Description in amber (the optional Author stays to add, as on a nested form); no readiness line, search or sections. A larger form (the other stories here) keeps them.`,
+        story: `A calm form of three fields whose host draws forms of up to four fields plainly (\`compactPlainUpTo={4}\`; the default is one field) renders plainly: the three rows one under another with their labels, the set Name in the value color, and the empty required Description in amber (the optional Author stays to add, as on a nested form); no readiness line, search or sections. A larger form (the other stories here) keeps them.`,
       },
     },
   },

@@ -27,6 +27,8 @@ const renderForm = (props: Record<string, unknown> = {}) =>
       <FetchContext.Provider value={fetchContext}>
         <FormEngine
           compact
+          // one field is drawn plainly (`compactPlainUpTo`, default 1); this is about the form's chrome
+          compactPlainUpTo={0}
           name='iface'
           value={{} as never}
           options={SCHEMA}
@@ -72,6 +74,8 @@ describe('a new form', () => {
         <FetchContext.Provider value={fetchContext}>
           <FormEngine
             compact
+            // one field is drawn plainly (`compactPlainUpTo`, default 1); this is about the form's chrome
+            compactPlainUpTo={0}
             name='iface'
             value={{} as never}
             options={SCHEMA}
@@ -96,6 +100,8 @@ describe('a new form', () => {
           <button type='button'>Submit</button>
           <FormEngine
             compact
+            // one field is drawn plainly (`compactPlainUpTo`, default 1); this is about the form's chrome
+            compactPlainUpTo={0}
             name='iface'
             value={{} as never}
             options={SCHEMA}
@@ -199,6 +205,8 @@ describe('a new form', () => {
               compact
               name='iface'
               value={value as never}
+              // one field is drawn plainly (`compactPlainUpTo`, default 1); this is about the form's boxes
+              compactPlainUpTo={0}
               options={ONE_REQUIRED}
               expandFirstRequired={false}
               initialExpandedOptions={['title']}
@@ -286,7 +294,8 @@ describe('a new form', () => {
         </FetchContext.Provider>
       </ReqoreUIProvider>
     );
-    await header();
+    // a form of one field is drawn plainly (`compactPlainUpTo`): no readiness line to wait for, only its row
+    await waitFor(() => expect(document.querySelector('[data-field="notes"]')).toBeTruthy());
     await user.click(document.querySelector('[data-field="notes"]') as HTMLElement);
     await waitFor(() =>
       expect(document.querySelector('.options-readfirst-card[data-field="notes"]')).toBeTruthy()

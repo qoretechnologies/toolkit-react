@@ -19,6 +19,8 @@ describe('what the host is told', () => {
         <FetchContext.Provider value={emptyFetchContext()}>
           <FormEngine
             compact
+            // one field is drawn plainly (`compactPlainUpTo`, default 1); this is about the form's chrome
+            compactPlainUpTo={0}
             name='check'
             value={{} as never}
             options={
