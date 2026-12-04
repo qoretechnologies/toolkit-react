@@ -3,6 +3,7 @@ import { getReadableColor } from '@qoretechnologies/reqore/dist/helpers/colors';
 import type { TMarkdownRenderer } from '../../../Description/markdownRendererContext';
 import ReactMarkdown from 'react-markdown';
 import styled from 'styled-components';
+import { getReadableLinkColor } from '../../../../helpers/readableColors';
 
 /**
  * Draws a markdown value.
@@ -193,7 +194,7 @@ export const MarkdownView = ({ value, compact, className }: IMarkdownViewProps) 
       $compact={compact}
       $textColor={textColor}
       $mutedColor={getReadableColor(theme, undefined, undefined, true)}
-      $linkColor={theme?.intents?.info ?? textColor}
+      $linkColor={getReadableLinkColor(theme)}
       $tint={`${textColor}14`}
       $border={`${textColor}24`}
     >

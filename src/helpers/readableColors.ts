@@ -134,6 +134,14 @@ export const getThemeSurfaces = (theme: IReqoreTheme): string[] => {
 };
 
 /**
+ * The color a link is drawn in: the theme's `info`, in the shade of it that reads as text on what reqraft's
+ * components are drawn on (`getThemeSurfaces`). A theme's `info` can be a dark blue, which on a dark surface left a
+ * link in a help text barely readable. Every markdown view draws its links in it.
+ */
+export const getReadableLinkColor = (theme: IReqoreTheme): string =>
+  getReadableShade(theme.intents?.info ?? getReadableColor(theme), getThemeSurfaces(theme));
+
+/**
  * How faded the theme's text can be drawn (`opacity`, a softer note) and still read on what it is drawn on in
  * the theme (`getThemeSurfaces`): `opacity`, or as little more as it takes. An icon needs 3:1 (`READABLE_ICON`).
  */

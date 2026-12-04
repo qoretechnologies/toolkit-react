@@ -1,4 +1,9 @@
-import { ReqoreSpan, ReqoreTextEffect, ReqoreVerticalSpacer } from '@qoretechnologies/reqore';
+import {
+  ReqoreSpan,
+  ReqoreTextEffect,
+  ReqoreVerticalSpacer,
+  useReqoreTheme,
+} from '@qoretechnologies/reqore';
 import { IReqoreParagraphProps, ReqoreP } from '@qoretechnologies/reqore/dist/components/Paragraph';
 import { TQorusType } from '@qoretechnologies/ts-toolkit';
 import { memo, useCallback, useMemo, useState } from 'react';
@@ -8,6 +13,7 @@ import { markdownSummaryLine, markdownToProse } from '../../helpers/markdownText
 import { useReqraftLabels } from '../../helpers/reqraftLabels';
 import { useIsCalmForm } from '../form/engine/formAppearance';
 import { useMarkdownRenderer } from './markdownRendererContext';
+import { getReadableLinkColor } from '../../helpers/readableColors';
 
 export interface IDescriptionProps extends IReqoreParagraphProps {
   shortDescription?: string;
@@ -140,11 +146,13 @@ const StyledDescriptionMarkdown = styled.div<{ $compact?: boolean }>`
   }
 `;
 
+/** A link in a description: the theme's `info`, in the shade that reads on the surface it is on. */
 export const MarkdownLink = (props: any) => {
+  const theme = useReqoreTheme();
   return (
     <ReqoreTextEffect
       as='a'
-      effect={{ interactive: true, color: 'info', underline: true }}
+      effect={{ interactive: true, color: getReadableLinkColor(theme) as any, underline: true }}
       {...props}
     />
   );

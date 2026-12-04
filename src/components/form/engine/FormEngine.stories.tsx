@@ -71,6 +71,8 @@ import {
   mouseOffThePage,
   restMouseOn,
 } from '../../../stories/mouse';
+import ReqoreThemeProvider from '@qoretechnologies/reqore/dist/containers/ThemeProvider';
+import { contrastRatio } from '../../../helpers/readableColors';
 
 /** The first status box: "To fill in" while nothing in it is a fault (a new form),
  *  "Needs attention" once something is. Stories about which box a field lands in find
@@ -14639,6 +14641,51 @@ const valueTabChips = (field: string) =>
   [...(optionRow(field)?.querySelectorAll<HTMLElement>('.value-tab-text .reqore-tag') ?? [])].map(
     (chip) => chip.textContent?.trim()
   );
+
+/** A dark theme whose `info` is a dark blue: what a link in a help text was drawn in, barely readable on it. */
+const DARK_BLUE_INFO_THEME = { main: '#18181b', intents: { info: '#1d3b8b' } } as const;
+
+export const AHelpTextsLinkReadsOnADarkTheme: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders a form, on a dark theme whose info color is a dark blue, with Shop domain, whose help text ends in a link written as a bare address. Its (?) opens the help, and the link is drawn in a lighter shade of that blue that reads on the dark dialog (at least 4.5:1), underlined.',
+      },
+    },
+  },
+  render: () => (
+    <ReqoreThemeProvider customTheme={DARK_BLUE_INFO_THEME as any}>
+      <FormEngine
+        compact
+        name='shop'
+        value={{ shop_domain: { type: 'string', value: 'example-store' } } as any}
+        options={
+          {
+            shop_domain: {
+              type: 'string',
+              display_name: 'Shop domain',
+              short_desc: 'The address of your shop',
+              desc: 'The address of your shop, without https. Where to find it: <https://example.com/shop-domain>',
+              required: true,
+            },
+          } as any
+        }
+        onChange={() => undefined}
+      />
+    </ReqoreThemeProvider>
+  ),
+  play: async () => {
+    const row = await editOption('shop_domain');
+    await userEvent.click(row.querySelector('.options-readfirst-help') as HTMLElement);
+    const link = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.reqore-modal a[href="https://example.com/shop-domain"]');
+      expect(found, 'the link in the help').toBeTruthy();
+      return found!;
+    });
+    expect(contrastRatio(getComputedStyle(link).color, DARK_BLUE_INFO_THEME.main)).toBeGreaterThanOrEqual(4.5);
+  },
+};
 
 export const AnOptionSaysWhatItTakesInItsHoverAndHelp: Story = {
   parameters: {
