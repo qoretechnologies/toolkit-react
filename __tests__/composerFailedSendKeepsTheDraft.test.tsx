@@ -6,7 +6,7 @@ import { Composer, IComposerProps } from '../src/components/composer/Composer';
 import { ITicketReplyBoxProps, TicketReplyBox } from '../src/components/supportTicket/TicketReplyBox';
 
 /**
- * A send that did not go out keeps what was typed and the files picked (qorus#1517).
+ * A send that did not go out keeps what was typed and the files picked.
  *
  * The composer cleared whenever `onSend` resolved, and the apps resolve after catching a failure, so a reply
  * the server refused was erased together with its attachments. `onSend` now answers `false`, or rejects, when
