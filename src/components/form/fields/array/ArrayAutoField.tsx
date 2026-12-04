@@ -1,3 +1,4 @@
+import { useFormValueLabel } from '../../engine/valueLabel';
 import {
   ReqoreButton,
   ReqoreControlGroup,
@@ -15,6 +16,8 @@ import { useDebounce } from 'react-use';
 import { useEmittedValues } from '../emittedValues';
 import { usePendingEdit } from '../pendingEdit';
 import { validateFieldWithResult } from '../../../../helpers/validations';
+import { useReqraftLabels } from '../../../../helpers/reqraftLabels';
+import { useDestructiveButtonProps } from '../../../../hooks/useDestructiveButtonProps';
 
 export interface IArrayAutoFieldProps {
   name: string;
@@ -72,6 +75,10 @@ export const ArrayAutoField = memo(
     size: fieldSize,
     renderItem,
   }: IArrayAutoFieldProps) => {
+    const formatValue = useFormValueLabel();
+    const fieldWords = useReqraftLabels().fields;
+    // a destructive control's look, the same wherever reqraft draws one (`useDestructiveButtonProps`)
+    const destructive = useDestructiveButtonProps();
     const confirmAction = useReqoreProperty('confirmAction');
     const [localValue, setLocalValue] = useState(value);
     // Compact mode state: staging value for the input field and optional editing index
@@ -112,7 +119,7 @@ export const ArrayAutoField = memo(
     useDebounce(
       () => {
         pending.release();
-        // only a change is reported: an untouched list, the one it was opened with, says nothing (qorus#646)
+        // only a change is reported: an untouched list, the one it was opened with, says nothing
         if (isEqual(localValue, emitted.settled(value))) {
           return;
         }
@@ -248,14 +255,14 @@ export const ArrayAutoField = memo(
                       [
                         {
                           icon: 'EditLine',
-                          tooltip: 'Edit',
+                          tooltip: fieldWords.edit,
                           className: 'array-auto-compact-edit',
                           onClick: () => handleEditTag(idx),
                         },
                         {
                           icon: 'DeleteBinLine',
-                          intent: 'danger',
-                          tooltip: 'Remove',
+                          ...destructive,
+                          tooltip: fieldWords.remove,
                           className: 'array-auto-compact-remove',
                           onClick: () => handleRemoveTag(idx),
                         },
@@ -292,7 +299,7 @@ export const ArrayAutoField = memo(
                   icon={isEditing ? 'CheckLine' : 'AddLine'}
                   intent={isEditing ? 'info' : undefined}
                   className='array-auto-compact-confirm'
-                  tooltip={isEditing ? 'Save changes' : 'Add item'}
+                  tooltip={isEditing ? fieldWords.saveChanges : fieldWords.addItem}
                   disabled={!hasInput}
                   onClick={confirmInput}
                   fixed
@@ -301,7 +308,7 @@ export const ArrayAutoField = memo(
                   <ReqoreButton
                     icon='CloseLine'
                     className='array-auto-compact-cancel'
-                    tooltip='Cancel editing'
+                    tooltip={fieldWords.cancelEditing}
                     onClick={resetInput}
                     fixed
                   />
@@ -324,7 +331,7 @@ export const ArrayAutoField = memo(
           // place and `#1` in another.
           const identity =
             val && typeof val === 'object' && !Array.isArray(val)
-              ? recordIdentity(val as Record<string, unknown>, arg_schema)
+              ? recordIdentity(val as Record<string, unknown>, arg_schema, formatValue)
               : undefined;
 
           return (
@@ -353,9 +360,9 @@ export const ArrayAutoField = memo(
               {
                 show: size(localValue) !== 1 && !disabled && !readOnly,
                 icon: 'DeleteBinLine',
-                intent: 'danger',
+                ...destructive,
                 className: 'array-auto-item-remove',
-                tooltip: 'Remove item',
+                tooltip: fieldWords.removeItem,
                 onClick: () => confirmAction({ onConfirm: () => removeItem(idx) }),
                 minimal: true,
               },
@@ -378,16 +385,17 @@ export const ArrayAutoField = memo(
           );
         })}
 
+        {/* The add control is an ordinary button as wide as its words, with one leading +: an
+            action, not a colored bar across the field (a filled indigo bar read as a status). */}
         <ReqoreButton
+          className='array-auto-add'
           onClick={addItem}
           icon='AddLine'
-          rightIcon='AddLine'
-          textAlign='center'
-          customTheme={{ main: '#22273b' }}
+          fixed
           size={fieldSize as any}
           disabled={disabled || readOnly}
         >
-          Add new item {display_name || name ? `for "${display_name || name}"` : null}
+          {fieldWords.addNewItem(display_name || name)}
         </ReqoreButton>
       </ReqoreControlGroup>
     );

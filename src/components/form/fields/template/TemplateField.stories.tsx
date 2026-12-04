@@ -326,7 +326,7 @@ export const AutoComponent: StoryObj<typeof meta> = {
       timeout: 5000,
     });
     expect(canvasElement.textContent).not.toContain('Please select data type');
-    expect(canvasElement.textContent).not.toContain('Select Template');
+    expect(canvasElement.textContent).not.toContain('Select template');
   },
 };
 
@@ -601,7 +601,7 @@ export const ShowsTemplatesListForBoolean: StoryObj<typeof meta> = {
     docs: {
       description: {
         story:
-          'Renders TemplateField for a yes/no value, switches it from its Yes/No buttons to a template and opens the list of templates of its type: the list offers only templates whose type can give a yes/no. Why a text field: in template mode every field, whatever its type, is written in the same text field, a template as a chip in it, so a yes/no takes a template the way every other field does; the Yes/No buttons cannot hold one. Typing is not blocked, and the form checks what is written: one template alone is a yes/no; anything else is flagged with what to change - text ("Value must be true or false"), text around a template (“"x" makes this text, not true or false. Delete it to keep the template alone.”) or two templates side by side ("Templates side by side make this text, not true or false. Keep one of them alone.") - and the form cannot be saved until it is fixed. Deleting the template leaves the text field; the Yes/No buttons come back through "Use Custom Value" in the ⋮ menu.',
+          'Renders TemplateField for a yes/no value, switches it from its Yes/No buttons to a template and opens the list of templates of its type: the list offers only templates whose type can give a yes/no. Why a text field: in template mode every field, whatever its type, is written in the same text field, a template as a chip in it, so a yes/no takes a template the way every other field does; the Yes/No buttons cannot hold one. Typing is not blocked, and the form checks what is written: one template alone is a yes/no; anything else is flagged with what to change - text ("Value must be true or false"), text around a template (“"x" makes this text, not true or false. Delete it to keep the template alone.”) or two templates side by side ("Templates side by side make this text, not true or false. Keep one of them alone.") - and the form cannot be saved until it is fixed. Deleting the template leaves the text field; the Yes/No buttons come back through "Use custom value" in the ⋮ menu.',
       },
     },
   },
@@ -610,7 +610,7 @@ export const ShowsTemplatesListForBoolean: StoryObj<typeof meta> = {
     await _testsOpenTemplates();
     // a group is badged with the app it comes from, not named as a type
     const list = document.querySelector('.reqore-popover-content');
-    await waitFor(() => expect(list?.textContent).toContain('Context Data'));
+    await waitFor(() => expect(list?.textContent).toContain('Context data'));
     expect(list?.textContent).toContain('Qorus');
     expect(list?.textContent).not.toContain('Unknown type');
   },
@@ -645,7 +645,7 @@ export const TemplateValueCanBeRemoved: StoryObj<typeof meta> = {
     docs: {
       description: {
         story:
-          'Renders TemplateField holding a $config:boolean template value, a chip in the text field the value is written in. Deleting the chip clears the value and leaves the text field, the cursor in it, for what is written next, with the picker of its templates open; the yes/no checkbox is one menu item away: "Use Custom Value" in the ⋮ menu.',
+          'Renders TemplateField holding a $config:boolean template value, a chip in the text field the value is written in. Deleting the chip clears the value and leaves the text field, the cursor in it, for what is written next, with the picker of its templates open; the yes/no checkbox is one menu item away: "Use custom value" in the ⋮ menu.',
       },
     },
   },
@@ -668,11 +668,11 @@ export const TemplateValueCanBeRemoved: StoryObj<typeof meta> = {
     await waitFor(() => expect(editor.textContent?.replace(/\uFEFF/g, '').trim()).toBe(''));
     expect(editor.isConnected).toBe(true);
     expect(document.querySelector('.reqore-checkbox')).toBeNull();
-    // the emptied text offers its templates: the picker, at its top (Foxhoundn on qlip #425)
+    // the emptied text offers its templates: the picker, at its top
     await waitFor(() => expect(document.querySelector('.template-picker')).toBeInTheDocument());
     // the checkbox, from the menu: one click on it, the picker open or not
     await userEvent.click(canvasElement.querySelector<HTMLElement>('button.template-more')!);
-    await userEvent.click(await screen.findByText('Use Custom Value'));
+    await userEvent.click(await screen.findByText('Use custom value'));
     await waitFor(() => expect(document.querySelector('.reqore-checkbox')).toBeInTheDocument());
   },
 };
@@ -691,13 +691,13 @@ export const TemplateWithFunctions: StoryObj<typeof meta> = {
     docs: {
       description: {
         story:
-          'Renders TemplateField with allowFunctions enabled — the template menu now exposes a "Use Expression" entry alongside the plain templates.',
+          'Renders TemplateField with allowFunctions enabled — the template menu now exposes a "Use expression" entry alongside the plain templates.',
       },
     },
   },
   play: async () => {
     await _testsOpenTemplateMenu();
-    await _testsWaitForText('Use Expression');
+    await _testsWaitForText('Use expression');
   },
 };
 
@@ -1038,7 +1038,8 @@ export const LongExampleValueTruncatedWithModal: StoryObj<typeof meta> = {
     // The picker shows TRUNCATED previews — the long value's tail sentinel
     // must not be in the popover…
     const popover = document.querySelector('.reqore-popover-content');
-    await expect(popover.textContent).toContain('Example value: "JVBERi0x');
+    // text as it is written, not in JSON's quotes
+    await expect(popover.textContent).toContain('Example value: JVBERi0x');
     await expect(popover.textContent).not.toContain('THE_VERY_END');
 
     // …and the affordances land exactly by shape: "?" on the long leaf AND
@@ -1075,7 +1076,7 @@ export const LongExampleValueTruncatedWithModal: StoryObj<typeof meta> = {
 
     // The modal holds the WHOLE value, down to the sentinel.
     const textarea = modal.querySelector('textarea') as HTMLTextAreaElement;
-    await expect(textarea.value.endsWith('THE_VERY_END"')).toBe(true);
+    await expect(textarea.value.endsWith('THE_VERY_END')).toBe(true);
 
     // Close it; opening/previewing must never have selected the item.
     fireEvent.click(modal.querySelector('.reqore-drawer-close-button'));
@@ -1147,8 +1148,8 @@ export const TemplateListInAnotherLanguage: StoryObj<typeof meta> = {
     await _testsWaitForText('Attachment Body');
 
     const popover = document.querySelector('.reqore-popover-content');
-    await expect(popover.textContent).toContain('[Ëxämplé välüé → "invoice.pdf"]');
-    await expect(popover.textContent).toContain('[Ëxämplé välüé → "JVBERi0x');
+    await expect(popover.textContent).toContain('[Ëxämplé välüé → invoice.pdf]');
+    await expect(popover.textContent).toContain('[Ëxämplé välüé → JVBERi0x');
     await expect(popover.textContent).not.toContain('Example value');
 
     // the "?" action's tooltip, then the "+" action's
@@ -1208,7 +1209,7 @@ export const TemplateListInAnotherLanguage: StoryObj<typeof meta> = {
  * question they cannot answer, because the value they want is a reference to
  * something else whose type is not theirs to pick.
  *
- * The literal is still one menu item away: "Set Custom Value" in the ⋮ menu.
+ * The literal is still one menu item away: "Set custom value" in the ⋮ menu.
  * That is the right way round — picking a template is choosing from a list,
  * picking a literal is a decision.
  */
@@ -1239,7 +1240,7 @@ export const EmptyAnyOpensOnTemplates: StoryObj<typeof meta> = {
       timeout: 5000,
     });
     expect(canvasElement.textContent).not.toContain('Please select data type');
-    expect(canvasElement.textContent).not.toContain('Select Template');
+    expect(canvasElement.textContent).not.toContain('Select template');
   },
 };
 
@@ -1342,7 +1343,7 @@ export const AnyWithLiteralOpensOnTheValue: StoryObj<typeof meta> = {
   },
 };
 
-// --- written as text (qorus#646) ----------------------------------------------
+// --- written as text -----------------------------------------------------------
 // A field that takes templates and custom values is ONE text field: a template chosen into it is a chip,
 // text is written around it, and what the field holds is read from the text.
 
@@ -1637,7 +1638,7 @@ export const ExpressionOpensOnText: StoryObj<typeof meta> = {
     docs: {
       description: {
         story:
-          'Renders a yes/no field written as an expression, with no value tabs (a row rule\'s condition is one): it opens on its Text view, the first of Text · Visual, ready to be written in. It opened on Visual, on an empty "Select operation", unless the expression had just been typed as text (qorus#646, David).',
+          'Renders a yes/no field written as an expression outside a form\'s value field (a row rule\'s condition is one): it opens on its Text view, the first of Text · Visual, ready to be written in. It opened on Visual, on an empty "Select operation", unless the expression had just been typed as text.',
       },
     },
   },
@@ -1699,7 +1700,7 @@ export const TemplateContextsOfferWhatCanBeTaken: StoryObj<typeof meta> = {
   async play({ canvasElement, parameters }) {
     await openTemplateContexts(canvasElement);
     /* Where the pick goes: the start of the empty text, inside its padding. The picker opens there, from the button as
-       from a click in the text, the first time as every time (David on #162: the picker opened at the far right end of
+       from a click in the text, the first time as every time (#162: the picker opened at the far right end of
        the empty text, by its button, and a click in the text then opened it at the start). */
     const textStart = () => {
       const text = canvasElement.querySelector<HTMLElement>('[data-slate-editor]')!;
@@ -1716,7 +1717,7 @@ export const TemplateContextsOfferWhatCanBeTaken: StoryObj<typeof meta> = {
         );
       });
     await atTheTextStart();
-    /* The window's width changes with the picker open: it stays where it was opened (Foxhoundn on qlip #456). The
+    /* The window's width changes with the picker open: it stays where it was opened. The
        picture is taken at this size. */
     await atTheCaptureSize(parameters);
     await atTheTextStart();
@@ -1964,7 +1965,7 @@ export const WrittenAsTextNumberPicksATemplate: StoryObj<typeof meta> = {
 /**
  * A type the server's type catalogue lists and reqraft's built-in copy does not: an order reference, which takes
  * text. A field of it was offered no templates: the template list was filtered by the built-in copy, never by the
- * server's answer (qorus#646).
+ * server's answer.
  */
 const ORDER_REFERENCE_TYPE: IQorusTypeObject = {
   name: 'order-ref',
@@ -2307,7 +2308,7 @@ const concatIn = (type: string, base_type: string): Record<string, unknown> => (
 });
 
 /** The expression's type mismatch, as a field's builder says it. */
-const MISMATCH = /This expression gives .*(but this field takes|which this field does not take)/;
+const MISMATCH = /This expression gives .*(but the value here must be|which cannot be used here)/;
 
 export const AnExpressionFitsAFieldOfAnUnlistedTypeByItsBaseType: StoryObj<typeof meta> = {
   render: () => (
@@ -2324,7 +2325,7 @@ export const AnExpressionFitsAFieldOfAnUnlistedTypeByItsBaseType: StoryObj<typeo
     docs: {
       description: {
         story:
-          'Renders two fields holding concat(...), an expression that gives text: one of qoretechnologies/order-ref, a user type no type catalog lists whose base type is text, and one of qoretechnologies/due, whose base type is a date. The first takes it - it said "This expression gives text, which this field does not take" - and the second does not, and says it takes a date and time.',
+          'Renders two fields holding concat(...), an expression that gives text: one of qoretechnologies/order-ref, a user type no type catalog lists whose base type is text, and one of qoretechnologies/due, whose base type is a date. The first takes it - it said "This expression gives text, which cannot be used here" - and the second does not, and says it takes a date and time.',
       },
     },
   },
@@ -2387,7 +2388,7 @@ const TwoRecordFields = (args: React.ComponentProps<typeof TemplateField>) => {
 
 /**
  * A field that takes a record (a hash) is given a Qog state's data whole as well as opened; a text field, though
- * text takes any value, is not (qorus#646, David's review: "Any or hash yes, scalar no").
+ * text takes any value, is not: a field of any type or a hash yes, a scalar no.
  */
 export const AStateIsTakenWholeByARecordField: StoryObj<typeof meta> = {
   args: { templates: QOG_FIELD_TEMPLATES as never, allowCustomValues: false, name: 'order' },
@@ -2441,7 +2442,7 @@ export const AStateIsTakenWholeByARecordField: StoryObj<typeof meta> = {
 
 /**
  * A field in a drawer at the window's right edge, written as text, as a Qog state's options are: its template picker
- * is opened by a click at the end of its text (qorus-ide #301).
+ * is opened by a click at the end of its text.
  */
 const InADrawerAtTheRight = (args: any) => {
   const [value, setValue] = useState(args.value);
@@ -2510,7 +2511,7 @@ export const APickerOpenedInTheTextStaysAtTheCaretInItsDrawer: StoryObj<typeof m
       target: editor,
       coords: { clientX: field.right - 4, clientY: field.top + field.height / 2 },
     });
-    await pickerRow('Context Data');
+    await pickerRow('Context data');
     await waitFor(() => {
       const drawer = canvasElement.querySelector('.story-drawer')!.getBoundingClientRect();
       const caret = window.getSelection()!.getRangeAt(0).getBoundingClientRect();
@@ -2588,7 +2589,7 @@ export const APickerIsBelowItsFieldOfSeveralLinesAndGoesWithIt: StoryObj<typeof 
       target: editor,
       coords: { clientX: field.left + 60, clientY: field.top + 10 },
     });
-    await pickerRow('Context Data');
+    await pickerRow('Context data');
     const isBelowTheField = () =>
       waitFor(() => {
         const box = editor.getBoundingClientRect();
@@ -2605,5 +2606,452 @@ export const APickerIsBelowItsFieldOfSeveralLinesAndGoesWithIt: StoryObj<typeof 
     await waitFor(() => expect(editor.getBoundingClientRect().top).toBeLessThan(before));
     await isBelowTheField();
     expectNoRowCut();
+  },
+};
+
+/** The words a test's value field says its way into its templates in (a field's `template_label` in a form). */
+const PICK_A_CAPTURED_VALUE = {
+  templateLabel: 'Pick a captured value',
+  templateTooltip: 'Use a value an earlier step of the run captured',
+};
+
+/** The field's "Use a value" button: on a field that takes templates and no expression, its way into them. */
+const theValueButton = () => document.querySelector<HTMLElement>('.dynamic-value-button');
+
+const playItsValueButton = async () => {
+  await waitFor(
+    () => expect(theValueButton()?.textContent).toContain(PICK_A_CAPTURED_VALUE.templateLabel),
+    { timeout: 10000 }
+  );
+  expect(theValueButton()?.textContent).not.toContain('Use a value');
+  // no tabs: the field's own control, and the button beside it
+  expect(document.querySelector('.value-tab[data-tab]')).toBeNull();
+  await userEvent.click(theValueButton()!);
+  // the picker it opens is the field's values, and offers no expression: the field takes none
+  await waitFor(() => expect(document.querySelector('.reqore-popover-content .template-picker')).toBeTruthy());
+  expect(document.querySelector('.dynamic-value-write')).toBeNull();
+};
+
+export const ItsValueButtonSaysWhatItPicks: StoryObj<typeof meta> = {
+  args: {
+    component: auto,
+    type: 'date',
+    value: '2026-06-30T12:00:00Z',
+    valueTabs: true,
+    ...PICK_A_CAPTURED_VALUE,
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders a date field that takes templates and no expression, whose way into its templates is in its own words: beside its date control is one button, "Pick a captured value" (not the page-wide "Use a value"). Clicking it opens the field\'s values, with no expression offered.',
+      },
+    },
+  },
+  play: playItsValueButton,
+};
+
+export const ItsValueButtonSaysWhatItPicksOnAPhone: StoryObj<typeof meta> = {
+  ...ItsValueButtonSaysWhatItPicks,
+  ...onAPhone,
+  parameters: {
+    ...onAPhone.parameters,
+    docs: {
+      description: {
+        story:
+          'The same field on a phone (390 px): the date control and "Pick a captured value" inside the screen, the values open below them.',
+      },
+    },
+  },
+  play: async () => {
+    await playItsValueButton();
+    expect(theValueButton()!.getBoundingClientRect().right).toBeLessThanOrEqual(PHONE_VIEWPORT.width);
+  },
+};
+
+export const ItsUseTemplateSaysWhatItPicks: StoryObj<typeof meta> = {
+  args: {
+    component: Number,
+    type: 'int',
+    value: 5,
+    ...PICK_A_CAPTURED_VALUE,
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders a number field outside a form (no "Use a value" button) whose "Use template" is in its own words: its menu offers "Pick a captured value", with its own hover.',
+      },
+    },
+  },
+  async play() {
+    await _testsOpenTemplateMenu();
+    await waitFor(
+      () =>
+        expect(document.querySelector('.template-toggle')?.textContent).toContain(
+          PICK_A_CAPTURED_VALUE.templateLabel
+        ),
+      { timeout: 10000 }
+    );
+    expect(document.querySelector('.template-toggle')?.textContent).not.toContain('Use template');
+  },
+};
+
+// --- "Use a value": one button beside every field's own control ---------------------------------------------------
+
+/** A form's value field, as FormEngine draws one: its own control, and the one "Use a value" button. */
+const aValueField = {
+  name: 'value',
+  valueTabs: true,
+  allowTemplates: true,
+  allowCustomValues: true,
+  componentFromType: true,
+  allowFunctions: true,
+  allowTextExpressions: true,
+  filterTemplatesByType: false,
+  expressions: storyExpressions as any,
+  templates: recordTemplates as any,
+};
+
+/** Every field type a form draws, each with its own control and the same button. */
+const EVERY_FIELD_TYPE = [
+  { name: 'note', label: 'Text', type: 'string', value: 'SUP-1042' },
+  { name: 'quantity', label: 'Whole number', type: 'int', value: 12 },
+  { name: 'active', label: 'Yes / no', type: 'bool', value: true },
+  { name: 'due', label: 'Date', type: 'date', value: '2026-06-30T12:00:00Z' },
+  {
+    name: 'status',
+    label: 'Fixed choices',
+    type: 'string',
+    value: 'open',
+    allowed_values: [
+      { name: 'open', value: 'open' },
+      { name: 'closed', value: 'closed' },
+    ],
+  },
+] as const;
+
+const EveryFieldType = () => {
+  const [values, setValues] = useState<Record<string, unknown>>(
+    Object.fromEntries(EVERY_FIELD_TYPE.map((field) => [field.name, field.value]))
+  );
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 640 }}>
+      {EVERY_FIELD_TYPE.map(({ name, label, type, ...field }) => (
+        <div key={name} data-field={name}>
+          <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 4 }}>{label}</div>
+          <TemplateField
+            {...(aValueField as any)}
+            allowed_values={(field as { allowed_values?: unknown }).allowed_values as any}
+            name={name}
+            type={type as any}
+            defaultType={type as any}
+            value={values[name]}
+            onChange={(fieldName: string, next: unknown) =>
+              setValues((current) => ({ ...current, [fieldName]: next }))
+            }
+          />
+        </div>
+      ))}
+    </div>
+  );
+};
+
+const valueButtonIn = (field: string) =>
+  document.querySelector<HTMLElement>(`[data-field="${field}"] .dynamic-value-button`);
+const openTheValueMenu = async (button: HTMLElement) => {
+  await userEvent.click(button);
+  await waitFor(() => expect(document.querySelector('.reqore-popover-content')).toBeTruthy());
+};
+const valueViewOf = (canvasElement: HTMLElement) =>
+  canvasElement.querySelector('.value-field')?.getAttribute('data-view');
+
+const playEveryFieldType = async () => {
+  for (const { name } of EVERY_FIELD_TYPE) {
+    await waitFor(() => expect(valueButtonIn(name), `${name}'s button`).toBeTruthy(), { timeout: 10000 });
+    expect(valueButtonIn(name)!.textContent).toContain('Use a value');
+  }
+  // no tabs on any of them
+  expect(document.querySelector('.value-tab[data-tab]')).toBeNull();
+};
+
+export const UseAValueOnEveryFieldType: StoryObj<typeof meta> = {
+  render: () => <EveryFieldType />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders a form\'s value field of every type - text, a whole number, a yes / no, a date and fixed choices - each on its own control holding a plain value, with no tabs. Beside each is the same "Use a value" button.',
+      },
+    },
+  },
+  play: playEveryFieldType,
+};
+
+export const UseAValueOnEveryFieldTypeOnAPhone: StoryObj<typeof meta> = {
+  ...UseAValueOnEveryFieldType,
+  ...onAPhone,
+  parameters: {
+    ...onAPhone.parameters,
+    docs: {
+      description: {
+        story:
+          'The same fields on a phone (390 px): each control and its "Use a value" button fit the screen.',
+      },
+    },
+  },
+  play: async () => {
+    await playEveryFieldType();
+    for (const { name } of EVERY_FIELD_TYPE) {
+      expect(valueButtonIn(name)!.getBoundingClientRect().right, `${name}'s button`).toBeLessThanOrEqual(
+        PHONE_VIEWPORT.width
+      );
+    }
+  },
+};
+
+const playTheMenuIsOpen = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+  const button = await waitFor(() => {
+    const found = canvasElement.querySelector<HTMLElement>('.dynamic-value-button');
+    expect(found).toBeTruthy();
+    return found!;
+  });
+  await openTheValueMenu(button);
+  // first the values the field can use, grouped by where they come from; then the expression
+  await waitFor(() => expect(document.querySelector('.reqore-popover-content .template-picker')).toBeTruthy());
+  expect(document.querySelector('.dynamic-value-write')?.textContent).toContain('Write an expression');
+  expect(document.querySelector('.dynamic-value-visual')?.textContent).toContain('Build it visually');
+  // the field holds a plain value: there is no way back to offer
+  expect(document.querySelector('.dynamic-value-plain')).toBeNull();
+  // the search box says what it searches ("Search values"): no lone "Values" heading above it at the top
+  expect(document.querySelector('.template-picker-crumbs')).toBeNull();
+  expect(document.querySelector<HTMLInputElement>('input.template-picker-search, .template-picker-search input')?.placeholder).toBe('Search values');
+};
+
+export const UseAValueMenu: StoryObj<typeof meta> = {
+  args: { ...aValueField, type: 'int', defaultType: 'int', value: 12 },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders a whole number holding 12 and opens its "Use a value" button: the picker lists the values the field can use, each led by its readable name with its technical name after it, searched from one box, and below them "Write an expression" and "Build it visually".',
+      },
+    },
+  },
+  play: playTheMenuIsOpen,
+};
+
+export const UseAValueMenuOnAPhone: StoryObj<typeof meta> = {
+  ...UseAValueMenu,
+  ...onAPhone,
+  parameters: {
+    ...onAPhone.parameters,
+    docs: {
+      description: {
+        story: 'The same menu on a phone (390 px): the values and the two expression items inside the screen.',
+      },
+    },
+  },
+  play: async (context) => {
+    await playTheMenuIsOpen(context as any);
+    const popover = document.querySelector<HTMLElement>('.reqore-popover-content')!;
+    expect(popover.getBoundingClientRect().right).toBeLessThanOrEqual(PHONE_VIEWPORT.width + 0.5);
+    expect(popover.getBoundingClientRect().left).toBeGreaterThanOrEqual(-0.5);
+  },
+};
+
+export const UseAValuePicksAValue: StoryObj<typeof meta> = {
+  args: { ...aValueField, type: 'date', defaultType: 'date', value: '2026-06-30T12:00:00Z' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders a date field and picks the row\'s field pos from its "Use a value" button: the field holds the template at once, shown as its chip (a date control cannot show a template), and the menu now also offers "Type a plain value".',
+      },
+    },
+  },
+  play: async ({ canvasElement, args }) => {
+    const button = await waitFor(() => {
+      const found = canvasElement.querySelector<HTMLElement>('.dynamic-value-button');
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    await openTheValueMenu(button);
+    await userEvent.click(await pickerRow('pos'));
+    await waitFor(() => expect(args.onChange).toHaveBeenCalledWith(expect.anything(), '$record:{pos}'));
+    await waitFor(() => expect(valueViewOf(canvasElement)).toBe('template'));
+    await waitFor(() => expect(canvasElement.querySelector('.template-selector')?.textContent).toContain('pos'));
+    await openTheValueMenu(canvasElement.querySelector<HTMLElement>('.dynamic-value-button')!);
+    await waitFor(() => expect(document.querySelector('.dynamic-value-plain')).toBeTruthy());
+  },
+};
+
+export const UseAValueWritesAnExpressionAndGoesBack: StoryObj<typeof meta> = {
+  args: { ...aValueField, type: 'int', defaultType: 'int', value: 12 },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders a whole number holding 12, chooses "Write an expression" and then "Build it visually" from its "Use a value" menu: the value is shown as the expression built from it. "Type a plain value" takes the field back to its own control, holding 12.',
+      },
+    },
+    // Interaction-only: `UseAValueExpression` pictures the field holding an expression.
+    qlip: { skip: true },
+  },
+  play: async ({ canvasElement }) => {
+    const button = () => canvasElement.querySelector<HTMLElement>('.dynamic-value-button')!;
+    await waitFor(() => expect(button()).toBeTruthy());
+    const choose = async (item: string, view: string) => {
+      await openTheValueMenu(button());
+      await userEvent.click(
+        await waitFor(() => {
+          const found = document.querySelector<HTMLElement>(item);
+          expect(found, item).toBeTruthy();
+          return found!;
+        })
+      );
+      await waitFor(() => expect(valueViewOf(canvasElement)).toBe(view));
+    };
+    await choose('.dynamic-value-write', 'expression');
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.expression-field [data-slate-editor]')?.textContent).toContain('12')
+    );
+    await choose('.dynamic-value-visual', 'visual');
+    await choose('.dynamic-value-plain', 'value');
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.value-tab-text [data-slate-editor]')?.textContent).toContain('12')
+    );
+  },
+};
+
+const playTheExpressionMenu = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+  await waitFor(() => expect(valueViewOf(canvasElement)).toBe('expression'));
+  const button = canvasElement.querySelector<HTMLElement>('.dynamic-value-button')!;
+  await openTheValueMenu(button);
+  // holding an expression, the way back to the plain value is offered too
+  await waitFor(() => expect(document.querySelector('.dynamic-value-plain')?.textContent).toContain('Type a plain value'));
+};
+
+export const UseAValueExpression: StoryObj<typeof meta> = {
+  args: {
+    ...aValueField,
+    type: 'int',
+    defaultType: 'int',
+    isFunction: true,
+    value: {
+      exp: 'PLUS-INT',
+      args: [
+        { type: 'int', value: '$record:{pos}' },
+        { type: 'int', value: 1 },
+      ],
+    } as any,
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders a whole number holding the expression pos + 1: it opens as expression text, with its "Use a value" button beside it. The open menu offers the values, "Write an expression", "Build it visually" and "Type a plain value".',
+      },
+    },
+  },
+  play: playTheExpressionMenu,
+};
+
+export const UseAValueExpressionOnAPhone: StoryObj<typeof meta> = {
+  ...UseAValueExpression,
+  ...onAPhone,
+  parameters: {
+    ...onAPhone.parameters,
+    docs: {
+      description: {
+        story: 'The same expression on a phone (390 px): the text and the "Use a value" button inside the screen.',
+      },
+    },
+  },
+  play: async (context) => {
+    await playTheExpressionMenu(context as any);
+    const button = (context.canvasElement as HTMLElement).querySelector<HTMLElement>('.dynamic-value-button')!;
+    expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(PHONE_VIEWPORT.width);
+  },
+};
+
+export const UseAValueOnATemplateOnlyField: StoryObj<typeof meta> = {
+  args: {
+    ...aValueField,
+    type: 'date',
+    defaultType: 'date',
+    allowFunctions: false,
+    allowTextExpressions: false,
+    value: '$record:{pos}',
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders a date field that takes templates and no expression, holding the field pos: it shows the template as its chip. Its "Use a value" menu offers the values and "Type a plain value", no expression; choosing "Type a plain value" empties it back to its date control.',
+      },
+    },
+  },
+  play: async ({ canvasElement, args }) => {
+    await waitFor(() => expect(valueViewOf(canvasElement)).toBe('template'));
+    const button = canvasElement.querySelector<HTMLElement>('.dynamic-value-button')!;
+    await openTheValueMenu(button);
+    await waitFor(() => expect(document.querySelector('.dynamic-value-plain')).toBeTruthy());
+    expect(document.querySelector('.dynamic-value-write')).toBeNull();
+    await userEvent.click(document.querySelector<HTMLElement>('.dynamic-value-plain')!);
+    await waitFor(() => expect(args.onChange).toHaveBeenCalledWith(expect.anything(), undefined));
+    await waitFor(() => expect(valueViewOf(canvasElement)).toBe('value'));
+  },
+};
+
+const NarrowAndWide = (args: any) => {
+  const [value, setValue] = useState<unknown>('SUP-$record:{pos}');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+      {[320, 720].map((width) => (
+        <div key={width} className={`value-box-${width}`} style={{ width, border: '1px dashed #444', padding: 8 }}>
+          <TemplateField
+            {...args}
+            {...(aValueField as any)}
+            name={`value-${width}`}
+            type={'string' as any}
+            defaultType={'string' as any}
+            value={value}
+            onChange={(_name: string, next: unknown) => setValue(next)}
+          />
+        </div>
+      ))}
+    </div>
+  );
+};
+
+export const UseAValueInANarrowBox: StoryObj<typeof meta> = {
+  render: (args) => <NarrowAndWide {...args} />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders the same text field holding "SUP-" and the field pos in a 320 px box and a 720 px box. In the narrow box the "Use a value" button goes under the text, and neither leaves the box; in the wide one they sit side by side, the button as tall as the text with its chip.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const parts = (width: number) => {
+      const box = canvasElement.querySelector<HTMLElement>(`.value-box-${width}`)!;
+      return {
+        box: box.getBoundingClientRect(),
+        text: box.querySelector<HTMLElement>('.value-tab-text')?.getBoundingClientRect(),
+        button: box.querySelector<HTMLElement>('.dynamic-value-button')?.getBoundingClientRect(),
+      };
+    };
+    await waitFor(() => expect(parts(320).button && parts(320).text).toBeTruthy(), { timeout: 10000 });
+    const narrow = parts(320);
+    expect(narrow.button!.right, 'the button inside the narrow box').toBeLessThanOrEqual(narrow.box.right + 0.5);
+    expect(narrow.text!.right, 'the text inside the narrow box').toBeLessThanOrEqual(narrow.box.right + 0.5);
+    expect(narrow.button!.top, 'the button under the text').toBeGreaterThanOrEqual(narrow.text!.bottom - 1);
+    const wide = parts(720);
+    expect(Math.abs(wide.button!.top - wide.text!.top), 'side by side in the wide box').toBeLessThan(8);
+    // beside a text with a chip in it (a little taller than a button), one height: two controls side by side are one size
+    expect(Math.abs(wide.button!.height - wide.text!.height), 'as tall as the text beside it').toBeLessThanOrEqual(1);
   },
 };

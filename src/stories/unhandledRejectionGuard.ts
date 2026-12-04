@@ -1,6 +1,6 @@
 // Copyright 2026 Qore Technologies, s.r.o.
 /**
- * A story fails on a promise rejection it leaves unhandled (qorus#1544).
+ * A story fails on a promise rejection it leaves unhandled.
  *
  * Vitest's browser runner fails the run on one only while the page has no `unhandledrejection` listener of its
  * own; once it has one, it logs the rejection and nothing fails. The story setup needs a listener: React Query

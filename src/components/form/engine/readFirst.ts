@@ -8,12 +8,12 @@ import {
 } from '@qoretechnologies/ts-toolkit';
 import { isValueTemplate } from '../../../helpers/templates';
 import { describeColorValue } from '../../colorValue/colorValue';
-import { DEFAULT_COLOR_VALUE_LABELS } from '../../colorValue/labels';
 import { isRendererOnlyUiType } from './rendererTypes';
 import { isEmptyUiEnvelope, isUiEncodedValue } from './_structuredData/structuredData';
 import { renderExpressionToText } from '../expressions/renderExpressionToText';
 import { IExpressionValue } from '../expressions/types';
 import yaml from 'js-yaml';
+import type { TFormValueLabel } from './valueLabel';
 import { formatTimeoutValue, richtextToString } from '../../../helpers/common';
 import { firstDeclaredType } from '../../../helpers/optionUiTypes';
 import { findAllowedValueOption } from '../../../helpers/allowedValues';
@@ -112,19 +112,24 @@ const summarizeHashItemFromSchema = (
  * that into something readable. The row has the same allowed values the picker
  * does, so it can read the same way instead of printing the wire form back.
  */
-const formatList = (items: unknown[], schema?: TQorusFormFieldSchema): string => {
+const formatList = (
+  items: unknown[],
+  schema?: TQorusFormFieldSchema,
+  labels?: (string | undefined)[]
+): string => {
   const argSchema = (schema as { arg_schema?: Record<string, TQorusFormFieldSchema> } | undefined)
     ?.arg_schema;
   const parts = items
     .map(
-      (item) =>
+      (item, index) =>
+        labels?.[index] ??
         getAllowedValueLabel(item, schema) ??
         summarizeListItem(item) ??
         summarizeHashItemFromSchema(item, argSchema)
     )
     .filter((part) => part !== '' && part !== undefined && part !== null);
 
-  return parts.length ? parts.join(', ') : reqraftLabels().formEngine.itemCount(items.length);
+  return parts.length || labels ? parts.join(', ') : reqraftLabels().formEngine.itemCount(items.length);
 };
 
 /** "datasource · omquser · /bb_local": the provider's kind, its name and its
@@ -472,8 +477,11 @@ export const getValueType = (
     return uiType;
   }
 
-  return (option?.type || uiType || (schema as { type?: string } | undefined)?.type) as
+  const type = (option?.type || uiType || (schema as { type?: string } | undefined)?.type) as
     string | undefined;
+  /* An optional type (`*bool`, `*int`) is its plain type that may also hold nothing, as validation reads it: its
+     value reads as the plain type's does (Yes or No, a number formatted), not as text. */
+  return type?.startsWith('*') ? type.slice(1) || undefined : type;
 };
 
 /** Human-readable byte count (e.g. `1.2 KB`). */
@@ -543,7 +551,7 @@ const capSummary = (text: string): string => {
 /**
  * Markdown without its fenced code blocks. A fence opens on a line of its own (up to three spaces in) and closes
  * on the next such line, or runs to the end when nothing closes it, as markdown reads it. Three backticks inside
- * a line open no block: they are a code span, and what it holds is summarised as written (qorus#646) - taking
+ * a line open no block: they are a code span, and what it holds is summarised as written - taking
 
 
  * every ``` to ``` out dropped the span's text.
@@ -622,6 +630,47 @@ export const getExpressionAst = (option?: {
     (option?.value as { value?: IExpressionValue }).value
   : undefined;
 
+/**
+ * A yes/no field's value, for the note under a form that says it holds its default (`DefaultsNote`): true or false
+ * for a field whose type is a yes/no and whose value is one, undefined for anything else (a template or an
+ * expression in a yes/no field is summarised as itself).
+ */
+export const defaultYesNo = (
+  option?: IQorusFormField,
+  schema?: TQorusFormFieldSchema
+): boolean | undefined => {
+  const type = getValueType(option, schema);
+  return (type === 'bool' || type === 'boolean') && typeof option?.value === 'boolean' ?
+      option.value
+    : undefined;
+};
+
+/** A record may carry sensitive subfields even when the record itself is public. */
+export const containsSensitiveField = (field?: TQorusFormFieldSchema): boolean => {
+  if (field?.sensitive) return true;
+  const children = field?.arg_schema;
+  return !!children && typeof children === 'object' && Object.values(children).some(containsSensitiveField);
+};
+
+/** A host-named preview replaces the built-in presentation, including its raw-data insets. */
+export const hostValuePreview = (
+  name: string,
+  option: IQorusFormField | undefined,
+  schema: TQorusFormFieldSchema | undefined,
+  formatValue?: TFormValueLabel
+): string | undefined => {
+  const value = option?.value;
+  if (!formatValue || isOptionValueEmpty(value) || containsSensitiveField(schema)) return undefined;
+  const type = getValueType(option, schema);
+  const items = typeof value === 'string' && (type === 'list' || type === 'select-array')
+    ? parseSerialized(value, type) : value;
+  if (Array.isArray(items)) {
+    const labels = items.map((item) => formatValue(name, item, schema));
+    return labels.some((label) => label !== undefined) ? formatList(items, schema, labels) : undefined;
+  }
+  return formatValue(name, value, schema);
+};
+
 export const formatOptionValue = (
   option?: IQorusFormField,
   schema?: TQorusFormFieldSchema
@@ -648,7 +697,7 @@ export const formatOptionValue = (
   }
 
   /* A template is the field it names, whatever the field's type, so it is summarised before any type
-     summarises a value of its own: a color or a file called it "Set", a yes/no "Yes" (qorus#646). */
+     summarises a value of its own: a color or a file called it "Set", a yes/no "Yes". */
   if (typeof value === 'string' && isValueTemplate(value)) {
     return value;
   }
@@ -689,8 +738,8 @@ export const formatOptionValue = (
     const color = describeColorValue(value);
     return (
       color.kind === 'color' ? color.text
-      : color.kind === 'invalid' ? DEFAULT_COLOR_VALUE_LABELS.invalid(color.shown)
-      : DEFAULT_COLOR_VALUE_LABELS.empty
+      : color.kind === 'invalid' ? reqraftLabels().colorValue.invalid(color.shown)
+      : reqraftLabels().colorValue.empty
     );
   }
 
@@ -854,7 +903,7 @@ const titleCase = (value: string): string =>
 /**
  * Raw group key for an option: the server's `group`, else "general" for
  * required/preselected (never buried — `group` is still rolling out
- * server-side, qorus #259) and "optional" for the rest.
+ * server-side) and "optional" for the rest.
  */
 export const getOptionGroup = (schema?: TQorusFormFieldSchema): string => {
   const group = (schema as { group?: string } | undefined)?.group;
@@ -881,21 +930,63 @@ export const getOptionGroupLabel = (
 
 /** Completion summary for the read-first progress meter. */
 export interface IReadFirstCompletion {
+  /**
+   * What the form is made of for this count: every field holding a value and every one the form says still needs
+   * attention. An empty optional field is not part of what is left to do, so it is not counted (with a verdict).
+   */
   total: number;
   /** Fields holding a value, whether or not anything is wrong with it. */
   set: number;
+  /**
+   * Every field the form shows, counted or not: a form of empty optional fields counts nothing (`total` 0) and
+   * is still a form, which reads Ready.
+   */
+  shown: number;
   /** Fields holding a value that nothing is flagging — what the meter fills. */
   done: number;
   pct: number;
 }
 
+/**
+ * Whether the person has been to a field, as its requirement is judged: they opened it and left it, or the host
+ * reported a submit attempt (`revealRequired`). A member of a one-of group (`required_groups`) has been to as soon as
+ * any member of its group has: the group is one requirement, so its members are still to fill in together, and
+ * become faults together - the group's line, each member's words and color, the box they are in and the readiness
+ * line's count all say the same. Shared by the row (CompactRow) and the form's status and counts (FormEngine).
+ */
+export const hasBeenToTheField = (
+  name: string,
+  {
+    visitedOptions,
+    revealRequired,
+    requiredGroups,
+    groupMembers,
+  }: {
+    visitedOptions?: string[];
+    revealRequired?: boolean;
+    /** The field's own one-of groups. */
+    requiredGroups?: string[];
+    /** Each one-of group's members, by group. */
+    groupMembers?: Record<string, string[]>;
+  }
+): boolean =>
+  !!revealRequired ||
+  !!visitedOptions?.includes(name) ||
+  !!requiredGroups?.some((group) =>
+    (groupMembers?.[group] || []).some((member) => visitedOptions?.includes(member))
+  );
+
 /** Read-first row status, shared by the status DOT (CompactRow) and the
  * status BOX bucketing (FormEngine) so the two can never disagree:
  *   invalid  — a value fails validation, or a danger message is present (red)
  *   todo     — empty & required (or has a warning message), needs a value (amber)
+ *   pending  — empty & required, but the person has not been to it yet: still to
+ *              fill in, not yet a fault (neutral). A new form is not already wrong;
+ *              the field becomes `todo` once they open it and leave it empty, or the
+ *              host reports a submit attempt (`revealRequired`)
  *   set      — has a valid value (green)
  *   optional — empty & not required, or covered by a one-of sibling (calm) */
-export type TReadFirstStatus = 'invalid' | 'todo' | 'set' | 'optional';
+export type TReadFirstStatus = 'invalid' | 'todo' | 'pending' | 'set' | 'optional';
 
 export const getReadFirstStatus = (s: {
   empty: boolean;
@@ -906,17 +997,26 @@ export const getReadFirstStatus = (s: {
   invalid: boolean;
   /** A warning message is attached (surfaces an empty field for attention). */
   warned: boolean;
+  /**
+   * Whether the person has been to this field (opened it and left it), or the host
+   * reported a submit attempt. Until then an empty required field is `pending`, not
+   * `todo`. Unset means visited, the behaviour before this existed.
+   */
+  visited?: boolean;
 }): TReadFirstStatus => {
   if (s.invalid) return 'invalid';
   if (!s.empty) return 'set';
   // A one-of member covered by a satisfied sibling reads as "set" (green) — the
   // requirement is met; the row just shows a "Covered by …" note.
   if (s.covered) return 'set';
-  if (s.required || s.warned) return 'todo';
+  if (s.warned) return 'todo';
+  if (s.required) return s.visited === false ? 'pending' : 'todo';
   return 'optional';
 };
 
-/** Coarse bucket for the three status boxes (Needs attention / Set / Optional). */
+/** Coarse bucket for the three status boxes (Needs attention / Set / Optional). A
+ *  `pending` field is in the first box too: it still has to be filled in. The box only
+ *  reads "To fill in" instead of "Needs attention" while nothing in it is a fault. */
 export const getReadFirstBucket = (status: TReadFirstStatus): 'attention' | 'set' | 'optional' =>
   status === 'set' ? 'set'
   : status === 'optional' ? 'optional'
@@ -932,9 +1032,16 @@ export const getReadFirstCompletion = (
    */
   needsAttention?: (name: string) => boolean
 ): IReadFirstCompletion => {
-  const names = Object.keys(shownOptions);
-  const total = names.length;
   const hasValue = (name: string) => !isOptionValueEmpty(shownOptions[name]?.value);
+  /* An empty optional field is nothing left to do. Counted, a form with nothing outstanding read
+     "Ready · 2/6 set · 33%": the word and the figure disagreed, because four optional fields nobody
+     needed to fill sat in the denominator. Only a verdict says which empty fields are needed, so a
+     caller without one keeps counting every shown field. */
+  const shown = Object.keys(shownOptions).length;
+  const names = Object.keys(shownOptions).filter(
+    (name) => !needsAttention || hasValue(name) || needsAttention(name)
+  );
+  const total = names.length;
   const set = names.filter(hasValue).length;
   /* "Set" and "needs attention" are not opposites. A field can hold a value and
      still be wrong — one that fails validation, or one the host has flagged
@@ -950,7 +1057,7 @@ export const getReadFirstCompletion = (
     needsAttention ? names.filter((name) => hasValue(name) && !needsAttention(name)).length : set;
   const pct = total ? Math.round((done / total) * 100) : 0;
 
-  return { total, set, done, pct };
+  return { total, set, done, pct, shown };
 };
 
 /** What the "first field to fix" selector needs to know about one field.
@@ -1086,7 +1193,8 @@ export interface IRecordIdentity {
  */
 export const recordIdentity = (
   record: Record<string, unknown>,
-  schema: IQorusFormSchema | undefined
+  schema: IQorusFormSchema | undefined,
+  formatValue?: TFormValueLabel
 ): IRecordIdentity | undefined => {
   if (!schema) {
     return undefined;
@@ -1101,16 +1209,24 @@ export const recordIdentity = (
   const fieldSchema = schema[key] as TQorusFormFieldSchema | undefined;
   const raw = unwrap(record[key]);
 
+  const field = { type: fieldSchema?.type, value: raw } as IQorusFormField;
   return {
     key,
-    text: formatOptionValue(
-      { type: fieldSchema?.type, value: raw } as IQorusFormField,
-      fieldSchema
-    ),
+    text: hostValuePreview(key, field, fieldSchema, formatValue) ?? formatOptionValue(field, fieldSchema),
     label: fieldLabel(key, fieldSchema),
     mono: !findAllowedValueOption(raw, fieldSchema),
   };
 };
+
+/**
+ * A list of hashes whose items are each a name and its value: a set of named values
+ * kept as rows (`[{ name, value }]`, the item schema's first field naming the item).
+ * The host says so with `metadata: { named_values: true }` on the field, and the read
+ * view then draws each item as one line, its name as a quiet label and its value
+ * beside it, instead of a numbered item headed by its name.
+ */
+export const isNamedValuesField = (fieldSchema: unknown): boolean =>
+  !!(fieldSchema as { metadata?: Record<string, unknown> } | undefined)?.metadata?.named_values;
 
 export const fieldLabel = (key: string, fieldSchema: TQorusFormFieldSchema | undefined): string =>
   (fieldSchema as { display_name?: string } | undefined)?.display_name || key;

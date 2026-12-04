@@ -14,6 +14,7 @@ import { ReqoreFonts, useReqoreTheme } from '@qoretechnologies/reqore';
 import { getReadableColor } from '@qoretechnologies/reqore/dist/helpers/colors';
 import ReactMarkdown from 'react-markdown';
 import styled from 'styled-components';
+import { getReadableLinkColor } from '../../helpers/readableColors';
 
 export interface IMarkdownDocProps {
   /** The documentation text. */
@@ -170,9 +171,9 @@ export const MarkdownDoc = ({
 }: IMarkdownDocProps) => {
   const theme = useReqoreTheme();
   // Readable foreground for the active theme (light text on dark hosts,
-  // dark text on light hosts). Links use the theme's `info` intent.
+  // dark text on light hosts). Links use the theme's `info`, in a shade that reads.
   const textColor = getReadableColor(theme);
-  const linkColor = theme.intents?.info ?? textColor;
+  const linkColor = getReadableLinkColor(theme);
   return (
     <StyledMarkdown
       $maxWidth={maxWidth}

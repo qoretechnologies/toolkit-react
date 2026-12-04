@@ -1,5 +1,5 @@
 // Copyright 2026 Qore Technologies, s.r.o.
-// Saved values and a template's badge (qorus#646): host seams of the template field - values the host keeps for
+// Saved values and a template's badge: host seams of the template field - values the host keeps for
 // reuse, offered in the field's ⋮, and where a template comes from, shown in the template picker.
 import { ReqoreUIProvider } from '@qoretechnologies/reqore';
 import { IReqoreDropdownItem } from '@qoretechnologies/reqore/dist/components/Dropdown/list';
@@ -234,7 +234,7 @@ describe('a saved value', () => {
     );
   });
 
-  it('is a template where it was one: on the Template tab of a yes / no', async () => {
+  it('is a template where it was one: as its chip on a yes / no', async () => {
     const onChange = vi.fn();
     const { container } = show({
       type: 'bool' as never,
@@ -247,16 +247,16 @@ describe('a saved value', () => {
     await waitFor(() => expect(item('Use a saved value')).toBeTruthy());
     act(() => (item('Use a saved value')!.items![0].onClick as () => void)());
     expect(onChange).toHaveBeenCalledWith('value', '$record:{pos}', 'bool', false);
-    // a value, not an expression, whichever tab it is shown on
+    // a value, not an expression, whichever view it is shown on
     await waitFor(() =>
       expect(
-        container.querySelector('.value-tab[aria-pressed="true"]')?.getAttribute('data-tab')
+        container.querySelector('.value-field')?.getAttribute('data-view')
       ).toBe('template')
     );
     expect(onChange).not.toHaveBeenCalledWith('value', '$record:{pos}', expect.anything(), true);
     await waitFor(() =>
       expect(
-        container.querySelector('.value-tab[aria-pressed="true"]')?.getAttribute('data-tab')
+        container.querySelector('.value-field')?.getAttribute('data-view')
       ).toBe('template')
     );
   });

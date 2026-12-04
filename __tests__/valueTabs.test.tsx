@@ -1,5 +1,5 @@
 // Copyright 2026 Qore Technologies, s.r.o.
-// Value · Expression · Visual (qorus#646, David): a form option's value is entered on tabs - one value, three
+// Value · Expression · Visual: a form option's value is entered on tabs - one value, three
 // views - or on Value · Template where the option takes templates only.
 import { ReqoreUIProvider } from '@qoretechnologies/reqore';
 import { IReqoreDropdownItem } from '@qoretechnologies/reqore/dist/components/Dropdown/list';
@@ -168,68 +168,116 @@ const show = (props: Partial<ITemplateFieldProps> & { initial: unknown; isFuncti
     </ReqoreUIProvider>
   );
 
-const tabs = (container: HTMLElement) =>
-  [...container.querySelectorAll<HTMLElement>('.value-tab')].map((tab) =>
-    tab.getAttribute('data-tab')
-  );
-const activeTab = (container: HTMLElement) =>
-  container.querySelector<HTMLElement>('.value-tab[aria-pressed="true"]')?.getAttribute('data-tab');
-const clickTab = (container: HTMLElement, label: string) =>
+/* A form option has no value tabs: its own control is the plain value, and one "Use a value" button beside it
+   offers the rest. The view it is on is said by `data-view`; a view is chosen from the button's menu. */
+const VIEW_ITEM: Record<string, string> = {
+  expression: '.dynamic-value-write',
+  visual: '.dynamic-value-visual',
+  value: '.dynamic-value-plain',
+};
+const valueButton = (container: HTMLElement) =>
+  container.querySelector<HTMLElement>('.dynamic-value-button');
+const openValueMenu = async (container: HTMLElement) => {
   act(() => {
-    fireEvent.click(container.querySelector<HTMLElement>(`.value-tab[data-tab="${label}"]`)!);
+    fireEvent.click(valueButton(container)!);
   });
+  await waitFor(() => expect(document.querySelector('.reqore-popover-content')).not.toBeNull());
+};
+const closeValueMenu = () =>
+  act(() => {
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+  });
+/** What the button offers: its templates (`values`), and the items of its menu. */
+const offered = async (container: HTMLElement) => {
+  if (!valueButton(container)) return [];
+  await openValueMenu(container);
+  const found = [
+    ...(document.querySelector('.reqore-popover-content .template-picker') ? ['values'] : []),
+    ...Object.entries(VIEW_ITEM)
+      .filter(([, selector]) => document.querySelector(selector))
+      .map(([key]) => key),
+  ];
+  closeValueMenu();
+  return found;
+};
+const activeTab = (container: HTMLElement) =>
+  container.querySelector<HTMLElement>('.value-field')?.getAttribute('data-view');
+const clickTab = async (container: HTMLElement, view: string) => {
+  await openValueMenu(container);
+  const item = await waitFor(() => {
+    const found = document.querySelector<HTMLElement>(VIEW_ITEM[view]);
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  act(() => {
+    fireEvent.click(item);
+  });
+};
 
 beforeEach(() => {
   for (const key of Object.keys(published)) delete published[key];
   lsp.available = true;
 });
 
-describe('the tabs a form option offers', () => {
-  it('are Value, Expression and Visual where it takes templates and expressions', async () => {
+describe('what the "Use a value" button of a form option offers', () => {
+  it('its values, an expression written and built, where it takes templates and expressions', async () => {
     const { container } = show({ type: 'int' as never, initial: 12 });
-    await waitFor(() => expect(tabs(container)).toEqual(['value', 'expression', 'visual']));
+    await waitFor(() => expect(valueButton(container)).not.toBeNull());
+    expect(await offered(container)).toEqual(['values', 'expression', 'visual']);
+    // no tabs anywhere
+    expect(container.querySelector('.value-tab[data-tab]')).toBeNull();
   });
 
-  it('are Value, Template, Expression and Visual where it takes expressions and its value has a control of its own', async () => {
-    /* binary data, a date or a yes / no is not written as text on the Value tab, so that tab takes no
-       templates: a previous state's output was reachable only through the Expression tab (qorus-ide#375) */
+  it('its values and an expression where it takes expressions and its value has a control of its own', async () => {
+    /* binary data, a date or a yes / no is not written as text, so its own control takes no templates: the button
+       is where its values are, beside the expression */
     for (const [type, initial] of [
       ['binary', 'aGVsbG8='],
       ['date', '2026-10-22T00:00:00Z'],
       ['bool', true],
     ] as const) {
       const { container, unmount } = show({ type: type as never, initial });
-      await waitFor(() =>
-        expect(tabs(container)).toEqual(['value', 'template', 'expression', 'visual'])
-      );
+      await waitFor(() => expect(valueButton(container)).not.toBeNull());
+      expect(await offered(container)).toEqual(['values', 'expression', 'visual']);
       unmount();
     }
   });
 
-  it('are Value and Template where it takes templates only and its value has a control of its own', async () => {
+  it('its values where it takes templates only and its value has a control of its own', async () => {
     const { container } = show({
       type: 'date' as never,
       initial: '2026-10-22T00:00:00Z',
       allowFunctions: false,
     });
-    await waitFor(() => expect(tabs(container)).toEqual(['value', 'template']));
+    await waitFor(() => expect(valueButton(container)).not.toBeNull());
+    expect(await offered(container)).toEqual(['values']);
   });
 
-  it('are none where it takes templates only and its value is text, which takes the templates', async () => {
-    // a Template tab beside it was a second way to do the one thing (qorus#646, David's decision)
+  it('its values where it takes templates only and its value is text: the same button on every field type', async () => {
+    // the text opens the same list where its trigger is typed, which only helps who knows to type it
     const { container } = show({ type: 'int' as never, initial: 12, allowFunctions: false });
     await waitFor(() =>
-      expect(container.querySelector('.value-tabs-field.value-only .value-tab-text')).not.toBeNull()
+      expect(container.querySelector('.value-field .value-tab-text')).not.toBeNull()
     );
-    expect(tabs(container)).toEqual([]);
+    expect(await offered(container)).toEqual(['values']);
   });
 
-  it('are none where it takes no templates', async () => {
+  it('the way back to the plain value while the field holds an expression', async () => {
+    const { container } = show({
+      type: 'int' as never,
+      initial: { exp: 'value', args: [{ type: 'int', value: 15 }] },
+      isFunction: true,
+    });
+    await waitFor(() => expect(activeTab(container)).toBe('expression'));
+    expect(await offered(container)).toEqual(['values', 'expression', 'visual', 'value']);
+  });
+
+  it('nothing, and is not there, where it takes no templates', async () => {
     const { container } = show({ type: 'int' as never, initial: 12, allowTemplates: false });
     await waitFor(() =>
       expect(container.querySelector('input, [data-slate-editor]')).not.toBeNull()
     );
-    expect(tabs(container)).toEqual([]);
+    expect(valueButton(container)).toBeNull();
   });
 
   it('leave the field menu with value actions only - no mode switches', async () => {
@@ -237,17 +285,17 @@ describe('the tabs a form option offers', () => {
     // the field has published its menu
     await waitFor(() => expect(Object.keys(published)).toHaveLength(1));
     for (const mode of [
-      'Use Template',
-      'Use Expression',
-      'Use Custom Value',
-      'Use Template / Expression',
+      'Use template',
+      'Use expression',
+      'Use custom value',
+      'Use template / expression',
     ]) {
       expect(menuLabels()).not.toContain(mode);
     }
   });
 });
 
-describe('the words of the tabs', () => {
+describe('the words of the value button', () => {
   it("are the host's where it gives them, English where it does not", async () => {
     const { container } = show({
       type: 'int' as never,
@@ -260,19 +308,20 @@ describe('the words of the tabs', () => {
       },
       isFunction: true,
       valueTabsLabels: {
-        value: 'Wert',
-        expression: 'Ausdruck',
+        useAValue: 'Einen Wert verwenden',
+        writeExpression: 'Ausdruck schreiben',
         cannotShowExpression: 'Dieser Ausdruck ist kein Wert.',
         replaceWithAValue: 'Durch einen Wert ersetzen',
       },
     });
     await waitFor(() => expect(activeTab(container)).toBe('expression'));
-    const tab = (key: string) =>
-      container.querySelector(`.value-tab[data-tab="${key}"]`)?.textContent;
-    expect(tab('value')).toContain('Wert');
-    expect(tab('expression')).toContain('Ausdruck');
-    expect(tab('visual')).toContain('Visual');
-    clickTab(container, 'value');
+    expect(valueButton(container)?.textContent).toContain('Einen Wert verwenden');
+    await openValueMenu(container);
+    expect(document.querySelector('.dynamic-value-write')?.textContent).toContain('Ausdruck schreiben');
+    // English where the host gives none
+    expect(document.querySelector('.dynamic-value-visual')?.textContent).toContain('Build it visually');
+    closeValueMenu();
+    await clickTab(container, 'value');
     await waitFor(() =>
       expect(container.querySelector('.value-tab-cannot-show')?.textContent).toContain(
         'Dieser Ausdruck ist kein Wert.'
@@ -324,8 +373,8 @@ describe('a saved value opens on its tab', () => {
     }
   });
 
-  it('a template on Template for a yes / no, a date or binary data', async () => {
-    // they take expressions too: the template is still the Template tab's, not an expression (qorus-ide#375)
+  it('a template as its chip for a yes / no, a date or binary data', async () => {
+    // they take expressions too: the template is still the Template tab's, not an expression
     for (const type of ['bool', 'date', 'binary']) {
       const { container, unmount } = show({ type: type as never, initial: '$record:{pos}' });
       await waitFor(() => expect(activeTab(container)).toBe('template'));
@@ -334,7 +383,7 @@ describe('a saved value opens on its tab', () => {
     }
   });
 
-  it('a template on Template where the option takes templates only', async () => {
+  it('a template as its chip where the option takes templates only', async () => {
     const { container } = show({
       type: 'bool' as never,
       initial: '$record:{pos}',
@@ -407,7 +456,7 @@ describe('one value, three views', () => {
       onChange,
     });
     await waitFor(() => expect(activeTab(container)).toBe('value'));
-    clickTab(container, 'expression');
+    await clickTab(container, 'expression');
     await waitFor(() =>
       expect((getByTestId('dpql-text') as HTMLTextAreaElement).value).toBe(
         'concat("SUP-", $record:{pos})'
@@ -419,7 +468,7 @@ describe('one value, three views', () => {
   it('Visual starts from the value as the server reads it alone: value(12), changing nothing', async () => {
     const onChange = vi.fn();
     const { container } = show({ type: 'int' as never, initial: 12, onChange });
-    clickTab(container, 'visual');
+    await clickTab(container, 'visual');
     await waitFor(() => expect(container.querySelector('.expression')).not.toBeNull());
     await waitFor(() =>
       expect(container.querySelector('.expression')?.textContent).toContain('Value')
@@ -430,7 +479,7 @@ describe('one value, three views', () => {
   it('an empty value opens the Expression tab empty', async () => {
     for (const initial of ['', undefined]) {
       const { container, getByTestId, unmount } = show({ type: 'number' as never, initial });
-      clickTab(container, 'expression');
+      await clickTab(container, 'expression');
       await waitFor(() => expect((getByTestId('dpql-text') as HTMLTextAreaElement).value).toBe(''));
       unmount();
     }
@@ -445,7 +494,7 @@ describe('one value, three views', () => {
       onChange,
     });
     await waitFor(() => expect(activeTab(container)).toBe('expression'));
-    clickTab(container, 'value');
+    await clickTab(container, 'value');
     await waitFor(() => expect(onChange).toHaveBeenCalledWith('value', 15, 'int', false));
     await waitFor(() =>
       expect(container.querySelector('.value-tab-text [data-slate-editor]')?.textContent).toContain(
@@ -469,7 +518,7 @@ describe('one value, three views', () => {
       onChange,
     });
     await waitFor(() => expect(activeTab(container)).toBe('expression'));
-    clickTab(container, 'value');
+    await clickTab(container, 'value');
     await waitFor(() => expect(container.querySelector('.value-tab-cannot-show')).not.toBeNull());
     // nothing lost: the expression is still what the field holds
     expect(onChange).not.toHaveBeenCalled();
@@ -480,7 +529,7 @@ describe('one value, three views', () => {
   it('a lone value written on the Expression tab is held as that value', async () => {
     const onChange = vi.fn();
     const { container, getByTestId } = show({ type: 'int' as never, initial: 12, onChange });
-    clickTab(container, 'expression');
+    await clickTab(container, 'expression');
     const text = await waitFor(() => getByTestId('dpql-text') as HTMLTextAreaElement);
     fireEvent.change(text, { target: { value: '15' } });
     await waitFor(() => expect(onChange).toHaveBeenCalledWith('value', 15, 'int', false));
@@ -490,14 +539,14 @@ describe('one value, three views', () => {
   });
 
   /* Typed on the Expression tab and the Value tab opened straight away, before the text has been read: what was
-     typed is read first, not lost (qorus#646, found clicking through the review in the IDE). */
+     typed is read first, not lost (found clicking through the IDE). */
   it('what was typed on the Expression tab is kept when the Value tab is opened straight after', async () => {
     const onChange = vi.fn();
     const { container, getByTestId } = show({ type: 'int' as never, initial: 12, onChange });
-    clickTab(container, 'expression');
+    await clickTab(container, 'expression');
     const text = await waitFor(() => getByTestId('dpql-text') as HTMLTextAreaElement);
     fireEvent.change(text, { target: { value: '15' } });
-    clickTab(container, 'value');
+    await clickTab(container, 'value');
     await waitFor(() => expect(onChange).toHaveBeenCalledWith('value', 15, 'int', false));
     await waitFor(() => expect(activeTab(container)).toBe('value'));
   });
@@ -505,10 +554,10 @@ describe('one value, three views', () => {
   it('an expression typed on the Expression tab is kept when the Value tab is opened straight after', async () => {
     const onChange = vi.fn();
     const { container, getByTestId } = show({ type: 'int' as never, initial: 12, onChange });
-    clickTab(container, 'expression');
+    await clickTab(container, 'expression');
     const text = await waitFor(() => getByTestId('dpql-text') as HTMLTextAreaElement);
     fireEvent.change(text, { target: { value: '1 + 2' } });
-    clickTab(container, 'value');
+    await clickTab(container, 'value');
     await waitFor(() =>
       expect(onChange).toHaveBeenCalledWith(
         'value',
@@ -529,7 +578,7 @@ describe('one value, three views', () => {
   it('a lone template written on the Expression tab is kept as the expression template(...)', async () => {
     const onChange = vi.fn();
     const { container, getByTestId } = show({ type: 'int' as never, initial: 12, onChange });
-    clickTab(container, 'expression');
+    await clickTab(container, 'expression');
     const text = await waitFor(() => getByTestId('dpql-text') as HTMLTextAreaElement);
     fireEvent.change(text, { target: { value: '$record:{pos}' } });
     await waitFor(() =>
@@ -543,32 +592,57 @@ describe('one value, three views', () => {
     expect(onChange).not.toHaveBeenCalledWith('value', '$record:{pos}', expect.anything(), false);
   });
 
-  it('a template on a yes / no cannot be shown on Value: it says where it is shown', async () => {
-    const { container } = show({ type: 'bool' as never, initial: '$record:{pos}' });
+  it('a template on a yes / no is replaced when a plain value is asked for: its control cannot show it', async () => {
+    const onChange = vi.fn();
+    const { container } = show({ type: 'bool' as never, initial: '$record:{pos}', onChange });
     await waitFor(() => expect(activeTab(container)).toBe('template'));
-    clickTab(container, 'value');
-    await waitFor(() =>
-      expect(container.querySelector('.value-tab-cannot-show')?.textContent).toContain(
-        'Template tab'
-      )
-    );
+    await clickTab(container, 'value');
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith('value', undefined, 'bool', false));
+    await waitFor(() => expect(activeTab(container)).toBe('value'));
+    expect(container.querySelector('.value-tab-cannot-show')).toBeNull();
   });
 
-  it('a lone template written on the Expression tab of binary data moves to Template as that template', async () => {
+  it('a value picked from the button is the value at once, shown where its kind is', async () => {
+    const onChange = vi.fn();
+    const { container } = show({ type: 'int' as never, initial: 12, onChange });
+    await openValueMenu(container);
+    const row = await waitFor(() => {
+      const found = [...document.querySelectorAll<HTMLElement>('.template-picker [role="option"], .template-picker .template-picker-row')]
+        .find((element) => element.textContent?.includes('pos'));
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    act(() => {
+      fireEvent.click(row);
+    });
+    await waitFor(() =>
+      expect(onChange).toHaveBeenCalledWith('value', expect.stringContaining('pos'), 'int', false)
+    );
+    await waitFor(() => expect(activeTab(container)).toBe('value'));
+  });
+
+  it('a lone template written as the expression of binary data is held; a plain value asked for replaces it', async () => {
     const onChange = vi.fn();
     const { container, getByTestId } = show({
       type: 'binary' as never,
       initial: undefined,
       onChange,
     });
-    clickTab(container, 'expression');
+    await clickTab(container, 'expression');
     const text = await waitFor(() => getByTestId('dpql-text') as HTMLTextAreaElement);
     fireEvent.change(text, { target: { value: '$record:{pos}' } });
-    clickTab(container, 'template');
-    await waitFor(() => expect(activeTab(container)).toBe('template'));
     await waitFor(() =>
-      expect(onChange).toHaveBeenLastCalledWith('value', '$record:{pos}', 'binary', false)
+      expect(onChange).toHaveBeenLastCalledWith(
+        'value',
+        { exp: 'template', args: [{ type: 'auto', value: '$record:{pos}' }] },
+        expect.anything(),
+        true
+      )
     );
+    // its own control cannot show a template: "Type a plain value" empties it back to that control
+    await clickTab(container, 'value');
+    await waitFor(() => expect(activeTab(container)).toBe('value'));
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('value', undefined, 'binary', false));
   });
 });
 
@@ -629,7 +703,7 @@ describe('the Expression tab without a language server', () => {
 });
 
 describe('what the Value tab writes as text', () => {
-  /* qorus#646 (David): text, untyped values, whole numbers and numbers - templates as chips, expressions
+  /* Text, untyped values, whole numbers and numbers - templates as chips, expressions
      detected; a yes / no, a date and fixed choices keep their own control. */
   it('is text, untyped values, whole numbers and numbers - not a yes / no or a date', () => {
     expect(

@@ -49,11 +49,11 @@ const VALUE = {
   other: { type: 'string', value: 'x' },
 } as never;
 
-const renderForm = (options: IOptionsSchema = OPTIONS, value: never = VALUE) =>
+const renderForm = (options: IOptionsSchema = OPTIONS, value: never = VALUE, expandRequiredFields = false) =>
   render(
     <ReqoreUIProvider>
       <FetchContext.Provider value={fetchContext}>
-        <FormEngine compact name='iface' value={value} options={options} onChange={vi.fn()} />
+        <FormEngine compact expandRequiredFields={expandRequiredFields} name='iface' value={value} options={options} onChange={vi.fn()} />
       </FetchContext.Provider>
     </ReqoreUIProvider>
   );
@@ -122,5 +122,46 @@ describe('a field that absorbs a sibling', () => {
 
     await waitFor(() => expect(rowFor(container, 'source')).toBeTruthy());
     expect(rowFor(container, 'language')).toBeTruthy();
+  });
+
+  it('opens the host of an empty required field when the form opens its required editors', async () => {
+    const { container } = renderForm({
+      ...OPTIONS,
+      language: { ...OPTIONS.language, required: true },
+    }, {
+      ...(VALUE as Record<string, unknown>),
+      language: { type: 'string', value: '' },
+    } as never, true);
+
+    await waitFor(() => expect(
+      container.querySelector('[data-field="source"] .options-readfirst-absorbed')?.textContent
+    ).toContain('Language'));
+  });
+
+  it("changes an absorbed default in the row that holds it", async () => {
+    // The language holds its default, so it is said under the form ("Language: Qore · Change"); it has no row of its
+    // own, so Change opens the code field's row, where its control is.
+    const withDefault: IOptionsSchema = {
+      ...OPTIONS,
+      language: { ...OPTIONS.language, default_value: 'qore' } as IOptionsSchema[string],
+    };
+    const { container } = renderForm(withDefault, {
+      ...(VALUE as Record<string, unknown>),
+      language: { type: 'string', value: 'qore' },
+    } as never);
+
+    const note = await waitFor(() => {
+      const element = container.querySelector('[data-field-default="language"]');
+      expect(element).toBeTruthy();
+      return element!;
+    });
+    fireEvent.click(note.querySelector('.form-default-change')!);
+
+    await waitFor(() =>
+      expect(container.querySelector('.options-readfirst-absorbed')?.textContent).toContain('Language')
+    );
+    expect(
+      container.querySelector('[data-field="source"].readfirst-row-editing, [data-field="source"].options-readfirst-card')
+    ).toBeTruthy();
   });
 });

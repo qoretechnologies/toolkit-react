@@ -9,7 +9,7 @@ import { ReqoreControlGroup, ReqoreP } from '@qoretechnologies/reqore';
 import { memo, useEffect, useState } from 'react';
 import { useUpdateEffect } from 'react-use';
 import { getAddress, getProtocol } from '../../../../helpers/common';
-import { SelectFormField } from '../select/Select';
+import { SelectFormField, type ISelectFormFieldProps } from '../select/Select';
 import { StringFormField } from '../string/String';
 
 // Re-exported so the existing public API (form barrel) keeps offering them;
@@ -20,12 +20,24 @@ export interface IUrlFormFieldProps {
   value?: string;
   onChange?: (value: string) => void;
   protocols?: string[];
+  /** Presentation of the protocol picker. The URL field owns its choices, value and change handler. */
+  selectorProps?: Pick<
+    ISelectFormFieldProps,
+    'placeholder' | 'hideItemCount' | 'tooltip' | 'size' | 'icon' | 'minimal' | 'flat'
+  >;
   disabled?: boolean;
   [key: string]: any;
 }
 
 export const UrlFormField = memo(
-  ({ value, onChange, disabled, protocols: protocolsProp, ...rest }: IUrlFormFieldProps) => {
+  ({
+    value,
+    onChange,
+    disabled,
+    protocols: protocolsProp,
+    selectorProps,
+    ...rest
+  }: IUrlFormFieldProps) => {
     const [protocols] = useState<string[]>(protocolsProp || ['http', 'https', 'rest', 'rests']);
     const [protocol, setProtocol] = useState<string>(getProtocol(value));
     const [address, setAddress] = useState<string>(getAddress(value));
@@ -57,6 +69,7 @@ export const UrlFormField = memo(
         <SelectFormField
           fixed
           size={rest.size}
+          {...selectorProps}
           items={protocols.map((prot) => ({ value: prot }))}
           onChange={(v) => setProtocol(v as string)}
           value={protocol}
