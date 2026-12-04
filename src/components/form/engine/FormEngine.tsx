@@ -5230,8 +5230,12 @@ const FormEngineImpl = ({
       const nestedKeys = uniq(groupKeys.map(keyOf));
       const listedByGroup: Record<string, TRowEntry[]> = {};
       const addableByGroup: Record<string, TRowEntry[]> = {};
+      /* A field nobody touched whose value is its default is said once, on the line under the form ("Language: Qore ·
+         Change", `DefaultsNote`), as the boxes say it: listed here too, a plain form drew it twice. */
+      const onTheDefaultsLine = new Set(defaultEntries.map(({ name }) => name));
       groupKeys.forEach((groupName) => {
         grouped[groupName].forEach((entry) => {
+          if (onTheDefaultsLine.has(entry.name)) return;
           const target = entry.hidden ? addableByGroup : listedByGroup;
           (target[keyOf(groupName)] ||= []).push(entry);
         });

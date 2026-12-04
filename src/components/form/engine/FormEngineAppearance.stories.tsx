@@ -840,6 +840,42 @@ export const CalmThreeFieldsArePlain: Story = {
   },
 };
 
+export const CalmPlainFormSaysADefaultOnce: Story = {
+  args: {
+    options: {
+      display_name: options.display_name,
+      desc: options.desc,
+      enabled: {
+        type: 'bool',
+        display_name: 'Enabled',
+        required: true,
+        default_value: { type: 'bool', value: true },
+      },
+    } as unknown as IFormEngineProps['options'],
+    groups: undefined,
+    compactPlainUpTo: 4,
+    value: { display_name: { type: 'string', value: 'Supplier Payment Release' } },
+  },
+  parameters: {
+    docs: {
+      description: {
+        story: `A plain calm form (\`compactPlainUpTo={4}\`) of three fields, one a yes / no still at its default: Name and Description are rows, and the yes / no is said once, on the line under them ("Enabled · Change"), not also as a row.`,
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(row('desc')).toBeTruthy(), { timeout: 10000 });
+    expectPlainForm();
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-field-default="enabled"]')).toBeTruthy()
+    );
+    expect(row('enabled'), 'the default is not also a row').toBeFalsy();
+    expect(
+      [...canvasElement.querySelectorAll('[data-field]')].map((el) => el.getAttribute('data-field'))
+    ).toEqual(['display_name', 'desc']);
+  },
+};
+
 const deliveryNote = 'More choices appear after a value is entered.';
 const conditionalNote = 'Use the dispatch desk address for this label.';
 const guidedOptions: Record<
