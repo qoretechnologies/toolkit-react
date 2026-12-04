@@ -12944,11 +12944,13 @@ const openValueMenu = async (row: HTMLElement) => {
   await userEvent.click(valueButtonOf(row) as HTMLElement);
   await waitFor(() => expect(document.querySelector('.reqore-popover-content')).toBeTruthy());
 };
-/** Puts the button's menu away: Escape, which its picker's search hears, else a click beside it. */
-const closeValueMenu = async () => {
+/** Puts the button's menu away with Escape, which also cancels the row's edit (as it does anywhere in a row): the row
+ *  is opened again, as a reader who only looked at the menu would have it. */
+const closeValueMenu = async (row: HTMLElement) => {
+  const field = row.getAttribute('data-field') as string;
   await userEvent.keyboard('{Escape}');
-  if (document.querySelector('.reqore-popover-content')) await userEvent.click(document.body);
   await waitFor(() => expect(document.querySelector('.reqore-popover-content')).toBeNull());
+  await editOption(field);
 };
 /** What an option's button offers: its values (`values`) and the items of its menu. */
 const optionOffer = async (row: HTMLElement) => {
@@ -12960,14 +12962,14 @@ const optionOffer = async (row: HTMLElement) => {
       .filter(([, selector]) => document.querySelector(selector))
       .map(([key]) => key),
   ];
-  await closeValueMenu();
+  await closeValueMenu(row);
   return offered;
 };
 /** The text of an item of an option's menu, read with the menu open and put away again. */
 const optionMenuItem = async (row: HTMLElement, view: string) => {
   await openValueMenu(row);
   const text = document.querySelector<HTMLElement>(VIEW_ITEM[view])?.textContent?.trim();
-  await closeValueMenu();
+  await closeValueMenu(row);
   return text;
 };
 const optionActiveTab = (row: HTMLElement) =>

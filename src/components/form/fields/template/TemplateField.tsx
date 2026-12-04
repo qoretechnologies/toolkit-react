@@ -2210,6 +2210,8 @@ const TemplateFieldImpl = memo(
          field type - offers the rest: a value from where the field is, an expression written or built, and the way
          back to the control. The tab rules stay behind it: leaving the expression keeps a literal or a lone
          template and nothing else silently. */
+      /** A control that is as wide as what it offers (a yes / no, fixed choices), not a box to type in. */
+      const controlKeepsItsSize = type === 'bool' || type === 'boolean' || hasOnlyAllowedValues;
       const holdsTemplateValue =
         typeof value === 'string' && isValueTemplate(value) && !valueTabIsText;
       const usePlainValue = async () => {
@@ -2473,23 +2475,33 @@ const TemplateFieldImpl = memo(
               {words.expressionDraftNotUsed}
             </ReqoreMessage>
           : null}
-          <ReqoreControlGroup
-            fluid
-            size={rest.size}
-            verticalAlign='flex-start'
-            className='value-field-row'
-            /* where the control and the button do not fit side by side (`valueRowNarrow`), the button goes under the
-               control: folded into an overflow menu it would be the hidden way in it replaces */
-            ref={valueRowRef}
-            wrap={valueRowNarrow}
-            responsive={false}
-          >
-            {tab === 'value' ?
-              valueBody()
-            : tab === 'template' ?
-              templateBody()
-            : expressionBody()}
-            {valueButton}
+          <ReqoreControlGroup fluid size={rest.size} verticalAlign='flex-start'>
+            {/* the control and its button together, the field's own actions after them: beside a small control (a
+                yes / no, choices) the button stays next to it, not at the far end of the row among the row's actions */}
+            <ReqoreControlGroup
+              fluid
+              size={rest.size}
+              verticalAlign='flex-start'
+              horizontalAlign='flex-start'
+              className='value-field-row'
+              /* where the control and the button do not fit side by side (`valueRowNarrow`), the button goes under
+                 the control: folded into an overflow menu it would be the hidden way in it replaces */
+              ref={valueRowRef}
+              wrap={valueRowNarrow}
+              responsive={false}
+            >
+              {tab === 'value' ?
+                controlKeepsItsSize ?
+                  // held at its size: a fluid row stretches its children, the control included
+                  <ReqoreControlGroup fixed size={rest.size}>
+                    {valueBody()}
+                  </ReqoreControlGroup>
+                : valueBody()
+              : tab === 'template' ?
+                templateBody()
+              : expressionBody()}
+              {valueButton}
+            </ReqoreControlGroup>
             {controls}
           </ReqoreControlGroup>
         </ReqoreControlGroup>
