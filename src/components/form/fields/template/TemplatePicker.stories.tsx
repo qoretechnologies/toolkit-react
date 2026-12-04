@@ -146,8 +146,9 @@ export const KindChipsCarryNoColor: Story = {
     docs: {
       description: {
         story:
-          'Opens Context data and Receive order: each row\'s kind chip ("Context", "State data") is drawn neutral, ' +
-          'with no purple or blue of its own, as the rest of the calm list is.',
+          'Opens Context data and Receive order: a row carries a kind chip ("Context", "State data") only where the ' +
+          'rows shown are of more than one kind - the same chip on every row says nothing the group does not - and a ' +
+          'chip that shows is drawn neutral, with no purple or blue of its own, as the rest of the calm list is.',
       },
     },
   },
@@ -156,7 +157,9 @@ export const KindChipsCarryNoColor: Story = {
       Array.from(document.querySelectorAll<HTMLElement>('.template-picker-row .reqore-tag'));
     for (const group of ['Context data', 'Receive order']) {
       await userEvent.click(await pickerRow(group));
-      await waitFor(() => expect(kindChips().length).toBeGreaterThan(0));
+      await waitFor(() => expect(pickerLabels()).not.toContain(group));
+      const labels = new Set(kindChips().map((chip) => chip.textContent?.trim()));
+      expect(kindChips().length === 0 || labels.size > 1, 'a kind chip only where the rows mix kinds').toBe(true);
       for (const chip of kindChips()) {
         await expect(colorfulness(getComputedStyle(chip).backgroundColor)).toBeLessThanOrEqual(12);
         await expect(colorfulness(getComputedStyle(chip).color)).toBeLessThanOrEqual(24);
@@ -177,7 +180,7 @@ export const AValuesTypeIsSaidInWords: Story = {
       description: {
         story:
           'Opens Context data. "Epoch Seconds" ends what it says under its name with "Whole number", and no chip on any row names a ' +
-          'type: the chips say what a row is ("Context"), never "int" or "Whole number". A type tag was a machine ' +
+          'type: a chip, where one shows, says what a row is, never "int" or "Whole number". A type tag was a machine ' +
           'word in front of a reader choosing "the order\'s date".',
       },
     },
@@ -194,7 +197,6 @@ export const AValuesTypeIsSaidInWords: Story = {
     const chips = Array.from(
       document.querySelectorAll<HTMLElement>('.template-picker .template-picker-row .reqore-tag')
     ).map((chip) => chip.textContent?.trim());
-    expect(chips.length).toBeGreaterThan(0);
     for (const word of ['int', 'Whole number', 'date', 'Date', 'bool', 'Yes or no', 'any']) {
       expect(chips).not.toContain(word);
     }

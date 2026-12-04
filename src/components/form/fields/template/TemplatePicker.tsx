@@ -137,12 +137,13 @@ const isDeadEnd = (node: ITemplateNode) =>
 const keepTheFocus = (event: React.MouseEvent) => event.preventDefault();
 
 /**
- * A row's badges: what it is (State data, Context, Field...); a group's app, as its catalogue badges it (the app it
+ * A row's badges: what it is (State data, Context, Field...), where the rows shown are of more than one kind (the
+ * same tag on every row says nothing a group's heading does not); a group's app, as its catalogue badges it (the app it
  * comes from, never a type). Never its type: that is said in words under its name
  * (`RowDescription`), and stays the value's to be matched by (`node.type`).
  */
-const rowBadges = (node: ITemplateNode, calm: boolean): TReqoreBadge[] => {
-  const kind = templateNodeKindLabel(node.kind);
+const rowBadges = (node: ITemplateNode, calm: boolean, showKind = true): TReqoreBadge[] => {
+  const kind = showKind ? templateNodeKindLabel(node.kind) : undefined;
   const app = !node.row?.value && typeof node.row?.badge === 'string' ? node.row.badge : undefined;
   return [
     ...(app ? [{ label: app, minimal: true, size: 'small' as const }] : []),
@@ -173,9 +174,12 @@ const RowDescription = ({
   showWhere,
   renderMarkdown,
   typeLabel,
+  technicalName,
 }: {
   node: ITemplateNode;
   showWhere: boolean;
+  /** The row leads with its readable name (`readableName`): its own word, in the code font, comes here instead. */
+  technicalName?: string;
   renderMarkdown?: TMarkdownRenderer;
   typeLabel: TTypeLabel;
 }) => {
@@ -184,6 +188,32 @@ const RowDescription = ({
   const typeWords = node.type ? typeLabel(node.type, node.baseType) : undefined;
   if (!where && !typeWords && !node.description && !node.source) {
     return null;
+  }
+  if (technicalName) {
+    return (
+      <span className='template-picker-row-description' style={{ display: 'block' }}>
+        {where ?
+          <span className='template-picker-row-where' style={{ display: 'block', opacity: 0.7 }}>
+            {editorWords.inTrail(where)}
+          </span>
+        : null}
+        <span className='template-picker-row-what' style={ROW_WHAT_STYLE}>
+          <span className='template-picker-row-technical' style={COMPLETION_ITEM_STYLE}>
+            {technicalName}
+          </span>
+          {typeWords ?
+            <span className='template-picker-row-type' style={ROW_TYPE_STYLE}>
+              {` · ${typeWords}`}
+            </span>
+          : null}
+        </span>
+        {node.source ?
+          <span className='template-picker-row-source' style={{ display: 'block', opacity: 0.7 }}>
+            {editorWords.fromSource(node.source)}
+          </span>
+        : null}
+      </span>
+    );
   }
   return (
     <span className='template-picker-row-description' style={{ display: 'block' }}>
@@ -219,6 +249,22 @@ const RowDescription = ({
       : null}
     </span>
   );
+};
+
+/** A word a field is named by in code (`pos`, `order_id`, `customer.name`): no spaces, nothing but name characters. */
+const isIdentifier = (text: string) => /^[\w$.:-]+$/.test(text);
+
+/**
+ * The readable name a row leads with, where its label is a word from code and what it says of itself is a short name
+ * ("Position", "Delivery date") rather than a sentence: the reader looks for the name, and the word follows it. A
+ * group, a label that is already words, or a description that is prose keeps the row as it is.
+ */
+export const readableName = (node: ITemplateNode, group: boolean): string | undefined => {
+  const said = node.description?.trim();
+  if (group || !said || !isIdentifier(node.label) || said === node.label) return undefined;
+  const shortName =
+    said.length <= 40 && said.split(/\s+/).length <= 5 && !/[.!?:;]$/.test(said) && !/[`*_[\]]/.test(said);
+  return shortName ? said : undefined;
 };
 
 /**
@@ -432,6 +478,8 @@ export const TemplatePicker = memo(
       [roots, query, everywhere, level, level?.children]
     );
     const visible = rows.slice(0, shown);
+    // the kind tag on a row only where the rows shown are of more than one kind
+    const mixedKinds = new Set(visible.map((node) => node.kind)).size > 1;
 
     /* a new level or search starts at its top, or at the value already chosen - in the commit that draws it, before
        the page's keys are heard (below): a passive effect ran after the keys heard on the picker's first commit, and
@@ -654,6 +702,8 @@ export const TemplatePicker = memo(
         }}
       >
         <ReqoreControlGroup vertical fluid size='small' customTheme={listTheme}>
+          {/* where you are, once a group is open: at the top it would only say "Values", which the search box says */}
+          {levels.length ?
           <ReqoreControlGroup
             fluid
             wrap
@@ -719,6 +769,7 @@ export const TemplatePicker = memo(
               </ReqoreButton>
             ))}
           </ReqoreControlGroup>
+          : null}
           <ReqoreInput
             className='template-picker-search'
             icon='SearchLine'
@@ -852,6 +903,8 @@ export const TemplatePicker = memo(
           : null}
           {visible.map((node, index) => {
             const group = isGroup(node);
+            // a field named by a word ("pos") with a short name of its own ("Position"): the name leads, the word second
+            const name = readableName(node, group);
             return (
               <ReqoreMenuItem
                 key={node.id}
@@ -868,16 +921,19 @@ export const TemplatePicker = memo(
                   : undefined
                 }
                 // a context that needs a value after it says so (`$foreach:…`)
-                label={(node.kind === 'context' ? rowTitle(node.label) : node.label) as string}
+                label={
+                  (name ?? (node.kind === 'context' ? rowTitle(node.label) : node.label)) as string
+                }
                 description={
                   <RowDescription
                     node={node}
+                    technicalName={name ? node.label : undefined}
                     showWhere={!!query.trim()}
                     renderMarkdown={renderMarkdown}
                     typeLabel={typeLabel}
                   />
                 }
-                badge={rowBadges(node, calm) as any}
+                badge={rowBadges(node, calm, mixedKinds) as any}
                 /* a group opens; a context only the server knows goes on into what is in it as it is typed. One whose
                    catalogue lists nothing in it is no submenu: what follows it is written (`$rest:`) */
                 rightIcon={group || (node.continues && !node.catalogue) ? 'ArrowRightSLine' : undefined}
@@ -924,7 +980,7 @@ export const TemplatePicker = memo(
                 }
                 // a template is drawn as what it writes (the code font); a group's name and what it says are words
                 style={{
-                  ...(group ? {} : COMPLETION_ITEM_STYLE),
+                  ...(group || name ? {} : COMPLETION_ITEM_STYLE),
                   ...(coarse ? { minHeight: 44 } : {}),
                 }}
               />

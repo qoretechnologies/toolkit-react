@@ -2823,7 +2823,9 @@ const playTheMenuIsOpen = async ({ canvasElement }: { canvasElement: HTMLElement
   expect(document.querySelector('.dynamic-value-visual')?.textContent).toContain('Build it visually');
   // the field holds a plain value: there is no way back to offer
   expect(document.querySelector('.dynamic-value-plain')).toBeNull();
-  expect(document.querySelector('.template-picker')?.textContent).toContain('Values');
+  // the search box says what it searches ("Search values"): no lone "Values" heading above it at the top
+  expect(document.querySelector('.template-picker-crumbs')).toBeNull();
+  expect(document.querySelector<HTMLInputElement>('input.template-picker-search, .template-picker-search input')?.placeholder).toBe('Search values');
 };
 
 export const UseAValueMenu: StoryObj<typeof meta> = {
@@ -2832,7 +2834,7 @@ export const UseAValueMenu: StoryObj<typeof meta> = {
     docs: {
       description: {
         story:
-          'Renders a whole number holding 12 and opens its "Use a value" button: the picker lists the values the field can use, grouped by where they come from under "Values", and below them "Write an expression" and "Build it visually".',
+          'Renders a whole number holding 12 and opens its "Use a value" button: the picker lists the values the field can use, each led by its readable name with its technical name after it, searched from one box, and below them "Write an expression" and "Build it visually".',
       },
     },
   },
