@@ -14980,6 +14980,36 @@ const MappingStatusSummary = ({ value }: { value: unknown }) => {
   );
 };
 
+export const HostValueLabels: Story = {
+  parameters: {
+    docs: { description: { story: 'The host names the stored team and region codes. The form shows the team in its collapsed list and the region in a read-only row. An unmapped field keeps its original value.' } },
+  },
+  args: {
+    compact: true,
+    readOnly: true,
+    name: 'delivery',
+    options: {
+      teams: { type: 'select-array', display_name: 'Teams', required: true },
+      region: { type: 'string', display_name: 'Region', readonly: true },
+      route: { type: 'string', display_name: 'Route' },
+    } as never,
+    value: {
+      teams: { type: 'select-array', value: ['t17', 'retired'] },
+      region: { type: 'string', value: 'r12' },
+      route: { type: 'string', value: 'R-8' },
+    } as never,
+    formatValue: (name, value) => name === 'teams' ? value === 't17' ? 'Delivery team' : ''
+      : name === 'region' ? 'North district' : undefined,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('Delivery team')).toBeVisible();
+    await expect(await canvas.findByText('North district')).toBeVisible();
+    await expect(await canvas.findByText('R-8')).toBeVisible();
+    expect(canvasElement.textContent).not.toMatch(/t17|retired|r12/);
+  },
+};
+
 export const ReadSummaryFromItsHost: Story = {
   parameters: {
     docs: {

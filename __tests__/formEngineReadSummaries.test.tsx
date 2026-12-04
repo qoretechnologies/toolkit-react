@@ -64,3 +64,47 @@ describe('a collapsed row whose host draws its summary', () => {
     );
   });
 });
+
+describe('host value labels in form rows', () => {
+  it.each([true, false])('names a scalar in a read-only form (compact=%s)', async (compact) => {
+    const { container } = render(
+      <ReqoreUIProvider>
+        <FetchContext.Provider value={emptyFetchContext()}>
+          <FormEngine
+            name='dispatch'
+            compact={compact}
+            readOnly
+            options={{ region: { type: 'string', required: true } } as never}
+            value={{ region: { type: 'string', value: 'r12' } } as never}
+            formatValue={(name, value, schema) => name === 'region' && schema?.required && value === 'r12'
+              ? 'North district' : undefined}
+            onChange={vi.fn()}
+          />
+        </FetchContext.Provider>
+      </ReqoreUIProvider>
+    );
+    await waitFor(() => expect(container.textContent).toContain('North district'));
+    expect(container.textContent).not.toContain('r12');
+    expect(container.querySelector('input[value="r12"]')).toBeNull();
+  });
+
+  it('omitting a required value label keeps its answered state', async () => {
+    const { container } = render(
+      <ReqoreUIProvider>
+        <FetchContext.Provider value={emptyFetchContext()}>
+          <FormEngine
+            compact
+            appearance='calm'
+            name='dispatch'
+            options={{ region: { type: 'string', display_name: 'Region', required: true } } as never}
+            value={{ region: { type: 'string', value: 'r12' } } as never}
+            formatValue={() => ''}
+            onChange={vi.fn()}
+          />
+        </FetchContext.Provider>
+      </ReqoreUIProvider>
+    );
+    await waitFor(() => expect(container.querySelector('[data-field="region"] .options-readfirst-valuetext')?.textContent).toBe('—'));
+    expect(container.querySelector('[data-field="region"]')?.textContent).not.toMatch(/r12|Required · add a value/);
+  });
+});

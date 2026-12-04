@@ -1,4 +1,5 @@
 import { ReqoreMultiSelect } from '@qoretechnologies/reqore';
+import type { TReqoreSelectValue } from '@qoretechnologies/reqore/dist/components/Select';
 import { TReqoreMultiSelectItem } from '@qoretechnologies/reqore/dist/components/MultiSelect';
 import { IQorusAllowedValue } from '@qoretechnologies/ts-toolkit';
 import { memo, useMemo } from 'react';
@@ -10,8 +11,17 @@ import {
   UNAVAILABLE_ITEM_CLASS,
 } from '../select/SelectCollection';
 
+// The picker identifies an item by its scalar value. A saved item can also be a named or typed record.
+const selectionKey = (item: unknown): TReqoreSelectValue => {
+  if (typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean') return item;
+  const key = allowedValueOf(item as IQorusAllowedValue);
+  if (typeof key === 'string' || typeof key === 'number' || typeof key === 'boolean') return key;
+  return JSON.stringify(item) ?? String(item);
+};
+
 export interface IMultiSelectFormFieldProps {
-  /** Currently selected values (plain scalars) */
+  formatItemLabel?: (item: unknown) => string | undefined;
+  /** Currently selected values in the form’s stored representation. */
   value?: unknown[];
   /** The fixed list of allowed items */
   items: IQorusAllowedValue[];
@@ -32,23 +42,34 @@ export interface IMultiSelectFormFieldProps {
  * and not ported.
  */
 export const MultiSelectFormField = memo(
-  ({ value = [], items, onChange, disabled, size, canCreateItems }: IMultiSelectFormFieldProps) => {
+  ({ value = [], items, onChange, disabled, size, canCreateItems, formatItemLabel }: IMultiSelectFormFieldProps) => {
     // an item that cannot be picked is dimmed, as far as its name still reads
     const unavailableOpacity = useReadableOpacity(0.55);
-    const selectedValues = useMemo<string[]>(
-      () => (value as unknown[]).map(String),
-      [JSON.stringify(value)]
+    const storedItems = useMemo(
+      () => new Map(value.map((item) => [selectionKey(item), item])),
+      [value]
     );
+    const selectedValues = Array.from(storedItems.keys());
+    const originals = useMemo(() => {
+      const byKey = new Map<TReqoreSelectValue, unknown>();
+      for (const item of items) {
+        const original = allowedValueOf(item);
+        byKey.set(selectionKey(original), original);
+      }
+      // Keep the stored representation when a catalogue entry names the same selection.
+      for (const [key, original] of storedItems) byKey.set(key, original);
+      return byKey;
+    }, [items, storedItems]);
 
     /**
-     * The values this picker will not take, by their string form.
+     * The values this picker will not take, by their selection keys.
      *
      * Only a refusal the SERVER resolved reaches here: this component is handed
      * the raw `allowed_values`, not the mapped items the single-value pickers
      * build, so a value's own `depends_on` is not judged against the form —
      * see `design/UNAVAILABLE_ALLOWED_VALUES.md`.
      */
-    const refusedValues = useMemo<Set<string>>(
+    const refusedValues = useMemo<Set<TReqoreSelectValue>>(
       () =>
         new Set(
           items
@@ -59,29 +80,31 @@ export const MultiSelectFormField = memo(
                   messages: item.messages,
                 })
             )
-            .map((item) => String(allowedValueOf(item) ?? ''))
+            .map((item) => selectionKey(allowedValueOf(item)))
         ),
       [JSON.stringify(items)]
     );
 
-    const reqoreItems = useMemo<TReqoreMultiSelectItem[]>(() => {
-      const base = items.map(
-        (item): TReqoreMultiSelectItem => {
-          const description = getSelectItemShortDescription(item);
-          /* Never reqore's `disabled` for a refused VALUE: it applies
-             `DisabledElement` (`pointer-events: none`), which takes the row's
-             tooltip with it — the one place the whole reason fits. The
-             refusal itself is in `onValueChange` below, because reqore owns
-             this list's selection and there is no per-row handler to drop. */
-          const unavailable = getSelectItemUnavailability({
-            disabled: item.disabled,
-            messages: item.messages,
-          });
+    const reqoreItems = useMemo<TReqoreMultiSelectItem<TReqoreSelectValue>[]>(() => {
+      const base = items.map((item): TReqoreMultiSelectItem<TReqoreSelectValue> => {
+        const itemValue = allowedValueOf(item);
+        const key = selectionKey(itemValue);
+        const label = formatItemLabel?.(storedItems.get(key) ?? itemValue);
+        const description = getSelectItemShortDescription(item);
+        /* Never reqore's `disabled` for a refused VALUE: it applies
+           `DisabledElement` (`pointer-events: none`), which takes the row's
+           tooltip with it — the one place the whole reason fits. The
+           refusal itself is in `onValueChange` below, because reqore owns
+           this list's selection and there is no per-row handler to drop. */
+        const unavailable = getSelectItemUnavailability({
+          disabled: item.disabled,
+          messages: item.messages,
+        });
 
         return {
           // its value and its name however the entry is written: an envelope, a bare value or a name
-          value: allowedValueOf(item) as string,
-          label: allowedValueName(item),
+          value: key,
+          label: label === undefined ? allowedValueName(item) : label || '—',
           description:
             unavailable ?
               [unavailable.title, unavailable.content, description].filter(Boolean).join(' — ')
@@ -104,10 +127,14 @@ export const MultiSelectFormField = memo(
       // render as (removable) items.
       const extras = selectedValues
         .filter((val) => !base.some((item) => item.value === val))
-        .map((val): TReqoreMultiSelectItem => ({ value: val, label: val, wrap: true }));
+        .map((key): TReqoreMultiSelectItem<TReqoreSelectValue> => ({
+          value: key,
+          label: (formatItemLabel?.(storedItems.get(key)) ?? String(key)) || '—',
+          wrap: true,
+        }));
 
       return [...base, ...extras];
-    }, [JSON.stringify(items), JSON.stringify(selectedValues)]);
+    }, [items, storedItems, formatItemLabel, unavailableOpacity]);
 
     return (
       <ReqoreMultiSelect
@@ -127,7 +154,10 @@ export const MultiSelectFormField = memo(
           );
 
           // IDE parity: picking the `*` wildcard collapses the selection.
-          onChange?.(accepted.includes('*') ? ['*'] : (accepted as unknown[]));
+          onChange?.(
+            accepted.includes('*') ? ['*'] :
+              accepted.map((key) => originals.has(key) ? originals.get(key) : key)
+          );
         }}
         disabled={disabled}
         size={size as any}

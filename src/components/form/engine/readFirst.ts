@@ -13,6 +13,7 @@ import { isEmptyUiEnvelope, isUiEncodedValue } from './_structuredData/structure
 import { renderExpressionToText } from '../expressions/renderExpressionToText';
 import { IExpressionValue } from '../expressions/types';
 import yaml from 'js-yaml';
+import type { TFormValueLabel } from './valueLabel';
 import { formatTimeoutValue, richtextToString } from '../../../helpers/common';
 import { firstDeclaredType } from '../../../helpers/optionUiTypes';
 import { findAllowedValueOption } from '../../../helpers/allowedValues';
@@ -111,19 +112,24 @@ const summarizeHashItemFromSchema = (
  * that into something readable. The row has the same allowed values the picker
  * does, so it can read the same way instead of printing the wire form back.
  */
-const formatList = (items: unknown[], schema?: TQorusFormFieldSchema): string => {
+const formatList = (
+  items: unknown[],
+  schema?: TQorusFormFieldSchema,
+  labels?: (string | undefined)[]
+): string => {
   const argSchema = (schema as { arg_schema?: Record<string, TQorusFormFieldSchema> } | undefined)
     ?.arg_schema;
   const parts = items
     .map(
-      (item) =>
+      (item, index) =>
+        labels?.[index] ??
         getAllowedValueLabel(item, schema) ??
         summarizeListItem(item) ??
         summarizeHashItemFromSchema(item, argSchema)
     )
     .filter((part) => part !== '' && part !== undefined && part !== null);
 
-  return parts.length ? parts.join(', ') : reqraftLabels().formEngine.itemCount(items.length);
+  return parts.length || labels ? parts.join(', ') : reqraftLabels().formEngine.itemCount(items.length);
 };
 
 /** "datasource · omquser · /bb_local": the provider's kind, its name and its
@@ -637,6 +643,32 @@ export const defaultYesNo = (
   return (type === 'bool' || type === 'boolean') && typeof option?.value === 'boolean' ?
       option.value
     : undefined;
+};
+
+/** A record may carry sensitive subfields even when the record itself is public. */
+export const containsSensitiveField = (field?: TQorusFormFieldSchema): boolean => {
+  if (field?.sensitive) return true;
+  const children = field?.arg_schema;
+  return !!children && typeof children === 'object' && Object.values(children).some(containsSensitiveField);
+};
+
+/** A host-named preview replaces the built-in presentation, including its raw-data insets. */
+export const hostValuePreview = (
+  name: string,
+  option: IQorusFormField | undefined,
+  schema: TQorusFormFieldSchema | undefined,
+  formatValue?: TFormValueLabel
+): string | undefined => {
+  const value = option?.value;
+  if (!formatValue || isOptionValueEmpty(value) || containsSensitiveField(schema)) return undefined;
+  const type = getValueType(option, schema);
+  const items = typeof value === 'string' && (type === 'list' || type === 'select-array')
+    ? parseSerialized(value, type) : value;
+  if (Array.isArray(items)) {
+    const labels = items.map((item) => formatValue(name, item, schema));
+    return labels.some((label) => label !== undefined) ? formatList(items, schema, labels) : undefined;
+  }
+  return formatValue(name, value, schema);
 };
 
 export const formatOptionValue = (
@@ -1161,7 +1193,8 @@ export interface IRecordIdentity {
  */
 export const recordIdentity = (
   record: Record<string, unknown>,
-  schema: IQorusFormSchema | undefined
+  schema: IQorusFormSchema | undefined,
+  formatValue?: TFormValueLabel
 ): IRecordIdentity | undefined => {
   if (!schema) {
     return undefined;
@@ -1176,12 +1209,10 @@ export const recordIdentity = (
   const fieldSchema = schema[key] as TQorusFormFieldSchema | undefined;
   const raw = unwrap(record[key]);
 
+  const field = { type: fieldSchema?.type, value: raw } as IQorusFormField;
   return {
     key,
-    text: formatOptionValue(
-      { type: fieldSchema?.type, value: raw } as IQorusFormField,
-      fieldSchema
-    ),
+    text: hostValuePreview(key, field, fieldSchema, formatValue) ?? formatOptionValue(field, fieldSchema),
     label: fieldLabel(key, fieldSchema),
     mono: !findAllowedValueOption(raw, fieldSchema),
   };

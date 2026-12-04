@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 /**
  * Unit tests for src/components/form/engine/readFirst.ts — the pure helpers
  * behind the FormEngine `compact` (read-first) mode.
@@ -14,6 +15,7 @@ import {
   formatDataProviderValue,
   formatFileValue,
   formatOptionValue,
+  hostValuePreview,
   getDataProviderPreview,
   getAllowedValueIcon,
   getAllowedValueImage,
@@ -1040,5 +1042,29 @@ describe('getReadFirstCompletion with a needs-attention verdict', () => {
   it('falls back to counting values when no verdict is supplied', () => {
     const result = getReadFirstCompletion(OPTIONS);
     expect(result.done).toBe(result.set);
+  });
+});
+
+describe('host value labels', () => {
+  const formatValue = (name: string, value: unknown) =>
+    name !== 'team' ? undefined : value === 'hidden' ? '' : value === 'a7' ? 'Field service' : undefined;
+  const preview = (value: unknown, name = 'team') =>
+    hostValuePreview(name, { value } as never, undefined, formatValue);
+
+  it('uses the host label for each stored item and preserves the usual label of other items', () => {
+    expect(preview(['a7', { name: 'West' }, 'hidden'])).toBe('Field service, West');
+    expect(preview(['hidden'])).toBe('');
+    expect(preview('a7')).toBe('Field service');
+    expect(preview('a7', 'part')).toBeUndefined();
+    expect(preview(['other'])).toBeUndefined();
+  });
+
+  it('does not pass sensitive values to a host formatter', () => {
+    const formatter = vi.fn(() => 'label');
+    expect(hostValuePreview('team', { value: 'a7' } as never, { sensitive: true } as never, formatter)).toBeUndefined();
+    expect(hostValuePreview('settings', { value: [{ token: 'private' }] } as never, {
+      type: 'list', arg_schema: { token: { sensitive: true } },
+    } as never, formatter)).toBeUndefined();
+    expect(formatter).not.toHaveBeenCalled();
   });
 });

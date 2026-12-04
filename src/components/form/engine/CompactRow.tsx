@@ -38,6 +38,7 @@ import {
 import { operatorNames, operatorValueIsText } from './operatorSummary';
 import { hasTemplateText, templateTextSegments } from '../../../helpers/templateText';
 import { PendingEditsContext, usePendingEdits } from '../fields/pendingEdit';
+import { useFormValueLabel } from './valueLabel';
 import { ReadOnlyTemplateTag } from '../fields/template/ReadOnlyTemplateTag';
 import { TemplateText } from '../fields/template/TemplateText';
 import { formatCodeSize } from '../../codeSize';
@@ -89,6 +90,7 @@ import {
   findAllowedValueOption,
   formatBytes,
   formatOptionValue,
+  hostValuePreview,
   getAllowedValueIcon,
   getAllowedValueImage,
   getDataProviderPreview,
@@ -323,6 +325,7 @@ export const CompactRow = memo(
       absorbedName;
     const codePreviewRenderer = useContextSelector(CompactRowContext, (v) => v.codePreviewRenderer);
     const CodeEditor = useContextSelector(CompactRowContext, (v) => v.codeEditor);
+    const formatValue = useFormValueLabel();
     const readSummaries = useContextSelector(CompactRowContext, (v) => v.readSummaries);
     const cardEditorTypes = useContextSelector(CompactRowContext, (v) => v.cardEditorTypes);
     const stickyCardHeaders = useContextSelector(CompactRowContext, (v) => v.stickyCardHeaders);
@@ -672,8 +675,8 @@ export const CompactRow = memo(
                   icon={choice?.image ? 'CheckboxBlankLine' : undefined}
                   leftIconProps={choice?.image ? { image: choice.image } : undefined}
                   label={
-                    formatOptionValue(absorbedField as IQorusFormField, absorbedSchema) ||
-                    String(absorbedValue)
+                    hostValuePreview(absorbedName, absorbedField, absorbedSchema, formatValue) ??
+                    (formatOptionValue(absorbedField as IQorusFormField, absorbedSchema) || String(absorbedValue))
                   }
                   tooltip={getAbsorbedLabel(absorbedName)}
                 />
@@ -1569,7 +1572,8 @@ export const CompactRow = memo(
             // the default's description is the server's markdown: its words, not its marks
             content: feWords
               .defaultIs(
-                schema.default_value_display_name || '',
+                hostValuePreview(optionName, { value: getDefaultValue(schema) } as IQorusFormField, schema, formatValue) ??
+                  (schema.default_value_display_name || ''),
                 markdownToProse(schema.default_value_desc)
               )
               .trim(),
@@ -2292,8 +2296,9 @@ export const CompactRow = memo(
       );
     }
 
-    const formatted = formatOptionValue(optionField, schema);
-    const empty = formatted === '';
+    const hostLabel = hostValuePreview(optionName, optionField, schema, formatValue);
+    const formatted = hostLabel ?? formatOptionValue(optionField, schema);
+    const empty = hostLabel === undefined && formatted === '';
     /* An option compared by an operator (a search's arguments) says its condition in words on its line:
        `equals (==) "COMPLETE"` beside "Status", the operators by the server's names for them and text in quotes, as
        the sentence under its editor does (`operatorSummary`). The value alone read as if it were the option's value,
@@ -2331,7 +2336,8 @@ export const CompactRow = memo(
     const formattedDefault =
       defaultValue === undefined || defaultValue === null ?
         ''
-      : formatOptionValue({ ...optionField, value: defaultValue }, schema);
+      : hostValuePreview(optionName, { ...optionField, value: defaultValue }, schema, formatValue) ??
+        formatOptionValue({ ...optionField, value: defaultValue }, schema);
     // Inline reasons shown on the value line: validation / dependency / one-of /
     // default-value hints, plus a read-only covered-by note (editable covered rows
     // carry that in their chip instead).
@@ -2373,7 +2379,7 @@ export const CompactRow = memo(
        host's summary says what the value is ("4 columns · 1 rule"), and a structured preview of the same value
        under it ("columns · List · 4 items") said it again, in reqraft's words. The card, which a
        read-only form opens for such a row too (`readOnlyOpens`), is where the value is read in full. */
-    const hostSummarizes = !!ReadSummary;
+    const hostSummarizes = !!ReadSummary || hostLabel !== undefined || !!schema?.sensitive;
     /* A data provider previews the PROVIDER, not the object the picker stores. That object also holds what the
        server said about the provider when it was picked (`supports_*`, `transaction_management`, …), which read as
        part of the value, and the picker's `descriptions`, server markdown that the untyped data view printed
@@ -2930,6 +2936,7 @@ export const CompactRow = memo(
                 />
               : hidden || empty ?
                 calmRequiredWord || formattedDefault || '—'
+              : hostLabel !== undefined || schema?.sensitive ? readFormatted || '—'
               : renderReadFirstValue(optionField, schema, readFormatted, readOnly)}
             </span>}
           {readOnlyChoiceDesc ?

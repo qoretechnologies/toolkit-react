@@ -1,3 +1,4 @@
+import { useFormValueLabel } from '../../engine/valueLabel';
 import {
   ReqoreButton,
   ReqoreControlGroup,
@@ -74,6 +75,7 @@ export const ArrayAutoField = memo(
     size: fieldSize,
     renderItem,
   }: IArrayAutoFieldProps) => {
+    const formatValue = useFormValueLabel();
     const fieldWords = useReqraftLabels().fields;
     // a destructive control's look, the same wherever reqraft draws one (`useDestructiveButtonProps`)
     const destructive = useDestructiveButtonProps();
@@ -329,7 +331,7 @@ export const ArrayAutoField = memo(
           // place and `#1` in another.
           const identity =
             val && typeof val === 'object' && !Array.isArray(val)
-              ? recordIdentity(val as Record<string, unknown>, arg_schema)
+              ? recordIdentity(val as Record<string, unknown>, arg_schema, formatValue)
               : undefined;
 
           return (

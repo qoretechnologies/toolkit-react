@@ -111,6 +111,7 @@ import {
 } from '../fields/template/TemplateField';
 import { CompactRow } from './CompactRow';
 import { FormFieldsSkeleton } from './FormFieldsSkeleton';
+import { FormValueLabelContext, useFormValueLabel, type TFormValueLabel } from './valueLabel';
 import { CompactRowContext, ICompactRowContext, TCodePreviewRenderer, TReadSummary } from './compactRowContext';
 import {
   CALM_INSET,
@@ -189,6 +190,7 @@ import {
   shouldAutoCollapseCompactOption,
   isUnsetSchemaHash,
   formatOptionValue,
+  hostValuePreview,
   defaultYesNo,
 } from './readFirst';
 import {
@@ -1480,6 +1482,9 @@ export interface IFormEngineProps extends Omit<IReqoreCollectionProps, 'onChange
    * untouched.
    */
   readSummaries?: Record<string, TReadSummary>;
+  /** Names stored values for display, including each list item. Undefined uses the built-in label.
+   * An empty string omits the label. Nested forms inherit the formatter. */
+  formatValue?: TFormValueLabel;
   /**
    * The `ui_type`s of the host's own editors (`componentOverrides`) that are too tall or nested to edit in a row:
    * a row of one of them opens its editor in the card below it, as a hash or a schema does, not in the row's value
@@ -1733,6 +1738,7 @@ const FormEngineImpl = ({
   componentOverrides: componentOverridesProp,
   codePreviewRenderer,
   readSummaries: readSummariesProp,
+  formatValue,
   cardEditorTypes: cardEditorTypesProp,
   // consumed by the wrapper below, which publishes it to every description this
   // form draws; destructured here only so it cannot reach `rest` and be spread
@@ -4172,6 +4178,7 @@ const FormEngineImpl = ({
             </>
           : null}
           <TemplateField
+            valueLabelSchema={formatValue ? optionSchema : undefined}
             fluid
             {...(options?.[optionName] as any)}
             // resolve the field's `inherit_props` against
@@ -4346,7 +4353,7 @@ const FormEngineImpl = ({
                   operatorKeys: operatorParts,
                   operators: operators as Record<string, { name?: string; display_name?: string }>,
                   value: other.value,
-                  shown: formatOptionValue(
+                  shown: hostValuePreview(optionName, { type: resolvedType, ...other } as IQorusFormField, optionSchema, formatValue) ?? formatOptionValue(
                     { type: resolvedType, ...other } as IQorusFormField,
                     optionSchema
                   ),
@@ -4358,6 +4365,7 @@ const FormEngineImpl = ({
       );
     },
     [
+      formatValue,
       stackedEditors,
       options,
       operators,
@@ -5702,11 +5710,12 @@ const FormEngineImpl = ({
                       name,
                       label: (options?.[name]?.display_name as string | undefined) || name,
                       value:
-                        (options?.[name]?.default_value_display_name as string | undefined) ||
+                        hostValuePreview(name, availableOptions?.[name] as IQorusFormField, options?.[name], formatValue) ??
+                        ((options?.[name]?.default_value_display_name as string | undefined) ||
                         formatOptionValue(
                           availableOptions?.[name] as IQorusFormField,
                           options?.[name]
-                        ),
+                        )),
                       choice: !!(options?.[name]?.allowed_values as unknown[] | undefined)?.length,
                       description: options?.[name]?.default_value_desc as string | undefined,
                       // a yes/no field is said as a statement ("Enabled"), not "Uses Yes for Enabled?"
@@ -6124,6 +6133,8 @@ export const FormEngine = (props: IFormEngineProps) => {
   // The form's own `appearance` wins; without one it follows the form (or the
   // host's provider) it sits in, so a nested sub-form never changes look
   // halfway down its parent.
+  const inheritedFormatter = useFormValueLabel();
+  const formatValue = props.formatValue ?? inheritedFormatter;
   const inherited = useFormAppearance();
   const appearance = props.appearance ?? inherited;
   // where a read row's reveal sits: the form's own, else the form's it sits in
@@ -6142,7 +6153,9 @@ export const FormEngine = (props: IFormEngineProps) => {
           {/* and the server's words for each type, which a reference's hover says */}
           <TypeSentenceFormProvider>
             <TemplateReferenceNamesProvider value={referenceNames}>
-              <FormEngineImpl {...props} />
+              <FormValueLabelContext.Provider value={formatValue}>
+                <FormEngineImpl {...props} formatValue={formatValue} />
+              </FormValueLabelContext.Provider>
             </TemplateReferenceNamesProvider>
           </TypeSentenceFormProvider>
         </ReadRevealPlacementProvider>

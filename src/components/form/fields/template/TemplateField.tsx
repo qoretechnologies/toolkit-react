@@ -32,7 +32,7 @@ import {
   IReqoreFormTemplates,
   IReqoreTextareaProps,
 } from '@qoretechnologies/reqore/dist/components/Textarea';
-import { IQorusFormFieldSchemaBase, TQorusType } from '@qoretechnologies/ts-toolkit';
+import { IQorusFormFieldSchemaBase, TQorusFormFieldSchema, TQorusType } from '@qoretechnologies/ts-toolkit';
 import { isEqual, size } from 'lodash';
 import React, { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { IFormAttention } from '../../engine/FormEngine';
@@ -171,6 +171,7 @@ export interface ITemplateFieldProps extends Partial<
    * event handler property `onSubFormAttentionChange`" for a list of strings (an OAuth2 client's
    * redirect URIs in the IDE).
    */
+  valueLabelSchema?: TQorusFormFieldSchema;
   expandFirstRequired?: boolean;
   onSubFormAttentionChange?: (attention: IFormAttention) => void;
   value?: any;
@@ -693,6 +694,7 @@ const TemplateFieldImpl = memo(
     menuTrailingItems,
     reorder,
     label,
+    valueLabelSchema,
     expandFirstRequired,
     onSubFormAttentionChange,
     ...rest
@@ -700,8 +702,8 @@ const TemplateFieldImpl = memo(
     /* The caller's field component takes these; nothing else TemplateField draws does (see the
        props). Memoised so a field component that is memoised keeps its props stable. */
     const fieldComponentProps = useMemo(
-      () => ({ expandFirstRequired, onSubFormAttentionChange }),
-      [expandFirstRequired, onSubFormAttentionChange]
+      () => ({ valueLabelSchema, expandFirstRequired, onSubFormAttentionChange }),
+      [valueLabelSchema, expandFirstRequired, onSubFormAttentionChange]
     );
     const fieldLabels = useReqraftLabels();
     const templatesListProps = useTemplatesListProps();

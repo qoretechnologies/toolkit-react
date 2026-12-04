@@ -1,3 +1,5 @@
+import { containsSensitiveField, formatOptionValue, hostValuePreview } from '../../engine/readFirst';
+import { useFormValueLabel } from '../../engine/valueLabel';
 // Verbatim port of qorus-ide `src/components/Field/auto.tsx` — keep edits to
 // the documented seams (leaf-API `onChange` adaptation, `query()`/`FormEngine`
 // swaps) so it stays in sync with the IDE. Intentionally-unported IDE types
@@ -12,7 +14,7 @@ import {
 import { IReqoreEffect } from '@qoretechnologies/reqore/dist/components/Effect';
 import { IReqoreFormTemplates } from '@qoretechnologies/reqore/dist/components/Textarea';
 import { IWithReqoreSize } from '@qoretechnologies/reqore/dist/types/global';
-import { TQorusFormFieldSchema, TQorusType } from '@qoretechnologies/ts-toolkit';
+import { IQorusFormField, TQorusFormFieldSchema, TQorusType } from '@qoretechnologies/ts-toolkit';
 import { isEqual, size, uniqBy } from 'lodash';
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useUpdateEffect } from 'react-use';
@@ -166,6 +168,8 @@ export interface IAutoFieldProps
    * "Unknown type!" tag.
    */
   componentOverrides?: Record<string, React.FC<any>>;
+  /** Original schema supplied to the host value formatter. */
+  valueLabelSchema?: TQorusFormFieldSchema;
 
   [key: string]: any;
 }
@@ -283,8 +287,10 @@ function AutoField<T = any>({
   expandFirstRequired,
   // Same reason again: only the nested sub-form consumes it.
   onSubFormAttentionChange,
+  valueLabelSchema,
   ...rest
 }: IAutoFieldProps & T) {
+  const formatValue = useFormValueLabel();
   const fieldWords = useReqraftLabels().fields;
   // drawn as declared from the first render; see `resolveAutoFieldTypes`
   const [mountTypes] = useState(() =>
@@ -692,12 +698,20 @@ function AutoField<T = any>({
       typeof value === 'number' ||
       typeof value === 'boolean';
 
-    if (rest.readonly && isPrimitiveValue) {
+    const fieldSchema = valueLabelSchema ?? { ...rest, type, default_value, base_type, arg_schema } as TQorusFormFieldSchema;
+    const field = { type, value } as IQorusFormField;
+    const reading = rest.readonly || rest.readOnly;
+    const readLabel = reading && fieldSchema.sensitive ? formatOptionValue(field, fieldSchema)
+      : reading && name ? hostValuePreview(name, field, fieldSchema, formatValue) : undefined;
+    const itemLabel = formatValue && name && !containsSensitiveField(fieldSchema)
+      ? (item: unknown) => formatValue(name, item, fieldSchema)
+      : undefined;
+    if ((rest.readonly && isPrimitiveValue) || readLabel !== undefined) {
       return (
         <ReqoreButton
           readOnly
           fluid
-          label={value === default_value ? rest.default_value_display_name || value : value}
+          label={readLabel !== undefined ? readLabel || '—' : value === default_value ? rest.default_value_display_name || value : value}
           customTheme={{
             main: 'main:darken:2',
           }}
@@ -943,7 +957,7 @@ function AutoField<T = any>({
             // its value and its name however the entry is written: an envelope, a bare value or a name
             const mappedAllowedValues = rest.element_allowed_values?.map((ev) => ({
               ...ev,
-              display_name: allowedValueName(ev),
+              display_name: itemLabel?.(allowedValueOf(ev)) ?? allowedValueName(ev),
               value: allowedValueOf(ev),
             }));
 
@@ -970,6 +984,7 @@ function AutoField<T = any>({
               // element and drew an "undefined" chip
               return (
                 <MultiSelectFormField
+                  formatItemLabel={itemLabel}
                   items={rest.element_allowed_values}
                   value={formatFromServerValue(value)}
                   onChange={(selected) => {
@@ -1137,6 +1152,7 @@ function AutoField<T = any>({
         case 'multi-select': {
           return (
             <MultiSelectFormField
+              formatItemLabel={itemLabel}
               items={rest.allowed_values ?? []}
               value={(value as unknown[]) ?? []}
               onChange={(selected) => handleChange(name, selected)}

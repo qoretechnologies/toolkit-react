@@ -1,3 +1,4 @@
+import { useFormValueLabel, type TFormValueLabel } from '../valueLabel';
 import {
   ReqoreIcon,
   ReqoreLink,
@@ -29,6 +30,7 @@ import {
   fieldLabel,
   findAllowedValueOption,
   formatOptionValue,
+  hostValuePreview,
   getAllowedValueIcon,
   getAllowedValueImage,
   isCodeField,
@@ -362,7 +364,7 @@ const LABEL_SLACK_PX = 14;
  * and which holds at most one other field. One item that is more than that keeps
  * the whole list numbered, so a list never mixes the two looks.
  */
-const namedValueNames = (value: unknown, schema: IQorusFormSchema): string[] | undefined => {
+const namedValueNames = (value: unknown, schema: IQorusFormSchema, formatValue?: TFormValueLabel): string[] | undefined => {
   const inner = unwrap(value);
   const nameKey = Object.keys(schema)[0];
   if (!Array.isArray(inner) || !inner.length || !nameKey) {
@@ -382,14 +384,15 @@ const namedValueNames = (value: unknown, schema: IQorusFormSchema): string[] | u
     if (orderedKeys(record, schema).filter((key) => key !== nameKey).length > 1) {
       return undefined;
     }
-    names.push(formatOptionValue({ type: nameSchema?.type, value: raw } as IQorusFormField, nameSchema));
+    const field = { type: nameSchema?.type, value: raw } as IQorusFormField;
+    names.push(hostValuePreview(nameKey, field, nameSchema, formatValue) ?? formatOptionValue(field, nameSchema));
   }
   return names;
 };
 
-const labelColumn = (value: unknown, schema: IQorusFormSchema, namedValues?: boolean): string => {
+const labelColumn = (value: unknown, schema: IQorusFormSchema, namedValues?: boolean, formatValue?: TFormValueLabel): string => {
   const inner = unwrap(value);
-  const names = namedValues ? namedValueNames(value, schema) : undefined;
+  const names = namedValues ? namedValueNames(value, schema, formatValue) : undefined;
   const records = names ? [] : (Array.isArray(inner) ? inner.map(unwrap) : [inner]).filter(isRecord);
   const longest = records.reduce((widest, record) => {
     const own = orderedKeys(record, schema).reduce(
@@ -579,6 +582,7 @@ const SchemaRecord = ({
   // The SAME host renderer the row above uses for a `code-editor` field. Read
   // from context rather than threaded through props: a nested level is arbitrarily
   // deep, and the renderer is a property of the form, not of any one level.
+  const formatValue = useFormValueLabel();
   const codePreviewRenderer = useContextSelector(CompactRowContext, (v) => v.codePreviewRenderer);
   const cHover = useContextSelector(CompactRowContext, (v) => v.cHover);
   // what a field takes, in the words the rows above say it in ("Text", "List (text)"), never its type's code
@@ -629,7 +633,10 @@ const SchemaRecord = ({
 
         // A field that describes its own level renders AS that level, indented
         // under its name — the same decision, one step down.
-        if (nested && (isRecord(value) || Array.isArray(value))) {
+        const field = { type: fieldSchema?.type, value } as IQorusFormField;
+        const hostLabel = fieldSchema?.sensitive ? formatOptionValue(field, fieldSchema)
+          : hostValuePreview(key, field, fieldSchema, formatValue);
+        if (hostLabel === undefined && nested && (isRecord(value) || Array.isArray(value))) {
           return (
             <React.Fragment key={key}>
               <StyledNestedLabel>
@@ -654,7 +661,7 @@ const SchemaRecord = ({
         // Source Code field, and "Show more" keeps a long body from taking over the
         // preview. Flattening it to one mono line — which is what a plain value cell
         // does — throws all of that away for a field whose whole content is code.
-        if (isCodeField(fieldSchema) && typeof value === 'string') {
+        if (hostLabel === undefined && isCodeField(fieldSchema) && typeof value === 'string') {
           return (
             <React.Fragment key={key}>
               <StyledNestedLabel>
@@ -701,11 +708,9 @@ const SchemaRecord = ({
             >
               {labelWithType}
             </StyledFieldLabel>
-            <FieldValue
-              field={{ type: fieldSchema?.type, value } as IQorusFormField}
-              fieldSchema={fieldSchema}
-              color={colors.key}
-            />
+            {hostLabel !== undefined ? <span>{hostLabel || '—'}</span> : (
+              <FieldValue field={field} fieldSchema={fieldSchema} color={colors.key} />
+            )}
           </React.Fragment>
         );
       })}
@@ -736,10 +741,11 @@ const SchemaLevel = ({
   namedValues?: boolean;
 }) => {
   const inner = unwrap(value);
+  const formatValue = useFormValueLabel();
   // Same reason as `FieldValue`: a heading and a bare list entry are values too,
   // and a reference in one reads as a name everywhere else in the form.
   const templates = useContextSelector(CompactRowContext, (v) => v.templates);
-  const names = namedValues ? namedValueNames(value, schema) : undefined;
+  const names = namedValues ? namedValueNames(value, schema, formatValue) : undefined;
 
   // A set of named values reads as a fact sheet: each name a quiet label, its
   // value beside it in its own look. Numbering them and heading each with its
@@ -778,7 +784,7 @@ const SchemaLevel = ({
                 {isRecord(record) ?
                   <>
                     {(() => {
-                      const identity = recordIdentity(record, schema);
+                      const identity = recordIdentity(record, schema, formatValue);
                       if (!identity) {
                         return null;
                       }
@@ -850,23 +856,26 @@ const SchemaLevel = ({
 };
 
 export const SchemaDataView = React.memo(
-  ({ value, schema, showTypes, colors, namedValues, onItemClick }: ISchemaDataViewProps) => (
-    <StyledSchemaView
-      className='schema-data-view'
-      onClick={onItemClick}
-      style={
-        { [LABEL_COL_VAR]: labelColumn(value, schema, namedValues) } as React.CSSProperties
-      }
-    >
-      <SchemaLevel
-        value={value}
-        schema={schema}
-        showTypes={showTypes}
-        colors={colors}
-        namedValues={namedValues}
-      />
-    </StyledSchemaView>
-  )
+  ({ value, schema, showTypes, colors, namedValues, onItemClick }: ISchemaDataViewProps) => {
+    const formatValue = useFormValueLabel();
+    return (
+      <StyledSchemaView
+        className='schema-data-view'
+        onClick={onItemClick}
+        style={
+          { [LABEL_COL_VAR]: labelColumn(value, schema, namedValues, formatValue) } as React.CSSProperties
+        }
+      >
+        <SchemaLevel
+          value={value}
+          schema={schema}
+          showTypes={showTypes}
+          colors={colors}
+          namedValues={namedValues}
+        />
+      </StyledSchemaView>
+    );
+  }
 );
 
 SchemaDataView.displayName = 'SchemaDataView';

@@ -1,3 +1,4 @@
+import { useFormValueLabel } from '../../engine/valueLabel';
 // Ported verbatim from qorus-ide `src/components/Field/arrayAuto.tsx`
 // (FIELD_STACK_REPORT batch) — the panel-per-item list editor the IDE's auto
 // field renders for typed lists (each item is a full
@@ -70,6 +71,7 @@ export const ArrayAuto = ({
   display_name,
   ...rest
 }: IArrayAutoProps): any => {
+  const formatValue = useFormValueLabel();
   const fieldWords = useReqraftLabels().fields;
   // a destructive control's look, the same wherever reqraft draws one (`useDestructiveButtonProps`)
   const destructive = useDestructiveButtonProps();
@@ -194,7 +196,7 @@ export const ArrayAuto = ({
         // one item answer to two names.
         const identity =
           val && typeof val === 'object' && !Array.isArray(val)
-            ? recordIdentity(val as Record<string, unknown>, rest.arg_schema)
+            ? recordIdentity(val as Record<string, unknown>, rest.arg_schema, formatValue)
             : undefined;
 
         return (
