@@ -70,6 +70,7 @@ import { ReqraftFileFormField } from '../file/File';
 import LongStringFormField from '../long-string/LongString';
 import NumberFormField, { numberKindOf } from '../number/Number';
 import { ReadOnlyTemplateTag } from './ReadOnlyTemplateTag';
+import { useEmittedValues } from '../emittedValues';
 import { RichTextFormField } from '../rich-text/RichText';
 import { TemplateBrowser } from './TemplateBrowser';
 import { richtextToString } from '../../../../helpers/common';
@@ -678,7 +679,7 @@ const TemplateFieldImpl = memo(
     rowMenu,
     value,
     name,
-    onChange,
+    onChange: reportChange,
     component: Comp = Auto,
     templates,
     interfaceContext, // eslint-disable-line @typescript-eslint/no-unused-vars
@@ -922,6 +923,26 @@ const TemplateFieldImpl = memo(
     const expressionDraft = useRef<{ text: string; over: unknown } | null>(null);
     const valueRef = useRef(value);
     valueRef.current = value;
+    /* What this field has sent its parent and not had back yet. The parent hands a value back as `value`, often
+       late: it waits for a pause, or passes the value through a form of its own. The text a value is written in
+       keeps a copy (`templateValue`), and a value coming back was copied into it and sent on as an edit. So the
+       echo of an earlier edit, arriving while the next keys were typed, replaced them, and the text editor, which
+       had had that edit back already, took it as a change from outside and put the caret at the end. (Only a text
+       that starts with a reference was copied, so only such a text lost keys.) The echo of a value this field has
+       replaced since is out of date and not copied; the echo of the latest one is (a template picked from the list
+       reaches the text that way), as is any other value. See `EmittedValues`. */
+    const sent = useEmittedValues<unknown>(isEqual);
+    const onChange = useCallback(
+      (...args: Parameters<NonNullable<typeof reportChange>>) => {
+        // a value the parent holds already does not come back
+        if (!isEqual(args[1], valueRef.current)) {
+          sent.record(args[1]);
+        }
+        // passed on as given: a caller that says no type says none
+        reportChange?.(...args);
+      },
+      [reportChange]
+    );
     const handleExpressionDraft = useCallback((text: string | undefined) => {
       expressionDraft.current = text === undefined ? null : { text, over: valueRef.current };
     }, []);
@@ -981,7 +1002,18 @@ const TemplateFieldImpl = memo(
       ...rest,
     });
 
+    /* Whether the value the parent holds now is the echo of one this field has replaced since (see `sent`): asked
+       once, as the value arrives, before the effects below copy it into the text. */
+    const valueIsOutOfDate = useRef(false);
     useEffect(() => {
+      valueIsOutOfDate.current = sent.isEcho(value) && sent.inFlight;
+    }, [JSON.stringify(value)]);
+
+    useEffect(() => {
+      // the echo of a value replaced since: the text holds what was typed after it
+      if (valueIsOutOfDate.current) {
+        return;
+      }
       if (isTemplate && isValueTemplate(value)) {
         setTemplateValue(value);
       }
@@ -1042,7 +1074,9 @@ const TemplateFieldImpl = memo(
         restoreSelectorWhenSettled.current &&
         opensOnTemplates &&
         allowTemplates &&
-        !effectiveIsFunction
+        !effectiveIsFunction &&
+        // the echo of the field's own emptying, come back after something was typed again: that text stays
+        !(valueIsOutOfDate.current && templateValue)
       ) {
         restoreSelectorWhenSettled.current = false;
         setTemplateValue(null);
@@ -1065,6 +1099,10 @@ const TemplateFieldImpl = memo(
     }, [nullWrittenAsText, allowTemplates]);
 
     useEffect(() => {
+      // the echo of a value replaced since is no value to switch to
+      if (valueIsOutOfDate.current) {
+        return;
+      }
       // a template on the Expression tab stays there: it is the expression editor's to show
       if (
         !isTemplate &&

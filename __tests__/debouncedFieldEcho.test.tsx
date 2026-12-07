@@ -407,6 +407,24 @@ describe('EmittedValues', () => {
     expect(empty.settled('held')).toBeUndefined();
   });
 
+  it('tells the echo of the latest emit from the echo of one replaced since', () => {
+    const emitted = new EmittedValues<string>();
+    expect(emitted.inFlight).toBe(false);
+    emitted.record('a');
+    emitted.record('ab');
+    emitted.record('abc');
+    // "a" comes back while "ab" and "abc" are on their way: an older value
+    expect(emitted.isEcho('a')).toBe(true);
+    expect(emitted.inFlight).toBe(true);
+    // "abc" comes back: the parent has caught up
+    expect(emitted.isEcho('abc')).toBe(true);
+    expect(emitted.inFlight).toBe(false);
+    // a change from outside forgets what was in flight
+    emitted.record('x');
+    expect(emitted.isEcho('y')).toBe(false);
+    expect(emitted.inFlight).toBe(false);
+  });
+
   it('compares structured values with the equality it is given', () => {
     const emitted = new EmittedValues<unknown>((a, b) => JSON.stringify(a) === JSON.stringify(b));
     emitted.record([1, 2]);

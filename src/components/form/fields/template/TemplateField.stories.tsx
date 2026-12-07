@@ -3055,3 +3055,65 @@ export const UseAValueInANarrowBox: StoryObj<typeof meta> = {
     expect(Math.abs(wide.button!.height - wide.text!.height), 'as tall as the text beside it').toBeLessThanOrEqual(1);
   },
 };
+
+/** How long the host of the story below takes to hand a value back: longer than the field's own pause before it
+ *  reports what was typed (100 ms) and than the gap between two keys. */
+const LATE_ECHO_MS = 400;
+
+/** A host that keeps what the field reports and hands it back `LATE_ECHO_MS` later, as a form that waits for a
+ *  pause, or passes the value through a store of its own, does. */
+const HandsTheValueBackLate = (args: any) => {
+  const [value, setValue] = useState(args.value);
+
+  return (
+    <TemplateField
+      {...args}
+      value={value}
+      onChange={(name: string, next: unknown, ...more: unknown[]) => {
+        args.onChange?.(name, next, ...more);
+        setTimeout(() => setValue(next), LATE_ECHO_MS);
+      }}
+    />
+  );
+};
+
+export const TypingOnWhileTheValueComesBackLate: StoryObj<typeof meta> = {
+  args: { ...aValueField, type: 'string', defaultType: 'string', value: '$record:{pos}/' },
+  render: HandsTheValueBackLate,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders a text that starts with a reference, in a host that hands each value back 400 ms after the field reports it. Typed on without waiting for it, a key every 150 ms and then several at once, every key stays where it was typed and the host ends up holding the whole text. The value coming back late used to be taken as an edit: the keys typed since were lost and the caret went to the end.',
+      },
+    },
+    // Interaction-only: the play is the guard, and `TemplateReferencesInText` pictures references in a text.
+    qlip: { skip: true },
+  },
+  play: async ({ canvasElement, args }) => {
+    const editor = await waitFor(() => {
+      const el = canvasElement.querySelector<HTMLElement>('[data-slate-editor]');
+      expect(el?.querySelector('.reqore-tag')).toBeTruthy();
+      return el!;
+    });
+    // the caret after the slash, where a click past the line's end puts it
+    editor.focus();
+    const spots = editor.querySelectorAll('[data-slate-string], [data-slate-zero-width]');
+    const last = document.createTreeWalker(spots[spots.length - 1], NodeFilter.SHOW_TEXT).nextNode() as Text;
+    window.getSelection()?.collapse(last, last.length);
+
+    // a key every 150 ms: each one is reported, and comes back while the next two are typed
+    await userEvent.keyboard('SUP', { delay: 150 });
+    // then several at once; never waiting for the value to come back
+    await userEvent.keyboard('-1042', { delay: null });
+
+    const typed = () => editor.textContent?.replace(/\uFEFF/g, '');
+    const reported = () => (args.onChange as ReturnType<typeof fn>).mock.lastCall?.[1];
+    await waitFor(() => expect(reported()).toBe('$record:{pos}/SUP-1042'));
+    expect(typed()).toMatch(/\/SUP-1042$/);
+    // every value has come back, and none of them took a key away
+    await sleep(LATE_ECHO_MS * 2);
+    expect(typed()).toMatch(/\/SUP-1042$/);
+    expect(reported()).toBe('$record:{pos}/SUP-1042');
+  },
+};
