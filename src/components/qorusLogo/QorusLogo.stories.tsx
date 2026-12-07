@@ -81,6 +81,9 @@ const AllLooks = () => (
     <Row label='Qorus.Cloud, 40 px'>
       <ReqraftQorusLogo size={40} />
     </Row>
+    <Row label='The whole name on a phone too'>
+      <ReqraftQorusLogo keepDomain />
+    </Row>
   </div>
 );
 
@@ -90,12 +93,13 @@ export const Default: Story = {
     docs: {
       description: {
         story:
-          'Renders every look of the Qorus logo on the dark theme: the Qorus.Cloud lockup (the Q symbol, "Qorus" and a dimmed ".Cloud"), the Qorus wordmark, the symbol of each alone, a logo that becomes the symbol only on a phone (here the whole lockup), and the lockup at 40 px. Each is one image named for the product, and its images come from inside the component.',
+          'Renders every look of the Qorus logo on the dark theme: the Qorus.Cloud lockup (the Q symbol, "Qorus" and a dimmed ".Cloud"), the Qorus wordmark, the symbol of each alone, a logo that becomes the symbol only on a phone (here the whole lockup), the lockup at 40 px, and a lockup that keeps ".Cloud" on a phone too (here as the first). Each is one image named for the product, and its images come from inside the component.',
       },
     },
   },
   async play({ canvasElement }) {
-    const [cloud, wordmark, cloudSymbol, symbol, phoneOnly, large] = logos(canvasElement);
+    const [cloud, wordmark, cloudSymbol, symbol, phoneOnly, large, wholeName] =
+      logos(canvasElement);
     await expectLogo(cloud, 'cloud', 'Qorus.Cloud', 'Qorus.Cloud');
     await expectLogo(wordmark, 'wordmark', 'Qorus');
     // on the dark theme the wordmark is drawn as it is
@@ -104,6 +108,7 @@ export const Default: Story = {
     await expectLogo(symbol, 'symbol', 'Qorus');
     await expectLogo(phoneOnly, 'cloud', 'Qorus.Cloud', 'Qorus.Cloud');
     await expectLogo(large, 'cloud', 'Qorus.Cloud', 'Qorus.Cloud');
+    await expectLogo(wholeName, 'cloud', 'Qorus.Cloud', 'Qorus.Cloud');
     // the domain is dimmed, so "Qorus" leads
     const domain = Array.from(cloud.querySelectorAll('span')).find(
       (span) => span.textContent === '.Cloud'
@@ -148,7 +153,7 @@ export const OnAPhone: Story = {
     docs: {
       description: {
         story:
-          'Renders every look of the logo on a phone (390 px): the Qorus.Cloud lockup leaves out ".Cloud" and reads "Qorus", the wordmark and both symbols stay as they are, and the logo that becomes the symbol on a phone shows the Q alone. Each still names the product.',
+          'Renders every look of the logo on a phone (390 px): the Qorus.Cloud lockup leaves out ".Cloud" and reads "Qorus", the wordmark and both symbols stay as they are, the logo that becomes the symbol on a phone shows the Q alone, and the lockup that keeps its domain still reads "Qorus.Cloud". Each still names the product.',
       },
     },
   },
@@ -157,13 +162,16 @@ export const OnAPhone: Story = {
     await withTouchScreen(async () => {
       // the phone width is read once the logo has mounted
       await waitFor(() => expect(logos(canvasElement)[0].textContent).toBe('Qorus'));
-      const [cloud, wordmark, cloudSymbol, symbol, phoneOnly, large] = logos(canvasElement);
+      const [cloud, wordmark, cloudSymbol, symbol, phoneOnly, large, wholeName] =
+        logos(canvasElement);
       await expectLogo(cloud, 'cloud', 'Qorus.Cloud', 'Qorus');
       await expectLogo(wordmark, 'wordmark', 'Qorus');
       await expectLogo(cloudSymbol, 'symbol', 'Qorus.Cloud');
       await expectLogo(symbol, 'symbol', 'Qorus');
       await expectLogo(phoneOnly, 'symbol', 'Qorus.Cloud');
       await expectLogo(large, 'cloud', 'Qorus.Cloud', 'Qorus');
+      // a dialog has the room for the whole name
+      await expectLogo(wholeName, 'cloud', 'Qorus.Cloud', 'Qorus.Cloud');
       await expectOnOneLine(canvasElement, 40);
     });
   },

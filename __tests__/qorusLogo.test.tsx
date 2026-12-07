@@ -1,7 +1,8 @@
 // Copyright 2026 Qore Technologies, s.r.o.
 import { ReqoreUIProvider } from '@qoretechnologies/reqore';
-import { render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PHONE_VIEWPORT_QUERY } from '../src/hooks/usePhoneViewport';
 import { ReqraftQorusLogo, setReqraftLabels } from '../src/index';
 
 /**
@@ -61,5 +62,31 @@ describe('the Qorus logo', () => {
     expect(screen.getByRole('img', { name: 'Qorus.Cloud (translated)' })).toBeTruthy();
     renderLogo(<ReqraftQorusLogo variant='wordmark' labels={{ qorus: 'Qorus (own)' }} />);
     expect(screen.getByRole('img', { name: 'Qorus (own)' })).toBeTruthy();
+  });
+
+  describe('on a phone', () => {
+    beforeEach(() =>
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query === PHONE_VIEWPORT_QUERY,
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }))
+    );
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('leaves out ".Cloud" from the lockup, which keeps its name, and keeps it with keepDomain', async () => {
+      renderLogo(
+        <>
+          <ReqraftQorusLogo data-testid='header' />
+          <ReqraftQorusLogo data-testid='dialog' keepDomain />
+        </>
+      );
+      // a narrow header reads "Qorus" once the phone width is known
+      await waitFor(() => expect(screen.getByTestId('header').textContent).toBe('Qorus'));
+      expect(screen.getByTestId('header').getAttribute('aria-label')).toBe('Qorus.Cloud');
+      // where the whole name has the room, it stays
+      expect(screen.getByTestId('dialog').textContent).toBe('Qorus.Cloud');
+    });
   });
 });

@@ -31,6 +31,11 @@ export interface IReqraftQorusLogoProps extends Omit<HTMLAttributes<HTMLSpanElem
    * header); wider, the whole logo.
    */
   compactOnPhone?: boolean;
+  /**
+   * Keep ".Cloud" on a phone too, where the logo has the room for the whole name (a dialog). By default a phone
+   * leaves it out, so a narrow header reads "Qorus".
+   */
+  keepDomain?: boolean;
   /** The logo's height in px, and the symbol's size. Default 26. */
   size?: number;
   /** The names, where they are not English. */
@@ -76,15 +81,16 @@ const StyledImage = styled.img`
  * The Qorus logo. `cloud` draws the Qorus.Cloud lockup (the symbol, "Qorus", and a dimmed ".Cloud"); `wordmark` the
  * Qorus wordmark. `compact` draws the variant's symbol alone, and `compactOnPhone` does so on a phone only.
  *
- * On a phone the lockup leaves out ".Cloud", so a narrow header reads "Qorus". What a phone is comes from Reqore's
- * breakpoint (`usePhoneViewport`), never from a width of the logo's own. The logo is one image to a screen reader,
- * named for the product.
+ * On a phone the lockup leaves out ".Cloud", so a narrow header reads "Qorus"; `keepDomain` keeps it where there is
+ * the room. What a phone is comes from Reqore's breakpoint (`usePhoneViewport`), never from a width of the logo's
+ * own. The logo is one image to a screen reader, named for the product.
  */
 export const ReqraftQorusLogo = memo(
   ({
     variant = 'cloud',
     compact,
     compactOnPhone,
+    keepDomain,
     size = 26,
     labels,
     className,
@@ -152,7 +158,7 @@ export const ReqraftQorusLogo = memo(
         {symbolOnly ? null : (
           <span aria-hidden>
             Qorus
-            {isMobile ? null : <StyledDomain>.Cloud</StyledDomain>}
+            {isMobile && !keepDomain ? null : <StyledDomain>.Cloud</StyledDomain>}
           </span>
         )}
       </StyledLockup>
