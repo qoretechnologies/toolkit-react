@@ -544,15 +544,20 @@ export const StyledEditCard = styled.div<{ $bg: string; $border: string; $calm?:
         border-radius: 8px;
       `}
 
+  /* A stacked heading: the name and the card's actions on its first line, the description across the card under
+     them. The name keeps its one line: where it and the actions do not fit side by side, the actions take a line of
+     their own under it, at its end, rather than leaving the name a column so narrow that a two-word name breaks (a
+     phone's five touch-sized actions left "Internal name" about 110px). Only a name longer than the card wraps.
+     A flex line decides it per card, from the name's own width and its actions': no width to guess. */
   > .options-readfirst-card-header[data-stacked] {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
     column-gap: 12px;
     > :first-child { display: contents; }
-    .options-readfirst-card-label { grid-area: 1 / 1; }
-    > :last-child { grid-area: 1 / 2; }
-    .options-readfirst-card-desc, .options-readfirst-card-tags { grid-column: 1 / -1; }
+    .options-readfirst-card-label { flex: 1 0 auto; max-width: 100%; min-width: 0; }
+    > :last-child { order: 1; margin-left: auto; }
+    .options-readfirst-card-desc, .options-readfirst-card-tags { order: 2; flex-basis: 100%; }
   }
 
   /* Single-value editors (operators, long-string, markdown, richtext, byte-size)

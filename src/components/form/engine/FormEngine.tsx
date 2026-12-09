@@ -98,6 +98,7 @@ import { Description } from '../../Description';
 import { FocusedEditing } from '../../FocusedEditing';
 import { SelectFormField } from '../fields/select/Select';
 import { FieldMessageDetails } from './FieldMessageDetails';
+import { FieldMessageOffers, IFieldMessageOffer } from './FieldMessageOffers';
 import {
   ReadRevealPlacementProvider,
   TReadRevealPlacement,
@@ -4096,9 +4097,10 @@ const FormEngineImpl = ({
               content?: string;
               details?: string;
               detailsName?: string;
+              offers?: IFieldMessageOffer[];
             }[];
             if (!schemaMsgs.length) return null;
-            const items = schemaMsgs.map(({ intent, title, content, details, detailsName }, index) => (
+            const items = schemaMsgs.map(({ intent, title, content, details, detailsName, offers }, index) => (
               <ReqoreMessage
                 intent={calmNoteIntent(intent, calm) as never}
                 minimal={calm && !calmNoteIntent(intent, calm)}
@@ -4113,6 +4115,13 @@ const FormEngineImpl = ({
               >
                 {content}
                 {details ? <FieldMessageDetails details={details} name={detailsName} /> : null}
+                {offers?.length && !readOnly ?
+                  <FieldMessageOffers
+                    offers={offers}
+                    current={other.value}
+                    onOffer={(value) => handleValueChange(optionName, value)}
+                  />
+                : null}
               </ReqoreMessage>
             ));
             // Compact: stack them in a 4px-gap panel so a field's messages look

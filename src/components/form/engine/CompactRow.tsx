@@ -52,6 +52,7 @@ import { resolveInheritProps } from './inheritProps';
 import { calmNoteIntent, useIsCalmForm } from './formAppearance';
 import { getRevealClearance, isCaretLineInView, revealRow } from './revealRow';
 import { FieldMessageDetails } from './FieldMessageDetails';
+import { FieldMessageOffers, IFieldMessageOffer } from './FieldMessageOffers';
 import { ReadReveal } from './ReadReveal';
 import {
   CARD_GAP,
@@ -1509,6 +1510,8 @@ export const CompactRow = memo(
       requirement?: boolean;
       /** It says the field's one-of group is still unset (`IOptionFieldMessage.requiredGroup`). */
       requiredGroup?: boolean;
+      /** Values it offers in place of the field's (`IConditionalFieldMessage.offers`). */
+      offers?: IFieldMessageOffer[];
     };
     const schemaMessages: TInfoMsg[] =
       infoActive ?
@@ -1524,6 +1527,7 @@ export const CompactRow = memo(
           details: (m as { details?: string }).details,
           detailsName: (m as { detailsName?: string }).detailsName,
           attention: (m as { attention?: boolean }).attention,
+          offers: (m as { offers?: IFieldMessageOffer[] }).offers,
         })) as TInfoMsg[])
       : [];
     // A row states what is wrong with what it holds, read-only or not: "This
@@ -1718,6 +1722,13 @@ export const CompactRow = memo(
           markdownRenderer({ value: m.content, compact: true })
         : plainTextNode(m.content)}
         {m.details ? <FieldMessageDetails details={m.details} name={m.detailsName} /> : null}
+        {m.offers?.length && !readOnly ?
+          <FieldMessageOffers
+            offers={m.offers}
+            current={optionField?.value}
+            onOffer={(value) => handleValueChange(optionName, value)}
+          />
+        : null}
       </ReqoreMessage>
     );
     // in the intent's shade that reads on the row (the intents themselves did not: a danger reason was 2.7:1)

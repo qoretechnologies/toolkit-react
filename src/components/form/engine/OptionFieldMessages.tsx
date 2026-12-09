@@ -33,6 +33,7 @@ import {
   validateOptionWithRequiredGroups,
   unsatisfiedRequiredGroups,
 } from '../../../helpers/validations';
+import { IFieldMessageOffer } from './FieldMessageOffers';
 import { OptionsContext } from './optionsContext';
 import { getCalmIntentText, useIsCalmForm } from './formAppearance';
 
@@ -55,6 +56,11 @@ export interface IConditionalFieldMessage {
    * says why with one; the user can do nothing about it in the form, so it is not a step left to take.
    */
   attention?: boolean;
+  /**
+   * Values the message offers in place of the field's, as buttons under its words ("Use orders-1" under "That name is
+   * taken"). They stay with the message at every width; a read-only form leaves them out.
+   */
+  offers?: IFieldMessageOffer[];
 }
 
 /** Plain, unconditional field documentation can accompany the description in Help. */

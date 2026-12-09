@@ -14,6 +14,7 @@ import {
   IFormEngineGroup,
   IFormEngineProps,
   IOptions,
+  IOptionsSchema,
   IOptionsSchemaArg,
 } from './FormEngine';
 import {
@@ -21,6 +22,10 @@ import {
   CALM_REQUIRED_READ_LABEL,
   getCalmPanelSurface,
 } from './formAppearance';
+import { IConditionalFieldMessage } from './OptionFieldMessages';
+import { withCoarsePointer } from '../../../stories/coarsePointer';
+import { withTouchScreen } from '../../../stories/touchScreen';
+import { PHONE_VIEWPORT } from '../../../stories/tracking';
 
 /*
  * The calm appearance (the default) against the classic one, over the fields a workflow
@@ -1317,6 +1322,152 @@ export const NestedFormsTakeThePhonesWidth: Story = {
       for (const item of canvasElement.querySelectorAll('.array-auto-item')) {
         await expect(item.getBoundingClientRect().right).toBeLessThanOrEqual(topCard.right + 1);
       }
+    });
+  },
+};
+
+/* --------------------------------------------------------------------------
+ * A field message that offers a value, and a name that keeps its line
+ * ------------------------------------------------------------------------ */
+
+const NAME_TAKEN = 'Another rule already uses this name. orders-1 is free.';
+
+/** What a taken name gets: the message, and the free name it offers; said only while the field holds the taken one. */
+const NAME_TAKEN_MESSAGE: IConditionalFieldMessage = {
+  intent: 'danger',
+  content: NAME_TAKEN,
+  when: ['internal_name=orders'],
+  offers: [{ value: 'orders-1', label: 'Use orders-1', icon: 'CheckLine' }],
+};
+
+const OFFER_OPTIONS = {
+  display_name: { type: 'string', display_name: 'Name', required: true },
+  internal_name: {
+    type: 'string',
+    display_name: 'Internal name',
+    short_desc: 'How the API refers to the rule.',
+    required: true,
+    messages: [NAME_TAKEN_MESSAGE],
+  },
+} as unknown as IOptionsSchema;
+
+const OFFER_VALUE: IOptions = {
+  display_name: { type: 'string', value: 'Orders' },
+  internal_name: { type: 'string', value: 'orders' },
+};
+
+const OFFER_ARGS: Partial<IFormEngineProps> = {
+  options: OFFER_OPTIONS,
+  groups: undefined,
+  value: OFFER_VALUE,
+  expandRequiredFields: true,
+  alwaysExpandedOptions: ['internal_name'],
+};
+
+const offerRow = (canvasElement: HTMLElement) =>
+  canvasElement.querySelector<HTMLElement>('[data-field="internal_name"]')!;
+
+/** The offer: a button inside the message it answers. */
+const offerButton = (canvasElement: HTMLElement) =>
+  waitFor(
+    () => {
+      const message = [...offerRow(canvasElement).querySelectorAll<HTMLElement>('.reqore-message')].find(
+        (element) => element.textContent?.includes(NAME_TAKEN)
+      );
+      const button = message?.querySelector<HTMLElement>('.options-message-offer');
+      expect(button?.textContent).toContain('Use orders-1');
+      return button!;
+    },
+    { timeout: 10000 }
+  );
+
+export const AMessageOffersAValue: Story = {
+  args: OFFER_ARGS,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders an open Internal name holding a name another rule uses. Its danger message says so and offers the free name as a button under its words, Use orders-1.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const offer = await offerButton(canvasElement);
+    await expect(offer).toBeVisible();
+  },
+};
+
+export const UsingAMessageOfferPutsItsValue: Story = {
+  args: OFFER_ARGS,
+  parameters: {
+    // Interaction-only: the play is the guard; `AMessageOffersAValue` pictures the offer.
+    qlip: { skip: true },
+    docs: {
+      description: {
+        story:
+          'Renders Internal name with the taken name and clicks Use orders-1 under its message: the field holds orders-1, and the message, which was about the taken name, goes.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(await offerButton(canvasElement));
+    await waitFor(() =>
+      expect(offerRow(canvasElement).querySelector<HTMLInputElement>('input')?.value).toBe('orders-1')
+    );
+    await _testsWaitForTextToNotExist(NAME_TAKEN);
+  },
+};
+
+/** Two actions a host puts beside every field, kept as labeled buttons: with them a phone has no room beside a name. */
+const WIDE_ACTIONS = [
+  { icon: 'MagicLine' as const, label: 'Suggest one', onClick: fn() },
+  { icon: 'FileCopyLine' as const, label: 'Copy', onClick: fn() },
+];
+
+/** How many lines the text node of `element` that reads `text` is drawn on. */
+const linesOf = (element: Element, text: string): number => {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.textContent?.trim() !== text) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+  }
+  throw new Error(`No text "${text}" in the row`);
+};
+
+export const AMessageOfferAndANameOnAPhone: Story = {
+  tags: ['touch'],
+  decorators: [withCoarsePointer],
+  args: { ...OFFER_ARGS, optionActions: WIDE_ACTIONS, optionActionsCollapse: 'never' },
+  parameters: {
+    qlip: { viewport: PHONE_VIEWPORT },
+    docs: {
+      description: {
+        story:
+          'The open Internal name on a phone (390px, touch), with two labeled actions beside it that leave no room for its name: the name stays on one line and the actions take the line under it. The danger message keeps its offer, Use orders-1, as a button under its words, not in a menu.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await withTouchScreen(async (touch) => {
+      const offer = await offerButton(canvasElement);
+      await expect(offer).toBeVisible();
+      // the offer is the message's, never one of the row's menu items
+      await expect(offer.closest('.reqore-message')).toBeTruthy();
+      if (!touch.narrowed) return;
+
+      const header = offerRow(canvasElement).querySelector<HTMLElement>('.options-readfirst-card-header')!;
+      const label = header.querySelector<HTMLElement>('.options-readfirst-card-label')!;
+      const actions = header.lastElementChild as HTMLElement;
+      await expect(linesOf(label, 'Internal name'), 'a two-word name is never broken').toBe(1);
+      await expect(
+        actions.getBoundingClientRect().top,
+        'the actions that do not fit beside the name go on the line under it'
+      ).toBeGreaterThanOrEqual(label.getBoundingClientRect().bottom - 1);
+      await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+        document.documentElement.clientWidth
+      );
     });
   },
 };
