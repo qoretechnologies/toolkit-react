@@ -441,6 +441,15 @@ export const _validateField = (
     }
   }
 
+  /* A field that has to have a value is not given one by an empty list, whatever its type: the one rule for
+     "set" (`isOptionValueEmpty`) says so, and the row's status already read it that way. Each type's branch
+     checked a list item by item and found nothing wrong in none, so a required list, or an option of a required
+     group none of whose options was set, could be submitted holding `[]` while its row said it needed a value.
+     An option of a group another option already settles returned above. */
+  if (field?.has_to_have_value && isArray(value) && value.length === 0) {
+    return invalidResult(words().atLeastOneValue);
+  }
+
   // A value that is not one of the field's fixed choices is INVALID — never
   // erased. The form used to drop such a value when the choices arrived, and
   // three times the dropped value was a real one (a document naming a choice,
@@ -669,9 +678,9 @@ export const _validateField = (
       //      a fresh upload that hasn't landed yet.
       // Failed rows count as valid for form-level purposes (the
       // user can Retry; the form shouldn't block save just because
-      // an upload errored). Empty list is valid here — the
-      // top-level required check (`field.required`) handles "must
-      // pick at least one" gating.
+      // an upload errored). Empty list is valid here — a field that
+      // has to have a value is refused an empty list before this
+      // branch, which is the "must pick at least one" gating.
       if (value === undefined || value === null) {
         return validResult();
       }
@@ -878,11 +887,9 @@ export const _validateField = (
     case 'free-list': {
       const parsedValue: any = maybeParseYaml(value);
 
-      if (
-        !field?.has_to_have_value &&
-        (parsedValue === undefined || (!size(parsedValue) && isArray(parsedValue)))
-      ) {
-        return validResult();
+      if (parsedValue === undefined || (!size(parsedValue) && isArray(parsedValue))) {
+        // nothing, or a list written as text holding nothing ("[]"): no value
+        return field?.has_to_have_value ? invalidResult(words().atLeastOneValue) : validResult();
       }
 
       if (!isArray(parsedValue)) {

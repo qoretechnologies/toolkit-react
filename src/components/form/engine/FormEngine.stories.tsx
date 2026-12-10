@@ -36,6 +36,7 @@ import {
   sleep,
 } from '../../../stories/Tests/utils';
 import { mockExpressions } from '../expressions/mockExpressions';
+import { flushPendingEdits, PendingEditsContext, usePendingEdits } from '../fields/pendingEdit';
 import { mockSchemaCatalog } from '../fields/schema-definition/mockCatalog';
 import { mockPopulatedDefinition } from '../fields/schema-definition/mockDefinition';
 import { ITemplateFieldSavedValue } from '../fields/template/TemplateField';
@@ -12926,6 +12927,191 @@ export const WholeNumberLiteralAndExpressionStayValid: Story = {
     const validity = () => canvasElement.querySelector('.form-validity')?.getAttribute('data-valid');
     await waitFor(() => expect(validity()).toBe('true'));
     expect(canvasElement.textContent).not.toContain(TEXT_AROUND);
+  },
+};
+
+/** A required list, and a required group of two lists: one of Tags and Labels has to hold something. */
+const EMPTY_LISTS_SCHEMA = {
+  recipients: {
+    type: 'list',
+    element_type: 'string',
+    display_name: 'Recipients',
+    required: true,
+    preselected: true,
+  },
+  tags: {
+    type: 'list',
+    element_type: 'string',
+    display_name: 'Tags',
+    required_groups: ['labels'],
+    preselected: true,
+  },
+  labels: {
+    type: 'list',
+    element_type: 'string',
+    display_name: 'Labels',
+    required_groups: ['labels'],
+    preselected: true,
+  },
+} as unknown as IQorusFormSchema;
+
+/** A form of `EMPTY_LISTS_SCHEMA` holding `value`, and whether it can be saved. */
+const ListsForm = ({ name, value }: { name: string; value: Record<string, unknown> }) => {
+  const [valid, setValid] = useState<boolean>();
+  return (
+    <div className={name} style={{ width: 420 }}>
+      <FormEngine
+        name={name}
+        compact
+        options={EMPTY_LISTS_SCHEMA}
+        value={value as any}
+        onChange={() => undefined}
+        onValidityChange={(isValid) => setValid(isValid)}
+      />
+      <code className='form-validity' data-valid={String(valid)}>
+        {valid ? 'can be saved' : 'cannot be saved'}
+      </code>
+    </div>
+  );
+};
+
+export const AnEmptyListIsNoValue: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders two forms with a required Recipients list and a required group of Tags and Labels. In the first every list holds nothing: Recipients and the Tags or Labels group are in the To fill in box, and the form cannot be saved. In the second Recipients holds an address and Labels a label: Tags stays empty and reads as covered by Labels, and the form can be saved.',
+      },
+    },
+  },
+  render: () => (
+    <ReqoreControlGroup vertical>
+      <ListsForm
+        name='lists-empty'
+        value={{
+          recipients: { type: 'list', value: [] },
+          tags: { type: 'list', value: [] },
+          labels: { type: 'list', value: [] },
+        }}
+      />
+      <ListsForm
+        name='lists-filled'
+        value={{
+          recipients: { type: 'list', value: ['ops@example.com'] },
+          tags: { type: 'list', value: [] },
+          labels: { type: 'list', value: ['urgent'] },
+        }}
+      />
+    </ReqoreControlGroup>
+  ),
+  play: async ({ canvasElement }) => {
+    const validity = (form: string) =>
+      canvasElement.querySelector(`.${form} .form-validity`)?.getAttribute('data-valid');
+    await waitFor(() => expect(validity('lists-empty')).toBe('false'), { timeout: 10000 });
+    await waitFor(() => expect(validity('lists-filled')).toBe('true'), { timeout: 10000 });
+
+    // the empty form's first box holds all three: an empty list is no value
+    await waitFor(
+      () => {
+        const firstBox = [
+          ...canvasElement.querySelectorAll<HTMLElement>('.lists-empty .options-readfirst-group'),
+        ].find((group) => FIRST_BOX_PREFIX.test(group.textContent || ''));
+        expect(firstBox, 'the empty form has a box of what it needs').toBeTruthy();
+        for (const label of ['Recipients', 'Tags', 'Labels']) {
+          expect(firstBox!.textContent).toContain(label);
+        }
+      },
+      { timeout: 10000 }
+    );
+  },
+};
+
+/** A question's form: a required list whose items are typed in. */
+const QUESTION_SCHEMA = {
+  partition_fields: {
+    type: 'list',
+    element_type: 'string',
+    display_name: 'Partition fields',
+    required: true,
+    preselected: true,
+  },
+} as unknown as IQorusFormSchema;
+
+/**
+ * A question as a chat asks one: a form, and an Answer that sends the form's value as its host was told it. The host
+ * makes a pending-edit scope around the form and sends what the fields still hold before it reads the value.
+ */
+const QuestionForm = () => {
+  const edits = usePendingEdits();
+  const told = useRef<Record<string, { value?: unknown }> | undefined>(undefined);
+  const [value, setValue] = useState<Record<string, unknown> | undefined>(undefined);
+  const [sent, setSent] = useState<string>();
+  return (
+    <PendingEditsContext.Provider value={edits}>
+      <div className='question' style={{ width: 420 }}>
+        <FormEngine
+          name='question'
+          options={QUESTION_SCHEMA}
+          value={value as any}
+          onChange={(_name, next) => {
+            told.current = next as typeof told.current;
+            setValue(next as typeof value);
+          }}
+        />
+        <ReqoreButton
+          className='question-answer'
+          onClick={() => {
+            flushPendingEdits(edits);
+            const items = (told.current?.partition_fields?.value as unknown[] | undefined) ?? [];
+            setSent(JSON.stringify(items.map((item: any) => item?.value ?? item)));
+          }}
+        >
+          Answer
+        </ReqoreButton>
+        <code className='question-sent'>{sent ?? 'not answered'}</code>
+      </div>
+    </PendingEditsContext.Provider>
+  );
+};
+
+export const AnAnswerSendsTheItemJustTyped: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders a question: a required list of partition fields and an Answer button that sends what the form holds. When an item is added, "Region" typed into it and Answer pressed at once, the answer holds ["Region"]: Answer sends what the fields still hold back before it reads the form.',
+      },
+    },
+  },
+  render: () => <QuestionForm />,
+  play: async ({ canvasElement }) => {
+    const add = await waitFor(
+      () => {
+        const found = canvasElement.querySelector<HTMLElement>('.question .array-auto-add');
+        expect(found).toBeTruthy();
+        return found!;
+      },
+      { timeout: 10000 }
+    );
+    await userEvent.click(add);
+    const item = await waitFor(
+      () => {
+        const found = canvasElement.querySelector<HTMLTextAreaElement>(
+          '.question .array-auto-item textarea'
+        );
+        expect(found).toBeTruthy();
+        return found!;
+      },
+      { timeout: 10000 }
+    );
+
+    // typed and answered inside the field's pause: nothing waits between the two
+    fireEvent.change(item, { target: { value: 'Region' } });
+    fireEvent.click(canvasElement.querySelector('.question-answer')!);
+
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.question-sent')?.textContent).toBe('["Region"]')
+    );
   },
 };
 

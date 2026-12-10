@@ -64,6 +64,12 @@ export interface IArrayAutoProps {
    *  case hands it to the nested `FormEngine`. Destructuring it here would break
    *  that chain and silently return every row to the classic layout. */
   compact?: boolean;
+  /**
+   * How long the list waits after its last edit before it is passed on (ms; 300 when not given). `0` passes every
+   * edit on at once: a form submitted the moment an item is added (a chat question's Answer) must see it. Not
+   * destructured: it rides `...rest` into each item, which reports the same way.
+   */
+  debounceMs?: number;
   [key: string]: any;
 }
 
@@ -151,18 +157,31 @@ export const ArrayAuto = ({
       emitted.record(localValue);
       onChange?.(name, localValue);
     },
-    300,
+    rest.debounceMs ?? 300,
     [JSON.stringify(localValue)]
   );
+
+  /* Every edit of the list. With no pause asked for (`debounceMs` 0) it is reported at once, in the handler that
+     made it, so a form submitted by the next click sees it and nothing is held back. */
+  const editList = (next: any[]) => {
+    setLocalValue(next);
+    if (rest.debounceMs === 0) {
+      pending.release();
+      if (!isEqual(next, emitted.settled(value))) {
+        emitted.record(next);
+        onChange?.(name, next);
+      }
+    }
+  };
 
   const addValue: () => void = () => {
     setJustAddedIndex(localValue.length);
     setFreshItems((prev) => [...prev, localValue.length]);
-    setLocalValue([...localValue, defaultValueByType[rest.type]]);
+    editList([...localValue, defaultValueByType[rest.type]]);
   };
 
   const handleRemoveClick: (id: number) => void = (id) => {
-    setLocalValue(localValue.filter((_, idx) => idx !== id));
+    editList(localValue.filter((_, idx) => idx !== id));
     // the items after it move up one place
     setFreshItems((prev) => prev.filter((idx) => idx !== id).map((idx) => (idx > id ? idx - 1 : idx)));
   };
@@ -179,7 +198,7 @@ export const ArrayAuto = ({
 
     newValues[idx] = itemValue;
 
-    setLocalValue(newValues);
+    editList(newValues);
   };
 
   const showValidationMessage = (value, idx: number) => {

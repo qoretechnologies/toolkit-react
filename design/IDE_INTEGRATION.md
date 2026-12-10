@@ -50,6 +50,15 @@ checklist the IDE-integration PR ticks off so that can't happen.
   and Escape drop it, and any other way out sends it as the field goes away. Without it, a value typed and Done
   pressed inside the field's pause was lost: the pause's timer died with the field (story
   _Form/Engine/FormEngine › Done Straight After Typing Keeps The Edit_).
+- A host that submits the form itself (a question's Answer, a dialog's OK) sends what the fields still hold
+  before it reads the value: it makes a scope around the form (`usePendingEdits()`, handed down with
+  `PendingEditsContext`) and calls `flushPendingEdits(scope)` first in its submit handler. Scopes nest (the
+  form's scope is part of the host's, each read-first row's part of the form's), and `flushPendingEdits`
+  renders the forms at once and repeats until nothing is held (a list holds what its item's text box reported),
+  so the host has been told every edit when it returns. Without it, a list item picked or typed and the submit
+  pressed at once was missing from what was sent (story _Form/Engine/FormEngine › An Answer Sends The Item Just
+  Typed_). The form's own batched Save does the same. A form submitted the moment it is filled in can also pass
+  `debounceMs: 0` (in `templateFieldProps`): the text, number and list fields then report every edit at once.
 - A `value` the host changes while the form holds edits of its own is merged with them: a field the form
   changed and the host did not keeps the form's value, and every other field takes the host's (a field both
   changed included). A host that switches the form to a DIFFERENT record or object must therefore say so, or

@@ -203,6 +203,26 @@ const scrollIntoBox = async (label: string, past: number) => {
 };
 
 /**
+ * Waits until what pins has been decided: the box's header, and on a wide form the toolbar.
+ *
+ * Reqore pins a header only once it has measured its panel against the scroller (reqore#715), after the form is
+ * drawn, and the box headers take the toolbar's height as their offset once the toolbar pins. A play that scrolled
+ * as soon as the form was drawn aimed at a line the toolbar did not hold yet, and on a busy machine measured a box
+ * header pinned where the toolbar was.
+ */
+const pinsDecided = async (label: string, { toolbarPins }: { toolbarPins: boolean }) => {
+  await waitFor(
+    () => {
+      expect(boxHeader(label).getAttribute('data-pins-header')).toBe('true');
+      if (toolbarPins) {
+        expect(toolbar().getAttribute('data-pins-header')).toBe('true');
+      }
+    },
+    { timeout: 10000 }
+  );
+};
+
+/**
  * Scrolled deep into the Set box, its header is still on screen.
  *
  * Measured, not asserted about CSS: the header's own rect has to sit inside the
@@ -222,6 +242,7 @@ export const BoxHeaderStaysWhileItsBoxIsRead: Story = {
   },
   play: async () => {
     await waitFor(() => expect(boxHeader('Set')).toBeInTheDocument());
+    await pinsDecided('Set', { toolbarPins: true });
     const scrollerTop = scroller().getBoundingClientRect().top;
     const restingTop = boxHeader('Set').getBoundingClientRect().top;
     expect(restingTop).toBeGreaterThan(scrollerTop);
@@ -261,15 +282,19 @@ export const BoxHeaderClearsTheToolbar: Story = {
   },
   play: async () => {
     await waitFor(() => expect(toolbar()).toBeInTheDocument());
+    await pinsDecided('Set', { toolbarPins: true });
     await scrollIntoBox('Set', 40);
 
-    const bar = toolbar().getBoundingClientRect();
-    const box = boxHeader('Set').getBoundingClientRect();
-    /* No overlap, in the only terms that matter: the box header starts at or
-       below the toolbar's bottom edge. */
-    expect(box.top).toBeGreaterThanOrEqual(Math.floor(bar.bottom) - 1);
-    /* And the toolbar is itself still pinned, not scrolled away. */
-    expect(bar.top).toBeGreaterThanOrEqual(scroller().getBoundingClientRect().top - 1);
+    /* The box header takes the toolbar's measured height as its offset, a render after the toolbar pins. */
+    await waitFor(() => {
+      const bar = toolbar().getBoundingClientRect();
+      const box = boxHeader('Set').getBoundingClientRect();
+      /* No overlap, in the only terms that matter: the box header starts at or
+         below the toolbar's bottom edge. */
+      expect(box.top).toBeGreaterThanOrEqual(Math.floor(bar.bottom) - 1);
+      /* And the toolbar is itself still pinned, not scrolled away. */
+      expect(bar.top).toBeGreaterThanOrEqual(scroller().getBoundingClientRect().top - 1);
+    });
     /* What scrolls under it does not read through it: it paints an opaque surface. At 88% the rows showed through
        crisply wherever the blur behind it did not apply. */
     const [, , , alpha = 1] = (getComputedStyle(toolbar()).backgroundColor.match(/[\d.]+/g) || []).map(
@@ -301,17 +326,20 @@ export const OnlyOneBoxHeaderIsEverPinned: Story = {
   },
   play: async () => {
     await waitFor(() => expect(boxHeader('Optional')).toBeInTheDocument());
+    await pinsDecided('Optional', { toolbarPins: true });
     await scrollIntoBox('Optional', 40);
 
-    const line = pinLine();
-    /* PINNED, not merely visible. A box that has not been reached yet is on
-       screen too — lower down, in the flow — and counting that would make this
-       a story about how tall the boxes happen to be. What is pinned is what
-       sits AT the line, which is what costs the reader the top of the page. */
-    const atThePinLine = ['Needs attention', 'Set', 'Optional'].filter(
-      (label) => Math.abs(boxHeader(label).getBoundingClientRect().top - line) < 2
-    );
-    expect(atThePinLine).toEqual(['Optional']);
+    await waitFor(() => {
+      const line = pinLine();
+      /* PINNED, not merely visible. A box that has not been reached yet is on
+         screen too — lower down, in the flow — and counting that would make this
+         a story about how tall the boxes happen to be. What is pinned is what
+         sits AT the line, which is what costs the reader the top of the page. */
+      const atThePinLine = ['Needs attention', 'Set', 'Optional'].filter(
+        (label) => Math.abs(boxHeader(label).getBoundingClientRect().top - line) < 2
+      );
+      expect(atThePinLine).toEqual(['Optional']);
+    });
   },
 };
 
@@ -344,6 +372,7 @@ export const StickyHeadersOnAPhone: Story = {
        at where the box was in the wide layout, and the rows that stack on a phone then pushed it down (in
        Storybook's UI, whose play starts as soon as the form is drawn). */
     await waitFor(() => expect(document.querySelector('.readfirst-narrow')).toBeTruthy());
+    await pinsDecided('Set', { toolbarPins: false });
     await scrollIntoBox('Set', 40);
 
     const band = scroller().getBoundingClientRect();

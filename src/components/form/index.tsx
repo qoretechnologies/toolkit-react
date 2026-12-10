@@ -25,8 +25,15 @@ export { EmittedValues, useEmittedValues } from './fields/emittedValues';
 export type { TEmittedValuesEquals } from './fields/emittedValues';
 // The edit a debounced field has not reported yet, kept for whoever closes its editor: a read-first row's Done
 // sends it, Cancel and Escape drop it. A host's own field (the Qorus IDE's rich text) takes part as reqraft's do.
-export { usePendingEdit } from './fields/pendingEdit';
-export type { IPendingEdit } from './fields/pendingEdit';
+// A host that submits a form makes a scope around it and flushes it before it reads the value
+// (`usePendingEdits`, `PendingEditsContext`, `flushPendingEdits`), so no field loses its last edit to a submit.
+export {
+  flushPendingEdits,
+  PendingEditsContext,
+  usePendingEdit,
+  usePendingEdits,
+} from './fields/pendingEdit';
+export type { IPendingEdit, IPendingEdits } from './fields/pendingEdit';
 export * from './fields/select/Select';
 export * from './fields/select/SelectCollection';
 // what a select that takes a value of its own offers for the typed text, for an app's own creatable selects too

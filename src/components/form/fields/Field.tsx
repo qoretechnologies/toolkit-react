@@ -139,6 +139,12 @@ export interface IFormFieldProps<T extends TFormFieldType = TFormFieldType> exte
 
   fieldProps?: Record<string, any>;
 
+  /**
+   * How long a field that reports after a pause (a text, a number, a list) waits after the last edit (ms). `0`
+   * reports every edit at once, for a form submitted the moment it is filled in. Each field has its own default.
+   */
+  debounceMs?: number;
+
   label?: IReqoreLabelProps['label'];
   labelPosition?: 'top' | 'left' | 'right' | 'bottom';
 }
@@ -515,6 +521,7 @@ export const FormField = <T extends TFormFieldType>({
               disabled={rest.disabled}
               readOnly={readonly}
               size={fieldSize}
+              debounceMs={rest.debounceMs}
               onChange={(_name, vals) => {
                 if (!size(vals)) {
                   handleChange(undefined as TFormFieldValueType<T>);
@@ -530,6 +537,8 @@ export const FormField = <T extends TFormFieldType>({
               renderItem={({ value: itemVal, onChange: onItemChange, type: itemType, ...itemRest }) => (
                 <FormField
                   {...(itemRest as any)}
+                  // an item reports as the list does: at once when the form asks for no pause
+                  debounceMs={rest.debounceMs}
                   type={mapQorusTypeToFormFieldType(itemType || 'string') as T}
                   value={itemVal as TFormFieldValueType<T>}
                   onChange={(v) => onItemChange(v)}

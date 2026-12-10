@@ -31,6 +31,11 @@ export interface IArrayAutoFieldProps {
   allowed_values?: unknown[];
   allowed_values_creatable?: boolean;
   onChange: (name: string, value: unknown[] | undefined) => void;
+  /**
+   * How long the list waits after its last edit before it is passed on (ms). `0` passes every edit on at once: a
+   * form submitted the moment an item is picked (a chat question's Answer) must see the item.
+   */
+  debounceMs?: number;
   /** Render function for each item — avoids circular FormField → ArrayAutoField → FormField */
   renderItem: (props: {
     value: unknown;
@@ -74,6 +79,7 @@ export const ArrayAutoField = memo(
     readOnly,
     size: fieldSize,
     renderItem,
+    debounceMs = 300,
   }: IArrayAutoFieldProps) => {
     const formatValue = useFormValueLabel();
     const fieldWords = useReqraftLabels().fields;
@@ -81,6 +87,8 @@ export const ArrayAutoField = memo(
     const destructive = useDestructiveButtonProps();
     const confirmAction = useReqoreProperty('confirmAction');
     const [localValue, setLocalValue] = useState(value);
+    // the list as last edited here, for the next edit made before the list renders again
+    const editedValue = useRef(value);
     // Compact mode state: staging value for the input field and optional editing index
     const [inputValue, setInputValue] = useState<unknown>(undefined);
     const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -105,6 +113,7 @@ export const ArrayAutoField = memo(
       }
       // the parent has a value of its own: what was edited before it is no edit to send any more
       pending.release();
+      editedValue.current = value;
       setLocalValue(value);
     }, [JSON.stringify(value)]);
 
@@ -126,25 +135,52 @@ export const ArrayAutoField = memo(
         emitted.record(localValue);
         onChange(name, localValue);
       },
-      300,
+      debounceMs,
       [JSON.stringify(localValue)]
     );
 
+    /* Every edit of the list. With no pause asked for (`debounceMs` 0) it is reported at once, in the handler
+       that made it, so a form submitted by the next click sees it and nothing is held back. */
+    // what the handlers below report against and to, as of this render (they keep their identity across renders)
+    const latest = useRef({ value, onChange, name });
+    latest.current = { value, onChange, name };
+    const editList = useCallback(
+      (edit: (prev: unknown[]) => unknown[]) => {
+        const next = edit(editedValue.current || []);
+        editedValue.current = next;
+        setLocalValue(next);
+        if (debounceMs === 0) {
+          pending.release();
+          if (!isEqual(next, emitted.settled(latest.current.value))) {
+            emitted.record(next);
+            latest.current.onChange(latest.current.name, next);
+          }
+        }
+      },
+      [debounceMs, pending, emitted]
+    );
+
     const addItem = useCallback(() => {
-      setLocalValue((prev) => [...(prev || []), defaultValueByType[type] ?? undefined]);
-    }, [type]);
+      editList((prev) => [...prev, defaultValueByType[type] ?? undefined]);
+    }, [type, editList]);
 
-    const removeItem = useCallback((idx: number) => {
-      setLocalValue((prev) => (prev || []).filter((_, i) => i !== idx));
-    }, []);
+    const removeItem = useCallback(
+      (idx: number) => {
+        editList((prev) => prev.filter((_, i) => i !== idx));
+      },
+      [editList]
+    );
 
-    const handleItemChange = useCallback((idx: number, itemValue: unknown) => {
-      setLocalValue((prev) => {
-        const next = [...(prev || [])];
-        next[idx] = itemValue;
-        return next;
-      });
-    }, []);
+    const handleItemChange = useCallback(
+      (idx: number, itemValue: unknown) => {
+        editList((prev) => {
+          const next = [...prev];
+          next[idx] = itemValue;
+          return next;
+        });
+      },
+      [editList]
+    );
 
     const renderValidationMessage = (val: unknown) => {
       if (!type) return null;
@@ -179,18 +215,18 @@ export const ArrayAutoField = memo(
 
       if (editingIndex !== null) {
         // Update existing item
-        setLocalValue((prev) => {
-          const next = [...(prev || [])];
+        editList((prev) => {
+          const next = [...prev];
           next[editingIndex] = inputValue;
           return next;
         });
       } else {
         // Add new item
-        setLocalValue((prev) => [...(prev || []), inputValue]);
+        editList((prev) => [...prev, inputValue]);
       }
 
       resetInput();
-    }, [inputValue, editingIndex, resetInput]);
+    }, [inputValue, editingIndex, resetInput, editList]);
 
     const handleEditTag = useCallback(
       (idx: number) => {

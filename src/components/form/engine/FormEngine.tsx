@@ -57,6 +57,7 @@ import { createRendererOnlyUiTypeCheck, isRendererOnlyUiType } from './rendererT
 import { revealRow } from './revealRow';
 import { findAskedFieldFocusTarget, findRowFocusTarget } from './rowFocus';
 import { useEmittedValues } from '../fields/emittedValues';
+import { flushPendingEdits, PendingEditsContext, usePendingEdits } from '../fields/pendingEdit';
 import {
   cloneDeep,
   findKey,
@@ -2229,6 +2230,14 @@ const FormEngineImpl = ({
     meta: undefined,
   }));
   const originalValue = useRef<any>();
+  // The value as of the last commit, for a handler that reads it after it has had the fields' held-back edits
+  // sent and taken in (`flushPendingEdits`): its own `localValue` is the one from before them.
+  const committedLocalValue = useRef(localValue);
+  useLayoutEffect(() => {
+    committedLocalValue.current = localValue;
+  });
+  // the edits the fields of this form still hold back (`FormEngine` makes the scope)
+  const formEdits = React.useContext(PendingEditsContext);
   // Track the last value we emitted via onChange so we can skip re-applying fixOptions
   // when the parent echoes it back as the new value prop (controlled component loop prevention)
   const lastEmittedValue = useRef<TQorusForm | TQorusFlatForm | undefined>(value);
@@ -2584,8 +2593,40 @@ const FormEngineImpl = ({
     seenValueKey.current = valueKey;
   });
 
+  /* What a change tells the host, and the row it closes: never from inside the state updater that makes the change.
+     React runs a pending updater during the next render, so a host's setState called there came from this form's
+     render ("Cannot update a component while rendering a different component"), and the host's update landed out of
+     order. The updater only records what the change is to tell, under the change's own number, so a second run of
+     the same updater (StrictMode) replaces it rather than adding to it; it is told after the commit that holds it. */
+  const changeReports = useRef(
+    new Map<
+      number,
+      { optionName: string; val: any; fields: TQorusForm; changesDependents: boolean; closesRow: boolean }
+    >()
+  );
+  const changeCount = useRef(0);
+  useLayoutEffect(() => {
+    if (!changeReports.current.size) {
+      return;
+    }
+    const reports = Array.from(changeReports.current.values());
+    changeReports.current.clear();
+    for (const { optionName, val, fields, changesDependents, closesRow } of reports) {
+      if (changesDependents) {
+        onDependableOptionChange?.(optionName, val, fields, options);
+      }
+      onSingleOptionsChange?.(optionName, fields[optionName]);
+      if (closesRow) {
+        // a pick that closes the row is leaving it, as Done is (`rowHold`)
+        rowClosed(optionName);
+        setExpandedOptions((prev) => prev.filter((name) => name !== optionName));
+      }
+    }
+  });
+
   const handleValueChange = useCallback(
     (optionName: string, val?: any, _type?: string, isFunction?: boolean) => {
+      const change = ++changeCount.current;
       setLocalValue(({ fields = {} }) => {
         const schemaType = getOptionSchemaStorageType(options?.[optionName], isRendererOnly);
         const isAnyLike = isUntypedOptionType(schemaType);
@@ -2664,12 +2705,12 @@ const FormEngineImpl = ({
         }
 
         const meta: IOptionsOnChangeMeta = {};
-
-        if (
-          options?.[optionName]?.has_dependents &&
+        const changesDependents =
+          !!options?.[optionName]?.has_dependents &&
           val !== undefined &&
-          val !== (fields as TQorusForm)[optionName]?.value
-        ) {
+          val !== (fields as TQorusForm)[optionName]?.value;
+
+        if (changesDependents) {
           forEach(options, (option, depName) => {
             /* A dependency is `name`, `name=value` or `name!=value`, so the
                entry has to be PARSED to find which option it names. Compared as
@@ -2694,29 +2735,28 @@ const FormEngineImpl = ({
               updatedValue[depName].value = undefined;
             }
           });
-
-          onDependableOptionChange?.(optionName, val, updatedValue, options);
         }
 
         if (size(options?.[optionName]?.on_change)) {
           meta.events = options?.[optionName]?.on_change;
         }
 
-        onSingleOptionsChange?.(optionName, updatedValue[optionName]);
-
-        if (
+        const closesRow =
           compact &&
           !readOnly &&
           shouldAutoCollapseCompactOption(
             options?.[optionName],
             val,
             !!(updatedValue[optionName] as { is_expression?: boolean } | undefined)?.is_expression
-          )
-        ) {
-          // a pick that closes the row is leaving it, as Done is (`rowHold`)
-          rowClosed(optionName);
-          setExpandedOptions((prev) => prev.filter((name) => name !== optionName));
-        }
+          );
+
+        changeReports.current.set(change, {
+          optionName,
+          val,
+          fields: updatedValue,
+          changesDependents,
+          closesRow: !!closesRow,
+        });
 
         return {
           fields: updatedValue,
@@ -3451,11 +3491,14 @@ const FormEngineImpl = ({
   // Save: emit the staged form via onCommit and make it the new baseline, so
   // the Draft chips and the bar clear. Validation gates the button itself.
   const handleCommitClick = useCallback(() => {
-    const toEmit = size(localValue.fields) ? (localValue.fields as TQorusForm) : undefined;
-    onCommit?.(name, toEmit, size(localValue.meta) ? localValue.meta : undefined);
-    originalValue.current = localValue.fields;
-    setLocalValue((current) => ({ ...current }));
-  }, [JSON.stringify(localValue), name, onCommit]);
+    // what a field typed inside its pause is part of what is saved: sent and taken in first
+    flushPendingEdits(formEdits);
+    const current = committedLocalValue.current;
+    const toEmit = size(current.fields) ? (current.fields as TQorusForm) : undefined;
+    onCommit?.(name, toEmit, size(current.meta) ? current.meta : undefined);
+    originalValue.current = current.fields;
+    setLocalValue((latest) => ({ ...latest }));
+  }, [formEdits, name, onCommit]);
 
   const hasOptionChanged = useCallback(
     (optionValue: unknown, optionName: string): boolean => {
@@ -6224,22 +6267,27 @@ export const FormEngine = (props: IFormEngineProps) => {
     () => props.templateReferences ?? NO_REFERENCE_NAMES,
     [props.templateReferences]
   );
+  // The edits this form's fields still hold back: part of the host's scope when the host made one, so the
+  // host's submit sends them (`flushPendingEdits`), and what the form's own Save sends.
+  const formEdits = usePendingEdits();
 
   return (
-    <MarkdownRendererContext.Provider value={props.markdownRenderer}>
-      <FormAppearanceProvider value={appearance}>
-        <ReadRevealPlacementProvider value={readRevealPlacement}>
-          {/* and the server's words for each type, which a reference's hover says */}
-          <TypeSentenceFormProvider>
-            <TemplateReferenceNamesProvider value={referenceNames}>
-              <FormValueLabelContext.Provider value={formatValue}>
-                <FormEngineImpl {...props} formatValue={formatValue} />
-              </FormValueLabelContext.Provider>
-            </TemplateReferenceNamesProvider>
-          </TypeSentenceFormProvider>
-        </ReadRevealPlacementProvider>
-      </FormAppearanceProvider>
-    </MarkdownRendererContext.Provider>
+    <PendingEditsContext.Provider value={formEdits}>
+      <MarkdownRendererContext.Provider value={props.markdownRenderer}>
+        <FormAppearanceProvider value={appearance}>
+          <ReadRevealPlacementProvider value={readRevealPlacement}>
+            {/* and the server's words for each type, which a reference's hover says */}
+            <TypeSentenceFormProvider>
+              <TemplateReferenceNamesProvider value={referenceNames}>
+                <FormValueLabelContext.Provider value={formatValue}>
+                  <FormEngineImpl {...props} formatValue={formatValue} />
+                </FormValueLabelContext.Provider>
+              </TemplateReferenceNamesProvider>
+            </TypeSentenceFormProvider>
+          </ReadRevealPlacementProvider>
+        </FormAppearanceProvider>
+      </MarkdownRendererContext.Provider>
+    </PendingEditsContext.Provider>
   );
 };
 
