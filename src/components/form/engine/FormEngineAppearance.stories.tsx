@@ -1409,11 +1409,14 @@ export const UsingAMessageOfferPutsItsValue: Story = {
       },
     },
   },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, args }) => {
     await userEvent.click(await offerButton(canvasElement));
-    await waitFor(() =>
-      expect(offerRow(canvasElement).querySelector<HTMLInputElement>('input')?.value).toBe('orders-1')
-    );
+    // the form hands the offered value back through onChange, the same as when it is typed
+    await waitFor(() => {
+      const calls = (args.onChange as ReturnType<typeof fn>).mock.calls;
+      const form = calls.at(-1)?.[1] as IOptions | undefined;
+      expect(form?.internal_name?.value).toBe('orders-1');
+    });
     await _testsWaitForTextToNotExist(NAME_TAKEN);
   },
 };
