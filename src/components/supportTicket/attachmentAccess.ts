@@ -19,7 +19,7 @@ import { reqraftLabels } from '../../helpers/reqraftLabels';
  * browser's credentials (`credentials: 'include'`), and past the app's
  * `requestGuard`. A `fetch` of this helper's own sent no credentials, so a
  * request to another site carried no session cookie, and a control plane that
- * reads the session from that cookie answered 401 (qorus#1796).
+ * reads the session from that cookie answered 401.
  */
 
 import { queryRaw } from '../../utils/fetch';
