@@ -4,8 +4,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { FormEngine } from '../src/components/form/engine/FormEngine';
 import { FetchContext } from '../src/contexts/FetchContext';
 import { emptyFetchContext } from './support/fetchContext';
+import { measurePanelsAsALongForm } from './support/tallPanels';
 
 const fetchContext = emptyFetchContext();
+
+// what pins is decided for a form long enough to scroll; see `measurePanelsAsALongForm`
+measurePanelsAsALongForm();
 
 const OPTIONS = {
   name: { type: 'string', display_name: 'Name' },
@@ -60,10 +64,13 @@ describe('compact status boxes pin their headers', () => {
     await waitFor(() => expect(boxHeaders(container).length).toBeGreaterThan(1));
     /* All of them, or none — a rule that pinned only some would make the
        absence of a pinned header ambiguous between "this box has none" and
-       "you are above every box". */
-    for (const header of boxHeaders(container)) {
-      expect(getComputedStyle(header).position).toBe('sticky');
-    }
+       "you are above every box". Reqore decides whether a header pins once it
+       has measured its panel, after the first render, so this waits for it. */
+    await waitFor(() => {
+      for (const header of boxHeaders(container)) {
+        expect(getComputedStyle(header).position).toBe('sticky');
+      }
+    });
   });
 
   it('offsets a box header by the host offset it was given', async () => {
@@ -74,21 +81,25 @@ describe('compact status boxes pin their headers', () => {
        term this test is about. The toolbar takes the same offset, so the two
        start from the same line rather than the box header landing under a
        toolbar that is itself under the host's chrome. */
-    expect(getComputedStyle(toolbar(container)!).top).toBe('120px');
-    for (const header of boxHeaders(container)) {
-      expect(getComputedStyle(header).top).toBe('120px');
-    }
+    await waitFor(() => {
+      expect(getComputedStyle(toolbar(container)!).top).toBe('120px');
+      for (const header of boxHeaders(container)) {
+        expect(getComputedStyle(header).top).toBe('120px');
+      }
+    });
   });
 
   it('pins nothing when the consumer turns it off', async () => {
     const { container } = renderForm({ compactStickyBoxHeaders: false });
     await waitFor(() => expect(boxHeaders(container).length).toBeGreaterThan(0));
+    /* The form's own toolbar is a separate decision and is untouched by it —
+       turning the box headers off is about the boxes, not about the form. Once
+       it pins, Reqore has measured the panels, so the box headers have had
+       their chance to pin too. */
+    await waitFor(() => expect(getComputedStyle(toolbar(container)!).position).toBe('sticky'));
     for (const header of boxHeaders(container)) {
       expect(getComputedStyle(header).position).not.toBe('sticky');
     }
-    /* The form's own toolbar is a separate decision and is untouched by it —
-       turning the box headers off is about the boxes, not about the form. */
-    expect(getComputedStyle(toolbar(container)!).position).toBe('sticky');
   });
 
   it('never pins inside a nested sub-form, which owns no scroll context', async () => {

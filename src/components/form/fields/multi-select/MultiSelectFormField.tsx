@@ -10,6 +10,8 @@ import {
   getSelectItemUnavailability,
   UNAVAILABLE_ITEM_CLASS,
 } from '../select/SelectCollection';
+import { typedValueOfferProps } from '../select/typedValueOffer';
+import { useReqraftLabels } from '../../../../helpers/reqraftLabels';
 
 // The picker identifies an item by its scalar value. A saved item can also be a named or typed record.
 const selectionKey = (item: unknown): TReqoreSelectValue => {
@@ -26,6 +28,8 @@ export interface IMultiSelectFormFieldProps {
   /** The fixed list of allowed items */
   items: IQorusAllowedValue[];
   canCreateItems?: boolean;
+  /** The field's own words for the row offering the typed text (`canCreateItems`); see `SelectFormField`. */
+  typedValueLabel?: string;
   onChange: (value: unknown[]) => void;
   disabled?: boolean;
   size?: string;
@@ -42,7 +46,17 @@ export interface IMultiSelectFormFieldProps {
  * and not ported.
  */
 export const MultiSelectFormField = memo(
-  ({ value = [], items, onChange, disabled, size, canCreateItems, formatItemLabel }: IMultiSelectFormFieldProps) => {
+  ({
+    value = [],
+    items,
+    onChange,
+    disabled,
+    size,
+    canCreateItems,
+    typedValueLabel,
+    formatItemLabel,
+  }: IMultiSelectFormFieldProps) => {
+    const fieldWords = useReqraftLabels().fields;
     // an item that cannot be picked is dimmed, as far as its name still reads
     const unavailableOpacity = useReadableOpacity(0.55);
     const storedItems = useMemo(
@@ -163,6 +177,7 @@ export const MultiSelectFormField = memo(
         size={size as any}
         selectedItemSize={size as any}
         canCreateItems={canCreateItems}
+        {...(canCreateItems ? typedValueOfferProps(fieldWords, typedValueLabel) : {})}
         enterKeySelects
         canRemoveItems
         showNoItemsMessage={false}

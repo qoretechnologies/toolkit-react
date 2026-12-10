@@ -2,6 +2,7 @@ import { ReqoreUIProvider } from '@qoretechnologies/reqore';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { FormEngine } from '../src/components/form/engine/FormEngine';
+import { DEFAULT_FIELD_LABELS } from '../src/components/form/fields/labels';
 import { FetchContext } from '../src/contexts/FetchContext';
 import { emptyFetchContext } from './support/fetchContext';
 
@@ -103,8 +104,9 @@ describe('FormEngine creatable allowed-value fields', () => {
     fireEvent.focus(input);
     fireEvent.change(input, { target: { value: '$.create.body.items[0].sku' } });
 
+    // the typed text is offered as the value itself (`fields.useTypedValue`)
     const createEntry = (
-      await screen.findAllByText('Create new "$.create.body.items[0].sku"')
+      await screen.findAllByText(DEFAULT_FIELD_LABELS.useTypedValue('$.create.body.items[0].sku'))
     ).at(-1)!;
     fireEvent.click(createEntry);
 
@@ -121,6 +123,8 @@ describe('FormEngine creatable allowed-value fields', () => {
 
     const input = await screen.findByPlaceholderText(/type to search or enter a value/i);
     fireEvent.focus(input);
+    // the list opens when it is asked for (a press, typing, an arrow key), not at a focus
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
 
     const candidate = (await screen.findAllByText('status from create')).at(-1)!;
     fireEvent.click(candidate);

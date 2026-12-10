@@ -148,3 +148,41 @@ export const PassedOnAtOnce: Story = {
     await expect(args.onChange).toHaveBeenLastCalledWith('abc');
   },
 };
+
+export const SecretOfOneLine: Story = {
+  args: {
+    type: 'string',
+    sensitive: true,
+    value: 'not-a-real-secret',
+    'aria-label': 'API secret',
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders a one-line secret (`sensitive`) as a masked box with a button that shows it. Pressing the button shows the value; pressing it again hides it.',
+      },
+    },
+  },
+  async play({ canvasElement, step }) {
+    const canvas = within(canvasElement);
+    const input = canvas.getByLabelText('API secret') as HTMLInputElement;
+    const toggle = () =>
+      canvasElement.querySelector<HTMLButtonElement>('.reqore-input-password-toggle') as HTMLButtonElement;
+
+    await step('The value is masked, with a button to show it', async () => {
+      await expect(input.tagName).toBe('INPUT');
+      await expect(input).toHaveAttribute('type', 'password');
+      await expect(input).toHaveValue('not-a-real-secret');
+      await expect(toggle()).toHaveAttribute('aria-label', 'Show the value');
+    });
+
+    await step('Show the value, then hide it again', async () => {
+      await userEvent.click(toggle());
+      await waitFor(() => expect(input).toHaveAttribute('type', 'text'));
+      await expect(toggle()).toHaveAttribute('aria-label', 'Hide the value');
+      await userEvent.click(toggle());
+      await waitFor(() => expect(input).toHaveAttribute('type', 'password'));
+    });
+  },
+};

@@ -14,6 +14,7 @@ import { Editor, Path } from 'slate';
 import { ReactEditor } from 'slate-react';
 import { caretBoxAt } from '../../../smartEditor/caretBox';
 import { useEmittedValues } from '../emittedValues';
+import { LongStringFormField } from '../long-string/LongString';
 import { usePendingEdit } from '../pendingEdit';
 import { descriptionTooltip, useDescriptionTooltips } from '../../../../helpers/descriptionTooltip';
 import { useTypeLabel, useTypeSentenceForm } from '../../typeSentenceForm';
@@ -129,6 +130,13 @@ export interface IRichTextFormFieldProps extends Omit<
   /** With `valueFormat: 'text'`: the value holds one line, so Enter adds none. */
   singleLine?: boolean;
   /**
+   * The value is a secret (the field schema's `sensitive`). One line of text is then typed into a masked box with a
+   * button that shows it and hides it again (`LongStringFormField`'s), not into this editor: a chip would show a
+   * reference, and every character typed would be read on a shared screen. A template reference is still typed
+   * as text there.
+   */
+  sensitive?: boolean;
+  /**
    * The choices the field offers, when it offers any. A value that IS one of
    * them — the whole string, as picked from the field's suggestions, or a
    * document of nothing but that string, as an edit of it stores — is drawn as
@@ -218,7 +226,7 @@ const chipValuesOf = (nodes?: ReadonlyArray<{ children?: ReadonlyArray<Record<st
     )
   );
 
-export const RichTextFormField = memo(({
+const RichTextEditorField = memo(({
   value,
   onChange,
   allowTemplates,
@@ -231,6 +239,9 @@ export const RichTextFormField = memo(({
   allowed_values,
   choiceChip,
   wholeRecords,
+  // drawn by the masked box (`RichTextFormField` below), never by the editor; kept off its DOM
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  sensitive: _sensitive,
   ...rest
 }: IRichTextFormFieldProps) => {
   const isText = valueFormat === 'text';
@@ -923,4 +934,53 @@ export const RichTextFormField = memo(({
     />
     </>
   );
+});
+
+/** What the masked box of a secret takes from the props the rich-text field was given. */
+const secretBoxProps = ({
+  id,
+  className,
+  placeholder,
+  intent,
+  disabled,
+  readOnly,
+  size,
+  autoFocus,
+  onFocus,
+  onBlur,
+  ...rest
+}: IRichTextFormFieldProps) => ({
+  id,
+  className,
+  placeholder,
+  intent,
+  disabled,
+  readOnly,
+  size,
+  autoFocus,
+  onFocus,
+  onBlur,
+  'aria-label': (rest as { 'aria-label'?: string })['aria-label'],
+});
+
+/**
+ * A form field's text, with each template reference in it drawn as a chip — or, for a secret of one line, the
+ * masked box every secret is typed into (`sensitive`).
+ */
+export const RichTextFormField = memo((props: IRichTextFormFieldProps) => {
+  const { sensitive, valueFormat, singleLine, value, onChange } = props;
+  if (sensitive && valueFormat === 'text' && singleLine) {
+    return (
+      <LongStringFormField
+        {...(secretBoxProps(props) as Record<string, unknown>)}
+        type='string'
+        sensitive
+        // every key is passed on at once, as this editor does: a form submitted by Enter sees the last one
+        debounceMs={0}
+        value={typeof value === 'string' ? value : ''}
+        onChange={(next) => onChange?.(next)}
+      />
+    );
+  }
+  return <RichTextEditorField {...props} />;
 });

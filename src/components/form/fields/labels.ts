@@ -48,6 +48,14 @@ export interface IFieldLabels {
   binaryPlaceholder: string;
   /** The text box of a binary field. */
   binaryValuePlaceholder: string;
+  /** The button of a secret's masked box (a password, an API key): it shows what was typed, then hides it again. */
+  showSecret: string;
+  hideSecret: string;
+  /**
+   * The row a select that takes a value of its own offers for the text typed into its search: the typed text, to be
+   * the field's value. A field's schema can give its own words (`typed_value_label`).
+   */
+  useTypedValue: (value: string) => string;
   /** A field of a type no editor draws. */
   unknownType: string;
   /** The control of a field that can be null. */
@@ -124,6 +132,9 @@ export const DEFAULT_FIELD_LABELS: IFieldLabels = {
   schemaNotLoaded: (schema) => `The schema "${schema}" could not be loaded.`,
   binaryPlaceholder: 'Base64, 0x hex, or data: URL',
   binaryValuePlaceholder: 'Base64-encoded binary value',
+  showSecret: 'Show the value',
+  hideSecret: 'Hide the value',
+  useTypedValue: (value) => `Use “${value}”`,
   unknownType: 'Unknown type!',
   setAsNull: 'Set as null',
   unsetNull: 'Unset null',

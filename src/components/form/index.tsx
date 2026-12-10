@@ -29,6 +29,10 @@ export { usePendingEdit } from './fields/pendingEdit';
 export type { IPendingEdit } from './fields/pendingEdit';
 export * from './fields/select/Select';
 export * from './fields/select/SelectCollection';
+// what a select that takes a value of its own offers for the typed text, for an app's own creatable selects too
+export * from './fields/select/typedValueOffer';
+// what makes a text box a secret's box, for an app's own secret fields too
+export * from './fields/string/secretInput';
 export * from './fields/string/String';
 export * from './fields/template/ExampleValueModal';
 export * from './fields/template/TemplateField';

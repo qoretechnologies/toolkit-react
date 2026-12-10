@@ -23,6 +23,7 @@ import {
   UNAVAILABLE_ITEM_CLASS,
 } from './SelectCollection';
 import { useUnavailableLabelOpacity } from './unavailableRow';
+import { typedValueOfferProps } from './typedValueOffer';
 import { useReqraftLabels } from '../../../../helpers/reqraftLabels';
 import { useIsCalmForm } from '../../engine/formAppearance';
 
@@ -52,6 +53,11 @@ export interface ISelectFormFieldProps {
    * whose value is a string.
    */
   canCreateItems?: boolean;
+  /**
+   * The field's own words for the row offering the typed text as the value (`canCreateItems`), with `{value}` where
+   * the text goes: an answer field's "Answer “{value}”". The page's ("Use “…”") where not given.
+   */
+  typedValueLabel?: string;
   /** Label for the CLOSED trigger in place of the selected item's
    * `display_name` — the open list keeps the item labels (e.g. a unit symbol
    * on the trigger, full names in the picker). Ignored while nothing is
@@ -109,6 +115,7 @@ export const SelectFormField = memo(
     filters,
     showDescription = true,
     canCreateItems,
+    typedValueLabel,
     valueLabel,
     markedValue,
     groups,
@@ -458,6 +465,7 @@ export const SelectFormField = memo(
           }
           onValueChange={handleCreatableChange}
           canCreateItems
+          {...typedValueOfferProps(fieldWords, typedValueLabel)}
           enterKeySelects
           disabled={disabled}
           size={componentSize}

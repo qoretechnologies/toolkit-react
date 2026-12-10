@@ -272,6 +272,12 @@ export type IOptionsSchemaArg = TDistributiveOmit<TQorusFormFieldSchema, 'messag
   /** The hover of that way in, likewise; the page's where not given. */
   template_tooltip?: string;
   /**
+   * The field's own words for the row its picker offers the typed text by, where it takes a value of its own
+   * (`allowed_values_creatable`): `{value}` stands for the typed text ("Answer “{value}”"; without it the text
+   * follows the words, in quotes). The page's ("Use “…”") where not given.
+   */
+  typed_value_label?: string;
+  /**
    * Siblings this field renders inside its own editor instead of on rows of
    * their own — a code editor and its language, say.
    */
@@ -4375,6 +4381,9 @@ const FormEngineImpl = ({
               (options?.[optionName] as IOptionsSchemaArg | undefined)?.allowed_values_groups
             }
             templateLabel={(options?.[optionName] as IOptionsSchemaArg | undefined)?.template_label}
+            typed_value_label={
+              (options?.[optionName] as IOptionsSchemaArg | undefined)?.typed_value_label
+            }
             templateTooltip={
               (options?.[optionName] as IOptionsSchemaArg | undefined)?.template_tooltip
             }

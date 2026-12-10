@@ -131,6 +131,8 @@ export interface IFormFieldProps<T extends TFormFieldType = TFormFieldType> exte
   ui_element_type?: string;
   /** How the groups the allowed values are listed in are drawn — see `ISelectFieldCollectionGroup`. */
   allowed_values_groups?: TSelectFieldCollectionGroups;
+  /** The field's own words for the row its picker offers the typed text by (`typed_value_label` in a form's schema). */
+  typed_value_label?: string;
   /** Fixed allowed values for list items */
   element_allowed_values?: IQorusAllowedValue[];
   element_allowed_values_creatable?: boolean;
@@ -151,6 +153,7 @@ export const FormField = <T extends TFormFieldType>({
   allowed_values,
   allowed_values_creatable,
   allowed_values_groups,
+  typed_value_label,
   arg_schema,
   element_type,
   ui_element_type,
@@ -197,6 +200,7 @@ export const FormField = <T extends TFormFieldType>({
           value={(value as unknown[]) ?? []}
           onChange={(selected) => handleChange(selected as TFormFieldValueType<T>)}
           canCreateItems={allowed_values_creatable || !size(allowed_values)}
+          typedValueLabel={typed_value_label}
           disabled={(rest as { disabled?: boolean }).disabled}
           size={fieldSize}
         />
@@ -664,6 +668,7 @@ export const FormField = <T extends TFormFieldType>({
           value={value}
           onChange={(val) => handleChange(val as TFormFieldValueType<T>)}
           canCreateItems
+          typedValueLabel={typed_value_label}
           fluid
           size={fieldSize}
           disabled={(rest as { disabled?: boolean }).disabled}

@@ -2329,6 +2329,8 @@ const TemplateFieldImpl = memo(
             <RichTextFormField
                 wholeRecords={takesRecords}
                 className='template-selector value-tab-text'
+                // a secret is masked here too: the value tab's text is the secret itself
+                sensitive={(rest as { sensitive?: boolean }).sensitive}
                 valueFormat='text'
                 /* A whole number or a number is typed on a numeric keyboard where the device has one, as its own
                    input was; templates are picked from the list the field opens, and an expression
@@ -2724,6 +2726,8 @@ const TemplateFieldImpl = memo(
           <RichTextFormField
             wholeRecords={takesRecords}
             className='template-selector'
+            // a secret is masked in template mode too: what is typed around a reference may be the secret itself
+            sensitive={(rest as { sensitive?: boolean }).sensitive}
             valueFormat='text'
             singleLine={isSingleLineStringType('string')}
             /* null shows as null, not as an empty field: the two are different values, and an

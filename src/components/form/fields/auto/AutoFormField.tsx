@@ -141,6 +141,8 @@ export interface IAutoFieldProps
    * while a search runs). See `ISelectFieldCollectionGroup`.
    */
   allowed_values_groups?: TSelectFieldCollectionGroups;
+  /** The field's own words for the row its picker offers the typed text by (`typed_value_label` in a form's schema). */
+  typed_value_label?: string;
 
   app?: string;
   action?: string;
@@ -623,6 +625,7 @@ function AutoField<T = any>({
         showDescription={rest.showDescription}
         forceDropdown={rest.forceDropdown}
         allowCreation={rest.allowed_values_creatable}
+        typedValueLabel={rest.typed_value_label}
         showSavedValues={showSavedValues}
         groups={rest.allowed_values_groups}
         readOnly={rest.readonly}
@@ -1159,6 +1162,7 @@ function AutoField<T = any>({
               value={(value as unknown[]) ?? []}
               onChange={(selected) => handleChange(name, selected)}
               canCreateItems={rest.allowed_values_creatable || !size(rest.allowed_values)}
+              typedValueLabel={rest.typed_value_label}
               disabled={rest.disabled}
               size={rest.size}
             />

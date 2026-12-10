@@ -1,4 +1,4 @@
-import { ReqoreTextarea } from '@qoretechnologies/reqore';
+import { ReqoreInput, ReqoreTextarea } from '@qoretechnologies/reqore';
 import { IReqoreTextareaProps } from '@qoretechnologies/reqore/dist/components/Textarea';
 import {
   ChangeEvent,
@@ -11,6 +11,7 @@ import {
   useState,
 } from 'react';
 import { useDebounce } from 'react-use';
+import { useReqraftLabels } from '../../../../helpers/reqraftLabels';
 import {
   flattenToSingleLine,
   hasLineBreak,
@@ -20,6 +21,7 @@ import { sayTemplateTypesInWords } from '../../../../helpers/templateItems';
 import { useTypeLabel } from '../../typeSentenceForm';
 import { useEmittedValues } from '../emittedValues';
 import { usePendingEdit } from '../pendingEdit';
+import { secretInputProps } from '../string/secretInput';
 
 export interface ILongStringFormFieldProps extends Omit<IReqoreTextareaProps, 'onChange'> {
   value?: string;
@@ -38,7 +40,36 @@ export interface ILongStringFormFieldProps extends Omit<IReqoreTextareaProps, 'o
    * the last thing typed, not the text from 100 ms earlier.
    */
   debounceMs?: number;
+  /**
+   * The value is a secret (the field schema's `sensitive`). One that holds one line is typed into a masked box with
+   * a button that shows it and hides it again. One that spans lines (a key file) stays a text area: a password box
+   * would drop its line breaks.
+   */
+  sensitive?: boolean;
 }
+
+/** What a secret's box takes of the props a text area was given; the rest is a text area's own. */
+const SECRET_BOX_PROPS = [
+  'id',
+  'className',
+  'placeholder',
+  'intent',
+  'disabled',
+  'readOnly',
+  'size',
+  'flat',
+  'minimal',
+  'autoFocus',
+  'tooltip',
+  'onFocus',
+  'onBlur',
+  'onKeyDown',
+  'aria-label',
+  'aria-labelledby',
+  'aria-describedby',
+  'aria-invalid',
+  'aria-required',
+] as const;
 
 export const LongStringFormField = ({
   value,
@@ -46,8 +77,10 @@ export const LongStringFormField = ({
   onClearClick,
   type,
   debounceMs = 100,
+  sensitive,
   ...rest
 }: ILongStringFormFieldProps) => {
+  const fieldWords = useReqraftLabels().fields;
   const [localValue, setLocalValue] = useState<string>(value ?? '');
   /* What this field last TOLD its parent, which is not the same as the value it
      was given. Comparing against the prop loses a clear wherever the parent
@@ -166,6 +199,28 @@ export const LongStringFormField = ({
       },
     [rest.templates, typeLabel]
   );
+
+  /* A one-line secret is masked while it is typed. A new connection's form draws its text through this field (and
+     through the rich-text one, which hands a secret here), so an API secret was typed in clear on a shared screen;
+     only the plain string field masked one. Same value, same pause and same clear: only the box differs. */
+  if (sensitive && singleLine) {
+    const boxProps = Object.fromEntries(
+      SECRET_BOX_PROPS.filter((key) => key in rest).map((key) => [
+        key,
+        (rest as Record<string, unknown>)[key],
+      ])
+    );
+    return (
+      <ReqoreInput
+        {...boxProps}
+        fluid
+        value={localValue}
+        onChange={(event) => handleChange(event as unknown as ChangeEvent<HTMLTextAreaElement>)}
+        onClearClick={handleClearClick}
+        {...secretInputProps(fieldWords)}
+      />
+    );
+  }
 
   return (
     <ReqoreTextarea

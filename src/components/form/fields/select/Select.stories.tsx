@@ -489,7 +489,7 @@ export const CreatableOffersToCreate: Story = {
     docs: {
       description: {
         story:
-          'Typing a value no candidate matches offers to create it, above the candidates that do match. This is the affordance a single-value field had no way to express before: the list stays a list, and the value outside it is still reachable.',
+          'Renders a creatable Select with a path typed that no candidate matches. The list offers the typed text as the value, "Use “…”", drawn like the rows around it, and says nothing about a miss.',
       },
     },
   },
@@ -500,6 +500,41 @@ export const CreatableOffersToCreate: Story = {
     await waitFor(
       () => expect(document.querySelector('.reqore-popover-content')).toBeInTheDocument(),
       { timeout: 2000 }
+    );
+    const page = within(document.body);
+    await waitFor(() =>
+      expect(page.getAllByText('Use “$.create.body.items[0].sku”').length).toBeGreaterThan(0)
+    );
+    // Reqore's words for a miss: a value of its own is what this field takes, not a miss
+    await expect(page.queryByText('No existing items found')).toBeNull();
+  },
+};
+
+export const CreatableOffersInTheFieldsOwnWords: Story = {
+  args: {
+    canCreateItems: true,
+    items: PATH_ITEMS,
+    typedValueLabel: 'Read the path “{value}”',
+  },
+  parameters: {
+    // Interaction-only: the play is the guard, and `CreatableOffersToCreate` pictures the offer's look.
+    qlip: { skip: true },
+    docs: {
+      description: {
+        story:
+          'Renders a creatable Select whose field gives its own words for the offer (`typedValueLabel`). Typing a path no candidate matches offers it as "Read the path “…”".',
+      },
+    },
+  },
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    await fireEvent.change(canvas.getByRole('textbox'), {
+      target: { value: '$.create.body.items[0].sku' },
+    });
+    await waitFor(() =>
+      expect(
+        within(document.body).getAllByText('Read the path “$.create.body.items[0].sku”').length
+      ).toBeGreaterThan(0)
     );
   },
 };

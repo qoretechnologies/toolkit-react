@@ -54,6 +54,8 @@ export interface IFieldAllowedValuesProps extends Pick<
   groups?: TSelectFieldCollectionGroups;
   /** The field's own placeholder: what the select holding its value says while it holds none. */
   placeholder?: string;
+  /** The field's own words for the row offering the typed text (`allowCreation`); see `SelectFormField`. */
+  typedValueLabel?: string;
   [key: string]: any;
 }
 
@@ -248,6 +250,7 @@ export const FieldAllowedValues = memo(
     label,
     groups,
     placeholder,
+    typedValueLabel,
   }: IFieldAllowedValuesProps) => {
     const fieldWords = useReqraftLabels().fields;
     /* Resolved against the form this field stands in — the value's own
@@ -311,6 +314,7 @@ export const FieldAllowedValues = memo(
           value={value}
           onChange={(value) => onChange(name, value)}
           canCreateItems
+          typedValueLabel={typedValueLabel}
           fluid
           fixed={false}
           showDescription={Boolean(showDescription || showDescription === undefined)}
