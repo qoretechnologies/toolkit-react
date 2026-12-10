@@ -77,6 +77,9 @@ export const Plain: Story = {
  */
 export const FailedSendKeepsTheDraft: Story = {
   parameters: {
+    // Interaction-only: the play assertions are the guard, and a draft with a staged
+    // file is already pictured by `TicketReplyBox › WithScreenshotAndReferences`.
+    qlip: { skip: true },
     docs: {
       description: {
         story:

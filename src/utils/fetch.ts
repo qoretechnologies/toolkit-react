@@ -49,8 +49,9 @@ export interface IReqraftFetchConfig {
    * interactive support session asks for nothing its read surface refuses — so
    * the server is not asked only to say no, and the caller meets the same answer either way.
    *
-   * Not asked for reqraft's sockets, or for the requests it sends to a url the app hands it
-   * (ticket attachments, tracking): the app decides those where it opens or makes them.
+   * Ticket attachments are asked too: their bytes go through `queryRaw`, as a `noApiPrefix`
+   * request. Not asked for reqraft's sockets, or for tracking, which sends to a url the app
+   * hands it: the app decides those where it opens or makes them.
    */
   requestGuard?: (request: IReqraftRequest) => IReqraftRequestRefusal | undefined;
 }
