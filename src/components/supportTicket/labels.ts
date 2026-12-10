@@ -103,6 +103,10 @@ export interface ISupportTicketLabels {
   /** A picked file that could not be read for upload. */
   fileReadFailed: (filename: string) => string;
   rename: string;
+  /** A staged file's rename button, for a screen reader: which file it renames. */
+  renameFile: (filename: string) => string;
+  /** A staged file's remove button: which file it takes off the message. */
+  removeFile: (filename: string) => string;
   clickToPreview: string;
 
   /* ── interface references (`InterfaceReferenceTags`) ── */
@@ -335,6 +339,8 @@ export const DEFAULT_SUPPORT_TICKET_LABELS: ISupportTicketLabels = {
   notAnImage: 'The attachment is not an image that can be shown',
   fileReadFailed: (filename) => `Could not read ${filename}`,
   rename: 'Rename',
+  renameFile: (filename) => `Rename “${filename}”`,
+  removeFile: (filename) => `Remove “${filename}”`,
   clickToPreview: 'Click to preview',
 
   openReference: (kind, name) => `Open ${kind} ${name}`,

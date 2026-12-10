@@ -35,6 +35,7 @@ import {
 } from 'react';
 import styled from 'styled-components';
 import { useReqraftLabels } from '../../helpers/reqraftLabels';
+import { AttachmentChips } from '../supportTicket/AttachmentChips';
 import {
   clipboardImages,
   EMPTY_RICH_VALUE,
@@ -73,8 +74,8 @@ export interface IComposerSendAction {
   customTheme?: TCustomTheme;
   /** render the button minimal (subtle, blends into the bar — the Qonsole style). */
   minimal?: boolean;
-  /** What a press of this action says when there is nothing to send yet; the composer's
-   *  `emptyMessage` otherwise. */
+  /** What Enter says for this action while there is nothing to send yet (its button is disabled then); the
+   *  composer's `emptyMessage` otherwise. */
   emptyMessage?: string;
 }
 
@@ -134,11 +135,10 @@ export interface IComposerProps {
   /** allow sending with empty text (e.g. attachments only). Default false. */
   allowEmptySend?: boolean;
   /**
-   * What a press of Send says when there is nothing to send yet ("Write a reply first"). Send is
-   * never disabled (BRAND_DESIGN "The Submit says what is left before it is pressed"): a press
-   * with nothing written sends nothing, turns the composer's edge amber, says this under it and
-   * puts the caret in it. The line goes as soon as something is written. Defaults to the
-   * `composer.writeFirst` label.
+   * What Enter says when there is nothing to send yet ("Write a reply first"). Send is disabled
+   * while there is nothing to send, as a message box's Send is; Enter in the empty field sends
+   * nothing, turns the composer's edge amber, says this under it and keeps the caret in it. The
+   * line goes as soon as something is written. Defaults to the `composer.writeFirst` label.
    */
   emptyMessage?: string;
   /** Extra attach-menu entries beyond "Upload files" (receives `addFiles`). With any
@@ -199,12 +199,9 @@ const StyledContentsWrapper = styled.div`
   display: contents;
 `;
 
+// The staged files' inset: 8px on the left, so they line up with the editor text; the 10px bottom gives space
+// before whatever follows (references / editor).
 const StyledAttachmentList = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  // 8px left inset (as in the IDE) so it lines up with the editor text; the 10px
-  // bottom gives space before whatever follows (references / editor).
   padding: 8px 8px 10px;
 `;
 
@@ -212,42 +209,6 @@ const StyledAttachmentList = styled.div`
 // inset as the attachment strip so both line up with the editor text, not the bar edge.
 const StyledAboveInput = styled.div`
   padding-left: 8px;
-`;
-
-const StyledAttachment = styled.div`
-  position: relative;
-  display: inline-block;
-`;
-
-const StyledAttachmentImage = styled.img`
-  display: block;
-  max-height: 80px;
-  border-radius: 4px;
-  border: 1px solid rgba(123, 104, 238, 0.3);
-`;
-
-const StyledAttachmentFile = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 40px;
-  padding: 0 12px;
-  border-radius: 4px;
-  border: 1px solid rgba(123, 104, 238, 0.3);
-  background: rgba(123, 104, 238, 0.08);
-  max-width: 220px;
-`;
-
-const StyledAttachmentFilename = styled(ReqoreSpan)`
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-`;
-
-const StyledAttachmentRemoveWrapper = styled.div`
-  position: absolute;
-  top: -8px;
-  right: -8px;
 `;
 
 /** The Qonsole bar effect — a `custom1` gradient border over a transparent fill,
@@ -306,16 +267,8 @@ export const Composer = forwardRef<IComposerHandle, IComposerProps>(function Com
   );
   const [plainValue, setPlainValue] = useState(defaultText ?? '');
   const [files, setFiles] = useState<File[]>(() => defaultFiles ?? []);
-  const [previews, setPreviews] = useState<string[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
-
-  // Image thumbnails for the preview strip; object URLs revoked on change/unmount.
-  useEffect(() => {
-    const urls = files.map((f) => (f.type.startsWith('image/') ? URL.createObjectURL(f) : ''));
-    setPreviews(urls);
-    return () => urls.forEach((u) => u && URL.revokeObjectURL(u));
-  }, [files]);
 
   const getText = (): string =>
     editor === 'rich' ? richValueToString(richValue) : plainValue;
@@ -365,6 +318,13 @@ export const Composer = forwardRef<IComposerHandle, IComposerProps>(function Com
   };
   const removeFile = (index: number): void =>
     setFiles((prev) => prev.filter((_, j) => j !== index));
+  // a File's name is read-only: a renamed file is a copy under the new name
+  const renameFile = (index: number, name: string): void =>
+    setFiles((prev) =>
+      prev.map((file, j) =>
+        j === index ? new File([file], name, { type: file.type, lastModified: file.lastModified }) : file
+      )
+    );
 
   const handlePaste = (event: ReactClipboardEvent): void => {
     const images = clipboardImages(event);
@@ -376,8 +336,9 @@ export const Composer = forwardRef<IComposerHandle, IComposerProps>(function Com
 
   const text = getText();
   const hasSomethingToSend = allowEmptySend || !!text.trim() || files.length > 0;
-  /* Send is never disabled: a press with nothing to send says why at the field instead. */
-  /** The sentence a press with nothing to send left under the field, until something is written. */
+  /* Send is disabled while there is nothing to send, as a message box's Send is: an empty message is not
+     something to send. Enter in the empty field says why at the field instead. */
+  /** The sentence Enter with nothing to send left under the field, until something is written. */
   const [needsText, setNeedsText] = useState<string | undefined>(undefined);
 
   useEffect(() => {
@@ -442,12 +403,14 @@ export const Composer = forwardRef<IComposerHandle, IComposerProps>(function Com
   // the Qonsole accent send (minimal, custom1-themed) or any other look.
   const sendButton = (action: IComposerSendAction) => (
     <ReqoreButton
+      className='composer-send'
       icon={action.icon}
       intent={action.intent}
       customTheme={action.customTheme}
       minimal={action.minimal}
       size={size}
       loading={sending}
+      disabled={!hasSomethingToSend}
       flat
       onClick={() => handleSend(action.id)}
       fixed={!isSplit}
@@ -483,30 +446,16 @@ export const Composer = forwardRef<IComposerHandle, IComposerProps>(function Com
             e.target.value = '';
           }}
         />
+        {/* the staged files as every staged file is drawn: an image as a thumbnail card that opens the
+            lightbox, any other file as a chip, each with rename and remove buttons a finger can press */}
         {files.length > 0 && (
-          <StyledAttachmentList>
-            {files.map((file, index) => (
-              <StyledAttachment key={`${file.name}-${index}`}>
-                {previews[index] ? (
-                  <StyledAttachmentImage src={previews[index]} alt={file.name} />
-                ) : (
-                  <StyledAttachmentFile title={file.name}>
-                    <ReqoreIcon icon='FileLine' size='small' />
-                    <StyledAttachmentFilename size='small'>{file.name}</StyledAttachmentFilename>
-                  </StyledAttachmentFile>
-                )}
-                <StyledAttachmentRemoveWrapper>
-                  <ReqoreButton
-                    icon='CloseLine'
-                    size='micro'
-                    leftIconProps={{ size: 'tiny' }}
-                    circle
-                    onClick={() => removeFile(index)}
-                    tooltip={words.removeAttachment}
-                  />
-                </StyledAttachmentRemoveWrapper>
-              </StyledAttachment>
-            ))}
+          <StyledAttachmentList className='composer-attachments'>
+            <AttachmentChips
+              files={files}
+              onRemove={removeFile}
+              onRename={renameFile}
+              disabled={sending}
+            />
           </StyledAttachmentList>
         )}
         <ReqoreControlGroup vertical fluid>
@@ -595,7 +544,7 @@ export const Composer = forwardRef<IComposerHandle, IComposerProps>(function Com
                     intent={primary.intent}
                     customTheme={primary.customTheme}
                     minimal={primary.minimal}
-                    disabled={sending}
+                    disabled={sending || !hasSomethingToSend}
                     tooltip={words.moreSendOptions}
                     items={actions.map((action) => ({
                       label: action.label,

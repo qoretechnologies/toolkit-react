@@ -71,7 +71,7 @@ export const WithImages: Story = {
     docs: {
       description: {
         story:
-          'Renders two staged screenshots as thumbnail cards and a log as a chip, where clicking a screenshot opens the shared lightbox while the log stays a plain chip.',
+          'Renders two staged screenshots as thumbnail cards and a log as a chip, each with its rename and remove buttons (under a card\'s name, beside a chip), where clicking a screenshot opens the shared lightbox while the log stays a plain chip.',
       },
     },
   },
@@ -160,8 +160,10 @@ export const Rename: Story = {
     if (!chip) {
       throw new Error('chip not found');
     }
-    // click the rename pencil (its own action; the ✕ is a separate reqore-tag-remove)
-    const renameAction = chip.querySelector<HTMLElement>('.reqore-tag-action:not(.reqore-tag-remove)');
+    // click the rename pencil, the card's own button beside its ✕
+    const renameAction = chip
+      .closest<HTMLElement>('.attachment-image-card')
+      ?.querySelector<HTMLElement>('.attachment-file-rename');
     if (!renameAction) {
       throw new Error('rename action not rendered');
     }
@@ -190,7 +192,7 @@ export const AnImageIsAThumbnailCard: Story = {
     docs: {
       description: {
         story:
-          'A staged screenshot and a PDF: the image is a small card with its picture and its name under it, so it reads as the screenshot it is; the PDF stays a chip with a paperclip.',
+          'A staged screenshot and a PDF: the image is a small card with its picture, its name under it and, under the name, a rename and a remove button sharing the card\'s width, so it reads as the screenshot it is; the PDF stays a chip with a paperclip and the same two buttons beside it. The buttons are big enough for a finger.',
       },
     },
   },
@@ -229,5 +231,18 @@ export const AnImageIsAThumbnailCard: Story = {
     const pdf = canvas.getByText('order-sync-runbook.pdf');
     await expect(pdf.closest('.attachment-image-card'), 'a PDF is not a card').toBeNull();
     await expect(pdf.closest('.reqore-tag')).toBeTruthy();
+    // renaming and removing are buttons a finger can press, not a tag's small icons: the card's pair shares its
+    // width, and the chip's pair is the same size
+    const cardButtons = [...card.querySelectorAll<HTMLElement>('.attachment-file-actions .reqore-button')];
+    await expect(cardButtons, 'the card has its rename and remove').toHaveLength(2);
+    const chipButtons = [
+      ...pdf.closest('.attachment-file-chip')!.querySelectorAll<HTMLElement>('.attachment-file-actions .reqore-button'),
+    ];
+    await expect(chipButtons, 'the chip has its rename and remove').toHaveLength(2);
+    for (const button of [...cardButtons, ...chipButtons]) {
+      await expect(button.getBoundingClientRect().height, 'a button a finger can press').toBeGreaterThanOrEqual(36);
+    }
+    const pair = cardButtons.reduce((width, button) => width + button.getBoundingClientRect().width, 0);
+    await expect(pair, 'the pair spans the card').toBeGreaterThan(card.getBoundingClientRect().width * 0.8);
   },
 };

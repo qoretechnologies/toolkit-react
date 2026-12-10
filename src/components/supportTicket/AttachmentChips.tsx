@@ -1,4 +1,11 @@
-import { ReqoreControlGroup, ReqoreInput, ReqoreTag, useReqoreTheme } from '@qoretechnologies/reqore';
+import {
+  ReqoreButton,
+  ReqoreControlGroup,
+  ReqoreInput,
+  ReqoreTag,
+  useReqoreProperty,
+  useReqoreTheme,
+} from '@qoretechnologies/reqore';
 import { getReadableColor } from '@qoretechnologies/reqore/dist/helpers/colors';
 import { rgba } from 'polished';
 import { useEffect, useRef, useState } from 'react';
@@ -15,6 +22,9 @@ import { ImageLightbox } from '../imageLightbox';
  * around it (as a message's attachments in the thread are laid out). When `onRename` is given, a pencil turns the chip into an
  * inline input so a captured `screenshot-<timestamp>.png` can be given a meaningful name (a
  * File's name is read-only, so the host swaps in a renamed copy).
+ *
+ * Renaming and removing are buttons a finger can press, beside a chip's name and under a card's: a tag's own
+ * actions are drawn at the tag's size, about 14px on a staged file's name, too small to hit on a phone.
  *
  * The thumbnail object URLs ARE the full-image URLs the lightbox shows, so they're created
  * once here and revoked when the file set changes or on unmount. Renders nothing when empty.
@@ -70,6 +80,10 @@ const StyledImageCardThumb = styled.button<{ $wash: string; $ring: string }>`
 export const AttachmentChips = ({ files, onRemove, onRename, disabled }: IAttachmentChipsProps) => {
   const words = useReqraftLabels().supportTicket;
   const theme = useReqoreTheme();
+  /* The buttons' size: 38px with a mouse, 48px where the pointer is a finger (a touch target is 44px). One size
+     for both, so the two buttons of a file read as one pair. */
+  const isHoverCapable = useReqoreProperty('isHoverCapable');
+  const buttonSize = isHoverCapable ? 'normal' : 'big';
   const readable = getReadableColor(theme);
   const edge = rgba(readable, 0.12);
   const wash = rgba(readable, 0.04);
@@ -143,19 +157,55 @@ export const AttachmentChips = ({ files, onRemove, onRename, disabled }: IAttach
     />
   );
 
-  const actionsFor = (index: number) =>
-    onRename && !disabled
-      ? [
-          {
-            icon: 'Edit2Line' as const,
-            tooltip: words.rename,
-            onClick: (event: React.MouseEvent<HTMLDivElement>) => {
+  /** A file's rename and remove buttons; none where the file cannot be changed. On a card they share its width. */
+  const fileButtons = (index: number, fluid?: boolean) => {
+    const name = files[index].name;
+    const canRename = !!onRename && !disabled;
+
+    if (disabled) {
+      return null;
+    }
+
+    return (
+      <ReqoreControlGroup
+        className='attachment-file-actions'
+        gapSize='small'
+        fluid={fluid}
+        fixed={!fluid}
+      >
+        {canRename ? (
+          <ReqoreButton
+            className='attachment-file-rename'
+            icon='Edit2Line'
+            size={buttonSize}
+            minimal
+            flat
+            fluid={fluid}
+            tooltip={words.rename}
+            aria-label={words.renameFile(name)}
+            onClick={(event) => {
               event.stopPropagation();
               startRename(index);
-            },
-          },
-        ]
-      : undefined;
+            }}
+          />
+        ) : null}
+        <ReqoreButton
+          className='attachment-file-remove'
+          icon='CloseLine'
+          size={buttonSize}
+          minimal
+          flat
+          fluid={fluid}
+          tooltip={words.removeFile(name)}
+          aria-label={words.removeFile(name)}
+          onClick={(event) => {
+            event.stopPropagation();
+            onRemove(index);
+          }}
+        />
+      </ReqoreControlGroup>
+    );
+  };
 
   const otherFiles = files
     .map((file, index) => ({ file, index }))
@@ -187,19 +237,20 @@ export const AttachmentChips = ({ files, onRemove, onRename, disabled }: IAttach
                 {editingIndex === index ? (
                   renameInput(index, true)
                 ) : (
-                  <ReqoreTag
-                    label={file.name}
-                    size='small'
-                    appearance='text'
-                    // capped, so a long name is cut in the middle and keeps its extension; a tag with a width
-                    // wraps instead. The card's column stretches it to the card's width.
-                    maxWidth='100%'
-                    truncate='middle'
-                    labelAlign='left'
-                    actions={actionsFor(index)}
-                    onClick={() => setPreviewIndex(imageIndex)}
-                    onRemoveClick={disabled ? undefined : () => onRemove(index)}
-                  />
+                  <>
+                    <ReqoreTag
+                      label={file.name}
+                      size='small'
+                      appearance='text'
+                      // capped, so a long name is cut in the middle and keeps its extension; a tag with a width
+                      // wraps instead. The card's column stretches it to the card's width.
+                      maxWidth='100%'
+                      truncate='middle'
+                      labelAlign='left'
+                      onClick={() => setPreviewIndex(imageIndex)}
+                    />
+                    {fileButtons(index, true)}
+                  </>
                 )}
               </StyledImageCard>
             ))}
@@ -211,14 +262,15 @@ export const AttachmentChips = ({ files, onRemove, onRename, disabled }: IAttach
               editingIndex === index ? (
                 renameInput(index)
               ) : (
-                <ReqoreTag
+                <ReqoreControlGroup
                   key={`${file.name}-${index}`}
-                  icon='AttachmentLine'
-                  label={file.name}
-                  size='small'
-                  actions={actionsFor(index)}
-                  onRemoveClick={disabled ? undefined : () => onRemove(index)}
-                />
+                  className='attachment-file-chip'
+                  gapSize='tiny'
+                  verticalAlign='center'
+                >
+                  <ReqoreTag icon='AttachmentLine' label={file.name} size='small' />
+                  {fileButtons(index)}
+                </ReqoreControlGroup>
               )
             )}
           </ReqoreControlGroup>

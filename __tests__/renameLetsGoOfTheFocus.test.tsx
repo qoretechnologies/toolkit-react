@@ -44,9 +44,7 @@ const renderChips = (onRename = vi.fn()) => {
       <AttachmentChips files={[FILE]} onRemove={vi.fn()} onRename={onRename} />
     </ReqoreUIProvider>
   );
-  const pencil = result.container.querySelector(
-    '.reqore-tag-action:not(.reqore-tag-remove)'
-  ) as HTMLElement;
+  const pencil = result.container.querySelector('.attachment-file-rename') as HTMLElement;
   fireEvent.click(pencil);
   const input = result.container.querySelector('input') as HTMLInputElement;
   return { ...result, input, onRename };

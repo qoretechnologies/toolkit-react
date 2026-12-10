@@ -58,9 +58,37 @@ describe('a staged file', () => {
       </ReqoreUIProvider>
     );
 
-    const remove = container.querySelector<HTMLElement>('.attachment-image-card .reqore-tag-remove');
+    const remove = container.querySelector<HTMLElement>('.attachment-image-card .attachment-file-remove');
     expect(remove, 'the card can be removed').toBeTruthy();
     remove!.click();
     expect(onRemove).toHaveBeenCalledWith(1);
+  });
+
+  it('names the file each of its buttons acts on, for a screen reader', () => {
+    const { container } = render(
+      <ReqoreUIProvider>
+        <AttachmentChips files={[PDF, IMAGE]} onRemove={vi.fn()} onRename={vi.fn()} />
+      </ReqoreUIProvider>
+    );
+
+    const labels = [...container.querySelectorAll('.attachment-file-actions .reqore-button')].map((button) =>
+      button.getAttribute('aria-label')
+    );
+    expect(labels).toEqual([
+      `Rename “${IMAGE.name}”`,
+      `Remove “${IMAGE.name}”`,
+      `Rename “${PDF.name}”`,
+      `Remove “${PDF.name}”`,
+    ]);
+  });
+
+  it('offers no buttons where the files cannot be changed', () => {
+    const { container } = render(
+      <ReqoreUIProvider>
+        <AttachmentChips files={[PDF, IMAGE]} onRemove={vi.fn()} onRename={vi.fn()} disabled />
+      </ReqoreUIProvider>
+    );
+
+    expect(container.querySelector('.attachment-file-actions')).toBeNull();
   });
 });

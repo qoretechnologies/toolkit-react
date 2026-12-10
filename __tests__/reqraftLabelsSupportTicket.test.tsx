@@ -2,7 +2,7 @@
 /* A ticket and the composer its reply box is made of say a host's words, and the English they always did without
  * any: the vocabulary kept in maps, the sentences built outside React, and what the components draw. */
 import { ReqoreUIProvider } from '@qoretechnologies/reqore';
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Composer } from '../src/components/composer/Composer';
@@ -136,21 +136,22 @@ describe('the composer', () => {
     expect(container.textContent).toContain('Send');
   });
 
-  it('never disables Send: a press with nothing written says why and sends nothing', () => {
+  it('disables Send while nothing is written: Enter says why and sends nothing', () => {
     const onSend = vi.fn();
     const { container, getAllByText, getByRole } = mount(
       <Composer editor='plain' onSend={onSend} />
     );
     // A label may be drawn twice (the marquee keeps a hidden copy); both are in the one button.
     const send = getAllByText('Send')[0].closest('button')!;
+    const textarea = container.querySelector('textarea')!;
 
-    expect(send.disabled).toBe(false);
+    expect(send.disabled).toBe(true);
     act(() => {
-      send.click();
+      fireEvent.keyDown(textarea, { key: 'Enter' });
     });
     expect(onSend).not.toHaveBeenCalled();
     expect(getByRole('alert').textContent).toBe('Write a message first');
-    expect(document.activeElement).toBe(container.querySelector('textarea'));
+    expect(document.activeElement).toBe(textarea);
   });
 
   it("says a host's words", () => {

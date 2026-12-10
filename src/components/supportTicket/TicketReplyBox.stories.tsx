@@ -300,8 +300,8 @@ export const QogTriggerAppLogo: Story = {
 };
 
 // A stand-in "screenshot" as an SVG File so the story needs no real capture — the
-// composer's attachment strip renders any image File as a thumbnail (the real IDE
-// stages a PNG from captureScreenshot / captureRegion the same way).
+// composer draws any staged image File as a thumbnail card (a host app stages a PNG
+// it captured from the screen the same way).
 const screenshotFile = () => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="260" height="150" viewBox="0 0 260 150">
     <rect width="260" height="150" rx="8" fill="#0f0b16"/>
@@ -317,16 +317,16 @@ const screenshotFile = () => {
 };
 
 /**
- * A composed reply with both a staged screenshot (the attachment strip renders any
- * image File as a thumbnail — the real IDE stages a PNG from Take-screenshot /
- * Capture-area) and interface references on top.
+ * A composed reply with both a staged screenshot (the composer draws a staged image
+ * File as a thumbnail card, as `AttachmentChips` draws every staged file — a host app
+ * stages a PNG it captured from the screen) and interface references on top.
  */
 export const WithScreenshotAndReferences: Story = {
   parameters: {
     docs: {
       description: {
         story:
-          'Renders a composed reply carrying both a staged screenshot thumbnail in the attachment strip and interface references above the input.',
+          'Renders a composed reply carrying a staged screenshot, drawn as a thumbnail card with its name and its rename and remove buttons under the picture, and interface references above the input.',
       },
     },
   },
@@ -353,8 +353,11 @@ export const WithScreenshotAndReferences: Story = {
   },
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    // the staged screenshot thumbnail (an <img>) and the references both render
-    await expect(canvasElement.querySelector('img')).not.toBeNull();
+    // the staged screenshot's card (its <img> once its object URL exists) and the references both render
+    const card = canvasElement.querySelector<HTMLElement>('.composer-attachments .attachment-image-card');
+    await expect(card).not.toBeNull();
+    await waitFor(() => expect(card!.querySelector('img')).not.toBeNull());
+    await expect(card!.querySelectorAll('.attachment-file-actions button')).toHaveLength(2);
     await expect(canvas.getByText('sftp-partner')).toBeInTheDocument();
   },
 };
@@ -371,24 +374,28 @@ export const NothingWrittenSaysWhy: Story = {
     docs: {
       description: {
         story:
-          "Renders the staff reply box; pressing Send reply with nothing written sends nothing and says 'Write a reply first' under the field, the caret's 'Add internal note' says 'Write the note first', and typing takes the line away.",
+          "Renders the staff reply box with nothing written: Send reply and its caret ('Add internal note') are disabled, Enter in the empty field sends nothing and says 'Write a reply first' under it, and typing takes the line away and lets Send reply be pressed.",
       },
     },
   },
   args: { allowInternalNote: true, editor: 'plain' },
   async play({ canvasElement, args }) {
     const canvas = within(canvasElement);
+    const send = canvas.getByText('Send reply').closest('button')!;
+    const caret = canvasElement.querySelector<HTMLElement>('.ticket-send-more')!;
+    const textarea = canvasElement.querySelector('textarea')!;
 
-    await userEvent.click(canvas.getByText('Send reply'));
+    await expect(send).toBeDisabled();
+    await expect(caret.closest('button') ?? caret.querySelector('button')).toBeDisabled();
+
+    await userEvent.click(textarea);
+    await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(canvas.getByRole('alert')).toHaveTextContent('Write a reply first'));
-
-    await userEvent.click(canvasElement.querySelector('.ticket-send-more') as Element);
-    await userEvent.click(await screen.findByText('Add internal note'));
-    await waitFor(() => expect(canvas.getByRole('alert')).toHaveTextContent('Write the note first'));
     await expect(args.onSend).not.toHaveBeenCalled();
 
-    await userEvent.type(canvasElement.querySelector('textarea')!, 'Looking into it');
+    await userEvent.type(textarea, 'Looking into it');
     await waitFor(() => expect(canvas.queryByRole('alert')).toBeNull());
+    await expect(send).not.toBeDisabled();
   },
 };
 

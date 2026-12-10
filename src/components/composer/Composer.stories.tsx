@@ -129,6 +129,56 @@ export const FailedSendKeepsTheDraft: Story = {
 };
 
 /**
+ * The staged files are drawn by `AttachmentChips`, as every staged file is: a renamed file
+ * is a copy under its new name, and that copy is what Send hands over.
+ */
+export const StagedFileRenamedAndRemoved: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders the plain composer with two staged log files. The first is renamed from its pencil button and the second removed from its remove button; Send hands over the one file under its new name.',
+      },
+    },
+    // Interaction-only: the composer draws its staged files with AttachmentChips, whose `WithImages` pictures a
+    // file's chip, and `TicketReplyBox › WithScreenshotAndReferences` pictures one staged in a composer.
+    qlip: { skip: true },
+  },
+  args: {
+    editor: 'plain',
+    defaultText: 'Two logs from the nightly run.',
+    defaultFiles: [
+      new File(['started 02:00'], 'run.log', { type: 'text/plain' }),
+      new File(['retried 02:05'], 'retry.log', { type: 'text/plain' }),
+    ],
+  },
+  async play({ canvasElement, args }) {
+    const canvas = within(canvasElement);
+    const chips = () =>
+      Array.from(canvasElement.querySelectorAll<HTMLElement>('.composer-attachments .attachment-file-chip'));
+
+    await waitFor(() => expect(chips()).toHaveLength(2));
+    await userEvent.click(within(chips()[0]).getByRole('button', { name: 'Rename “run.log”' }));
+    const input = canvasElement.querySelector<HTMLInputElement>('.composer-attachments input')!;
+    await userEvent.clear(input);
+    await userEvent.type(input, 'nightly-run.log{Enter}');
+    await waitFor(() => expect(canvas.getByText('nightly-run.log')).toBeInTheDocument());
+
+    await userEvent.click(within(chips()[1]).getByRole('button', { name: 'Remove “retry.log”' }));
+    await waitFor(() => expect(chips()).toHaveLength(1));
+    await expect(canvas.queryByText('retry.log')).not.toBeInTheDocument();
+
+    await userEvent.click(canvas.getByText('Send'));
+    await waitFor(() =>
+      expect(args.onSend).toHaveBeenLastCalledWith('Two logs from the nightly run.', {
+        files: [expect.objectContaining({ name: 'nightly-run.log', type: 'text/plain' })],
+        action: undefined,
+      })
+    );
+  },
+};
+
+/**
  * Multiple `sendActions` split the send button — a primary button plus a caret
  * dropdown. The primary is the first action; its `id` is echoed back to `onSend`.
  */
@@ -137,26 +187,33 @@ export const SplitSend: Story = {
     docs: {
       description: {
         story:
-          "Renders the composer with multiple sendActions, splitting Send into a primary Publish button plus a caret dropdown — sending echoes the chosen action's id back to onSend.",
+          "Renders the composer with multiple sendActions, splitting Send into a primary Send button plus a caret dropdown (Save draft). Both are disabled while the field is empty; once something is written, sending echoes the chosen action's id back to onSend.",
       },
     },
   },
   args: {
     editor: 'plain',
     sendActions: [
-      { id: 'publish', label: 'Publish', icon: 'SendPlane2Line' },
+      { id: 'send', label: 'Send', icon: 'SendPlane2Line' },
       { id: 'draft', label: 'Save draft', icon: 'FileLine' },
     ],
+    sendMenuClassName: 'composer-send-more',
   },
   async play({ canvasElement, args }) {
     const canvas = within(canvasElement);
+    const send = canvas.getByText('Send').closest('button')!;
+    // nothing written: neither Send nor its caret can be pressed
+    await expect(send).toBeDisabled();
+    const caret = canvasElement.querySelector<HTMLElement>('.composer-send-more')!;
+    await expect(caret.closest('button') ?? caret.querySelector('button')).toBeDisabled();
     const textarea = canvasElement.querySelector('textarea');
     await userEvent.type(textarea!, 'ship it');
-    await userEvent.click(canvas.getByText('Publish'));
+    await waitFor(() => expect(send).not.toBeDisabled());
+    await userEvent.click(send);
     await waitFor(() =>
       expect(args.onSend).toHaveBeenCalledWith(
         'ship it',
-        expect.objectContaining({ action: 'publish' })
+        expect.objectContaining({ action: 'send' })
       )
     );
   },
@@ -181,7 +238,7 @@ export const WithSlots: Story = {
     docs: {
       description: {
         story:
-          'Renders every composer injection slot — attachMenuItems, toolbarStart, footerActions, rightActions, aboveInput, and belowInput — each filled with a self-naming tag, so the story reads as a legible map of where each slot lands.',
+          'Renders every composer injection slot — attachMenuItems, toolbarStart, footerActions, rightActions, aboveInput, and belowInput — each filled with a self-naming tag, so the story reads as a legible map of where each slot lands. Nothing is written, so Send is disabled.',
       },
     },
   },
@@ -208,6 +265,8 @@ export const WithSlots: Story = {
     ]) {
       await expect(canvas.getByText(slot)).toBeInTheDocument();
     }
+    // nothing written: Send cannot be pressed
+    await expect(canvas.getByText('Send').closest('button')).toBeDisabled();
   },
 };
 
@@ -305,7 +364,7 @@ export const NothingWrittenSaysWhy: Story = {
     docs: {
       description: {
         story:
-          "Renders the plain composer after Send was pressed with nothing written: nothing was sent, the composer's edge is amber, 'Write a message first' sits under it and the caret is in the field. Send stays pressable throughout.",
+          "Renders the plain composer after Enter was pressed with nothing written: nothing was sent, the composer's edge is amber, 'Write a message first' sits under it and the caret is in the field. Send is disabled while there is nothing to send.",
       },
     },
   },
@@ -313,15 +372,18 @@ export const NothingWrittenSaysWhy: Story = {
   async play({ canvasElement, args }) {
     const canvas = within(canvasElement);
     const send = canvas.getByText('Send').closest('button')!;
+    const textarea = canvasElement.querySelector('textarea')!;
 
-    await expect(send).not.toBeDisabled();
-    await userEvent.click(send);
+    // nothing to send: Send cannot be pressed
+    await expect(send).toBeDisabled();
+    await userEvent.click(textarea);
+    await userEvent.keyboard('{Enter}');
 
     const line = await canvas.findByRole('alert');
     await expect(line).toHaveTextContent('Write a message first');
     await expect(line.hasAttribute('data-field-problem')).toBe(true);
     await expect(args.onSend).not.toHaveBeenCalled();
-    await waitFor(() => expect(document.activeElement).toBe(canvasElement.querySelector('textarea')));
+    await waitFor(() => expect(document.activeElement).toBe(textarea));
   },
 };
 

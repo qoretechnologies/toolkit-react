@@ -8,8 +8,6 @@ export interface IComposerLabels {
   placeholder: string;
   /** The send button, where the composer is not given a label. */
   send: string;
-  /** The tooltip of the button that takes a staged file off the message. */
-  removeAttachment: string;
   /** The tooltip of the attach menu, when it offers more than uploading. */
   attach: string;
   /** The attach menu's entry that picks files to upload. */
@@ -18,7 +16,8 @@ export interface IComposerLabels {
   attachFiles: string;
   /** The tooltip of the caret beside a split send button. */
   moreSendOptions: string;
-  /** What a press of Send says when nothing is written yet (a composer's `emptyMessage` wins). */
+  /** What Enter in the empty field says, where Send is disabled because nothing is written yet (a composer's
+   *  `emptyMessage` wins). */
   writeFirst: string;
 }
 
@@ -26,7 +25,6 @@ export interface IComposerLabels {
 export const DEFAULT_COMPOSER_LABELS: IComposerLabels = {
   placeholder: 'Write a message…',
   send: 'Send',
-  removeAttachment: 'Remove attachment',
   attach: 'Attach',
   uploadFiles: 'Upload files',
   attachFiles: 'Attach files',
