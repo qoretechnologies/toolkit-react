@@ -25,6 +25,7 @@ import {
 } from '../../../../helpers/options';
 import { Description } from '../../../Description';
 import { reqraftLabels, useReqraftLabels } from '../../../../helpers/reqraftLabels';
+import { descriptionBeyondItsName } from '../../../../helpers/fieldDescription';
 
 /**
  * The size the picker cannot be dragged below, measured on its own content.
@@ -313,37 +314,45 @@ const normalizeSelectItemDescription = (value: unknown): string | undefined => {
     .trim();
 };
 
-export const getSelectItemDescription = (
-  item: Pick<ISelectFieldCollectionItem, 'desc' | 'short_desc'>
-): string | undefined => {
-  const desc = normalizeSelectItemDescription(item.desc);
-  const shortDesc = normalizeSelectItemDescription(item.short_desc);
+type TSelectItemDescribed = Pick<ISelectFieldCollectionItem, 'desc' | 'short_desc'> &
+  Partial<Pick<ISelectFieldCollectionItem, 'name' | 'display_name'>>;
+
+/** What a choice is called in its row: its display name, else its name. */
+const selectItemName = (item: TSelectItemDescribed): unknown => item.display_name || item.name;
+
+/** A choice's description, without the lines it repeats and without one that only repeats its name. */
+const describeSelectItem = (item: TSelectItemDescribed, value: unknown): string | undefined =>
+  descriptionBeyondItsName(normalizeSelectItemDescription(value), selectItemName(item));
+
+export const getSelectItemDescription = (item: TSelectItemDescribed): string | undefined => {
+  const desc = describeSelectItem(item, item.desc);
+  const shortDesc = describeSelectItem(item, item.short_desc);
   return desc ?? shortDesc;
 };
 
 export const getSelectItemShortDescription = (
-  item: Pick<ISelectFieldCollectionItem, 'desc' | 'short_desc'> | undefined,
+  item: TSelectItemDescribed | undefined,
   defaultDesc = ''
 ): string | undefined => {
   if (!item) {
     return defaultDesc || undefined;
   }
 
-  const shortDescription = normalizeSelectItemDescription(item.short_desc);
+  const shortDescription = describeSelectItem(item, item.short_desc);
 
   return shortDescription || defaultDesc || undefined;
 };
 
 export const getSelectItemDescriptionProps = (
-  item: Pick<ISelectFieldCollectionItem, 'desc' | 'short_desc'>
+  item: TSelectItemDescribed
 ): { longDescription?: string; shortDescription?: string } => {
-  const longDescription = normalizeSelectItemDescription(item.desc);
+  const longDescription = describeSelectItem(item, item.desc);
 
   if (longDescription) {
     return { longDescription };
   }
 
-  const shortDescription = normalizeSelectItemDescription(item.short_desc);
+  const shortDescription = describeSelectItem(item, item.short_desc);
 
   return { shortDescription };
 };

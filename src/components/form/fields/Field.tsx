@@ -643,6 +643,11 @@ export const FormField = <T extends TFormFieldType>({
     // don't also render the single-value allowed-values control.
     if ((type as string) === 'multi-select' || (type as string) === 'select-array') return null;
 
+    // the field's own placeholder: what a select holding its value says while it holds none
+    const ownPlaceholder =
+      (fieldProps as { placeholder?: string } | undefined)?.placeholder ??
+      (rest as { placeholder?: string }).placeholder;
+
     // Creatable, and the value fits a chip: ONE control that both holds the
     // value and offers the candidates. The raw field above stood down for it.
     if (
@@ -662,6 +667,7 @@ export const FormField = <T extends TFormFieldType>({
           fluid
           size={fieldSize}
           disabled={(rest as { disabled?: boolean }).disabled}
+          placeholder={ownPlaceholder}
         />
       );
     }
@@ -771,6 +777,7 @@ export const FormField = <T extends TFormFieldType>({
         groups={allowed_values_groups}
         value={value}
         onChange={(val) => handleChange(val as TFormFieldValueType<T>)}
+        placeholder={ownPlaceholder}
         fluid
         forceDropdown={
           (fieldProps as { forceDropdown?: boolean } | undefined)?.forceDropdown ??

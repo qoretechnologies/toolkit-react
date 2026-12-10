@@ -6,6 +6,7 @@ import {
   KeyboardEvent,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -15,6 +16,8 @@ import {
   hasLineBreak,
   isSingleLineStringType,
 } from '../../../../helpers/singleLineString';
+import { sayTemplateTypesInWords } from '../../../../helpers/templateItems';
+import { useTypeLabel } from '../../typeSentenceForm';
 import { useEmittedValues } from '../emittedValues';
 import { usePendingEdit } from '../pendingEdit';
 
@@ -151,6 +154,18 @@ export const LongStringFormField = ({
   }, [emit, onClearClick, pending]);
 
   const style = (rest as { style?: CSSProperties }).style;
+  /* The templates its list offers say their type in words under their name, as every list of templates does
+     (`sayTemplateTypesInWords`); drawn here, at the hand-off to Reqore. This list dropped the type's badge ("int")
+     and said nothing in its place. */
+  const typeLabel = useTypeLabel();
+  const templates = useMemo(
+    () =>
+      rest.templates && {
+        ...rest.templates,
+        items: sayTemplateTypesInWords(rest.templates.items, typeLabel),
+      },
+    [rest.templates, typeLabel]
+  );
 
   return (
     <ReqoreTextarea
@@ -166,6 +181,7 @@ export const LongStringFormField = ({
       onChange={handleChange}
       onClearClick={handleClearClick}
       {...rest}
+      templates={templates}
       style={singleLine ? { ...style, resize: 'none' } : style}
       onKeyDown={handleKeyDown}
     />

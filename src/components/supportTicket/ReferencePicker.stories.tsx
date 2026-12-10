@@ -255,15 +255,15 @@ export const DeselectsAPickedInterface: Story = {
 /**
  * Interfaces can arrive as bare names or as objects carrying a description and a
  * badge — a name alone often isn't enough to tell two of them apart. A picked row
- * tints rather than filling solid, so the ones still up for choosing stay the loudest
- * things in the list.
+ * reads as a chosen value (a lighter surface and a tick, no color of its own) and
+ * keeps its description and badge.
  */
 export const WithDescriptionsAndBadges: Story = {
   parameters: {
     docs: {
       description: {
         story:
-          'Renders a kind whose interfaces carry descriptions and badges alongside one that has neither. Picking a row tints it rather than filling it solid, keeping the unpicked rows the most prominent.',
+          'Renders a kind whose interfaces carry descriptions and badges alongside one that has neither. A picked row reads as a chosen value - a surface a step lighter and a tick, with no color of its own - and keeps its description and badge; the rows still up for choosing keep their quiet look.',
       },
     },
   },

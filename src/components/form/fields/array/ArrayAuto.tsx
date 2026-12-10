@@ -19,11 +19,11 @@ import {
   useReqoreProperty,
 } from '@qoretechnologies/reqore';
 import { isEqual, map, size } from 'lodash';
-import { useEffect, useState } from 'react';
+import { FocusEvent, useEffect, useState } from 'react';
 import { useDebounce } from 'react-use';
 import { useEmittedValues } from '../emittedValues';
 import { usePendingEdit } from '../pendingEdit';
-import { validateFieldWithResult } from '../../../../helpers/validations';
+import { isOptionValueEmpty, validateFieldWithResult } from '../../../../helpers/validations';
 import { useWhyDidYouUpdate } from '../../../../hooks/useWhyDidYouUpdate';
 // Direct imports — the cycle (ArrayAuto → TemplateField/auto → ArrayAuto) is
 // safe the same way Field → AutoFormField → Field is.
@@ -46,6 +46,10 @@ const defaultValueByType = {
   hash: {},
   list: [],
 };
+
+/** An item with nothing in it yet: an empty value as the form counts one, or an empty record. */
+const isEmptyItem = (value: unknown): boolean =>
+  isOptionValueEmpty(value) || (typeof value === 'object' && !Array.isArray(value) && size(value) === 0);
 
 export interface IArrayAutoProps {
   name?: string;
@@ -83,6 +87,10 @@ export const ArrayAuto = ({
   // opening one of those on mount would be this component reopening a decision
   // the author already made.
   const [justAddedIndex, setJustAddedIndex] = useState<number | undefined>(undefined);
+  // The items added here that nobody has left yet. An empty one is not wrong while it is being filled in, as an
+  // empty field of a new form is not (a new item said "Value must be an exact number" before anyone had typed in
+  // it); leaving it, or what is typed in it, is judged as before.
+  const [freshItems, setFreshItems] = useState<number[]>([]);
   // What each item's sub-form still needs, as the sub-form reports it. A calm
   // compact sub-form draws no readiness line of its own, so the item's header
   // says it; a classic or non-compact one still says it itself, and saying it
@@ -149,11 +157,21 @@ export const ArrayAuto = ({
 
   const addValue: () => void = () => {
     setJustAddedIndex(localValue.length);
+    setFreshItems((prev) => [...prev, localValue.length]);
     setLocalValue([...localValue, defaultValueByType[rest.type]]);
   };
 
   const handleRemoveClick: (id: number) => void = (id) => {
     setLocalValue(localValue.filter((_, idx) => idx !== id));
+    // the items after it move up one place
+    setFreshItems((prev) => prev.filter((idx) => idx !== id).map((idx) => (idx > id ? idx - 1 : idx)));
+  };
+
+  // focus leaving the item, not moving within it
+  const leaveItem = (idx: number) => (event: FocusEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setFreshItems((prev) => (prev.includes(idx) ? prev.filter((item) => item !== idx) : prev));
+    }
   };
 
   const handleChange: (idx: string, itemValue: any) => void = (idx, itemValue) => {
@@ -164,7 +182,11 @@ export const ArrayAuto = ({
     setLocalValue(newValues);
   };
 
-  const showValidationMessage = (value) => {
+  const showValidationMessage = (value, idx: number) => {
+    if (freshItems.includes(idx) && isEmptyItem(value)) {
+      return null;
+    }
+
     const validationResult = validateFieldWithResult(rest.type, value);
 
     if (!validationResult.isValid) {
@@ -215,6 +237,7 @@ export const ArrayAuto = ({
           responsiveActions={false}
           responsiveTitle={false}
           className='array-auto-item'
+          onBlur={leaveItem(Number(idx))}
           collapseButtonProps={{
             transparent: true,
             style: {
@@ -265,7 +288,7 @@ export const ArrayAuto = ({
             value={val}
             onChange={(_name, value) => handleChange(idx, value)}
           />
-          {showValidationMessage(val)}
+          {showValidationMessage(val, Number(idx))}
         </ReqorePanel>
         );
       })}

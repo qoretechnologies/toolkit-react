@@ -1,4 +1,5 @@
 import { IQorusFormSchema, TQorusFormFieldSchema } from '@qoretechnologies/ts-toolkit';
+import { repeatsItsName } from './fieldDescription';
 import { reqraftLabels } from './reqraftLabels';
 
 export const getOptionsFromRequiredGroups = (
@@ -121,6 +122,43 @@ export const resolveDegenerateRequiredGroups = <T extends IQorusFormSchema | und
       required: true,
       ...(kept.length ? { required_groups: kept } : {}),
     } as TQorusFormFieldSchema;
+  });
+  return resolved as T;
+};
+
+/**
+ * The schema without the descriptions that only repeat their option's name.
+ *
+ * A server often describes an option with its own name (a step's `connection` field is shown as "Connection to
+ * Shopify" and described as "Connection to Shopify"), and the form drew those words twice: as the field's name
+ * and again as the line under it, on its hover and in its help. A description that says nothing the name has not
+ * said is not one, so the form is handed the option without it and every place that draws a description agrees.
+ * A long `desc` that says more than the name stays, whatever the short one says. The comparison is
+ * {@link repeatsItsName}'s: case, spacing, a trailing full stop and markdown do not count.
+ *
+ * Returns the schema unchanged — the same object — when no option repeats its name, so it can sit on a memo.
+ */
+export const withoutDescriptionsThatRepeatTheName = <T extends IQorusFormSchema | undefined>(schema: T): T => {
+  if (!schema) return schema;
+  const nameOf = (name: string, option: TQorusFormFieldSchema) =>
+    (option as { display_name?: unknown })?.display_name || name;
+  const repeats = (name: string, option: TQorusFormFieldSchema) =>
+    repeatsItsName(option?.short_desc, nameOf(name, option)) ||
+    repeatsItsName(option?.desc, nameOf(name, option));
+  if (!Object.entries(schema).some(([name, option]) => repeats(name, option as TQorusFormFieldSchema))) {
+    return schema;
+  }
+  const resolved: IQorusFormSchema = {};
+  Object.entries(schema).forEach(([name, option]) => {
+    const field = option as TQorusFormFieldSchema;
+    if (!repeats(name, field)) {
+      resolved[name] = option;
+      return;
+    }
+    const rest = { ...field };
+    if (repeatsItsName(rest.short_desc, nameOf(name, field))) delete rest.short_desc;
+    if (repeatsItsName(rest.desc, nameOf(name, field))) delete rest.desc;
+    resolved[name] = rest as TQorusFormFieldSchema;
   });
   return resolved as T;
 };

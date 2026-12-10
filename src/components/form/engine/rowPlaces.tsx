@@ -5,12 +5,10 @@ import { ReactNode, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
 /*
  * A row is drawn once, and shown wherever its box puts it.
  *
- * The status boxes (Needs attention, Set, Optional) follow what a row holds as it changes: the first character typed
- * into an empty required field makes it set, and it belongs in Set at once. Drawn inside its box, a row that changed
- * box was a new row - React mounts what is drawn under a new parent anew - so the field being typed in lost its
- * editor, its caret and anything it held only in itself (a list item just added and opened). The boxes kept a row
- * being edited in the box it was opened in instead, and the counts said otherwise: a list given an empty item sat in
- * Set under "0/1 set · 1 need attention".
+ * The status boxes (Needs attention, Set, Optional) follow what a row holds as it changes: a field filled in belongs
+ * in Set. A row the person is at work in waits where it is until they leave it (`rowHold`), and then moves, open,
+ * perhaps with a list item just added and opened in it. Drawn inside its box, a row that changed box was a new row -
+ * React mounts what is drawn under a new parent anew - so it lost its editor and anything it held only in itself.
  *
  * Each row is rendered into a node of its own (`hostFor`), through a portal from one place in the form that never
  * changes, so it is the same row for as long as it is in the form. Its box draws only a place for it (`RowPlace`),
@@ -25,6 +23,10 @@ import { ReactNode, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
 /** The nodes the rows are drawn into, by row: one each, for the form's life. */
 export interface IRowHosts {
   hostFor: (name: string) => HTMLElement;
+  /** The row a node is in, of this form's rows: a node in a form nested in a row is in that row. */
+  rowOf: (node: Node | null | undefined) => string | undefined;
+  /** A row's node if it has one, without making it. */
+  hostIfAny: (name: string) => HTMLElement | undefined;
 }
 
 export const useRowHosts = (): IRowHosts => {
@@ -41,6 +43,12 @@ export const useRowHosts = (): IRowHosts => {
         }
         return host;
       },
+      rowOf: (node) => {
+        if (!node) return undefined;
+        // through an array: the production build's target iterates no Map itself
+        return Array.from(hosts.current).find(([, host]) => host.contains(node))?.[0];
+      },
+      hostIfAny: (name: string) => hosts.current.get(name),
     }),
     []
   );

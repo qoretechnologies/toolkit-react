@@ -983,14 +983,16 @@ export const StyledGroupBody = styled.div<{
   /* A row is drawn into a node of its own, which its place in the box holds (\`rowPlaces\`, IN_PLACE above): the
      place stands where the row stands among its siblings, and the node draws no box. So a row is the last child of
      its node, always: the hairline under it is hidden for the last PLACE only. (No more specific than the rule
-     above it, so the calm look's own \`.readfirst-row::after\`, later, still wins.) */
+     above it, so the calm look's own \`.readfirst-row::after\`, later, still wins.) The rule starts with \`&\`: a
+     nested selector that starts with a pseudo-class (\`:where(…)\`) is joined to the box itself, with no space, as
+     \`:hover\` is, so without it the rule named a box that is itself a place and hid nothing. */
   .readfirst-row-host {
     display: contents;
   }
   .readfirst-row-host > .readfirst-row::after {
     display: block;
   }
-  ${LAST_PLACE} .readfirst-row::after {
+  & ${LAST_PLACE} .readfirst-row::after {
     display: none;
   }
   /* A row lights up under a pointer that hovers. A finger's tap leaves the browser's :hover on what it tapped

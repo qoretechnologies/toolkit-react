@@ -37,3 +37,23 @@ export const fieldHasLongDescription = (field?: {
   const short = typeof field?.short_desc === 'string' ? field.short_desc.trim() : '';
   return !short || comparisonKey(short) !== comparisonKey(plainText(long));
 };
+
+/**
+ * Does a description only repeat its name?
+ *
+ * A server often describes a field, a choice or a type with its own name: a step's connection field is called
+ * "Connection to Shopify" and described as "Connection to Shopify". Drawn under the name, on its hover or in its
+ * help, those words make the reader read the name twice and look for a difference that is not there. The
+ * comparison is the one above: case, spacing, a trailing full stop and markdown do not count. Anything that is not
+ * text (no description, a drawn one) is not a repeat.
+ */
+export const repeatsItsName = (description: unknown, name: unknown): boolean =>
+  typeof description === 'string' &&
+  typeof name === 'string' &&
+  !!description.trim() &&
+  !!name.trim() &&
+  comparisonKey(plainText(description)) === comparisonKey(plainText(name));
+
+/** The description, or nothing where it only repeats the name (see {@link repeatsItsName}). */
+export const descriptionBeyondItsName = <T>(description: T, name: unknown): T | undefined =>
+  repeatsItsName(description, name) ? undefined : description;

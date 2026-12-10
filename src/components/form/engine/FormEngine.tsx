@@ -75,11 +75,12 @@ import size from 'lodash/size';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useMeasure, useMount, useUpdateEffect } from 'react-use';
 import styled, { css } from 'styled-components';
-import { fieldHasLongDescription } from '../../../helpers/fieldDescription';
+import { descriptionBeyondItsName, fieldHasLongDescription } from '../../../helpers/fieldDescription';
 import { fixOperatorValue, getDefaultValue, insertAtIndex } from '../../../helpers/common';
 import {
   getRequiredOptionMessage,
   resolveDegenerateRequiredGroups,
+  withoutDescriptionsThatRepeatTheName,
 } from '../../../helpers/options';
 import {
   IValidationResult,
@@ -202,6 +203,7 @@ import {
   useOpenBoxes,
   useRowHosts,
 } from './rowPlaces';
+import { useHeldRows } from './rowHold';
 
 // Re-export types for consumers
 /** The compact form's three status boxes. */
@@ -1797,14 +1799,20 @@ const FormEngineImpl = ({
   /* The schema, as the form should ASK it — not always as it was served.
      `resolveDegenerateRequiredGroups` turns a one-of group that has a single
      member in this schema back into a plain required field, because a choice
-     with one option is not a choice. Applied here, at the one place the schema
+     with one option is not a choice. `withoutDescriptionsThatRepeatTheName`
+     drops a description that only repeats its option's name, which the form
+     drew twice ("Connection to Shopify" as the name and as the line under it).
+     Applied here, at the one place the schema
      enters the component, so the header, the chips, the messages, the meter and
      the read-first summary cannot disagree about it: every one of them reads
      `options`, and none of them has to know the rule. */
   const [servedOptions, setOptions] = useState<IQorusFormSchema | undefined>(
     optionsSchema || undefined
   );
-  const options = useMemo(() => resolveDegenerateRequiredGroups(servedOptions), [servedOptions]);
+  const options = useMemo(
+    () => withoutDescriptionsThatRepeatTheName(resolveDegenerateRequiredGroups(servedOptions)),
+    [servedOptions]
+  );
   /* Whether the schema the form holds is the one in force: its host is not waiting behind the skeleton, and a
      schema the host hands down has been taken in (`servedOptions` follows the `options` prop a render later).
      Until then the value is neither pruned against the schema nor emitted. A host loading the schema hands an
@@ -1918,9 +1926,8 @@ const FormEngineImpl = ({
         window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth',
     });
   }, [openedStatusBox]);
-  // Remembers each row's last settled status box, so an actively-edited field
-  // stays put when its status flips (e.g. becomes valid) instead of jumping to
-  // another box mid-edit and stealing focus. Keyed by option name.
+  // Each row's box as it is shown, which a row the person is at work in keeps when what it holds says another
+  // (`stableBucketOf`). Keyed by option name.
   const settledBucket = useRef<Record<string, 'attention' | 'set' | 'optional'>>({});
   // Each row's own node, drawn into once and moved between the boxes (`rowPlaces`)
   const rowHosts = useRowHosts();
@@ -1946,6 +1953,17 @@ const FormEngineImpl = ({
     },
     [compactWrapRef]
   );
+  // The rows the person is at work in, which stay in the box they are shown in until they are left (`rowHold`)
+  const heldRows = useHeldRows({
+    wrap: compactWrapNode,
+    rowHosts,
+    enabled: !!compact && !readOnly,
+  });
+  const { opened: rowOpened, closed: rowClosed } = heldRows;
+  /* Once the person is at work in a form that is all Optional (a row of it open, or holding the focus), the form
+     does not fold the Optional box by itself while it is mounted: the first field set made Set a box beside it, and
+     the box they were filling in closed under them. */
+  const optionalKeptOpen = useRef(false);
   /* Declared here, not where it is first USED in the render: the sticky
      measurement below takes it as a dependency, and a dependency array is
      evaluated during render — a `const` declared further down would still be
@@ -2169,23 +2187,24 @@ const FormEngineImpl = ({
     [flashOptions]
   );
 
-  // Follow a field across panels: when its status bucket changes — e.g. you fill
-  // an optional field and it jumps to Set / Needs attention — scroll to its new
-  // row and flash it so it's easy to keep track of. `settledBucket` holds each
-  // field's current panel, so diffing it after every render catches the move the
-  // instant it lands in the new panel. A field being edited moves as its value
-  // does - the first character typed into an empty required field takes it to Set,
-  // the caret with it (`rowPlaces`) - and is followed the same way. Runs every
-  // render; the diff is cheap and only fires a scroll on an ACTUAL move.
+  // Follow a field across panels: when its status bucket changes — e.g. a field
+  // filled in moves to Set — scroll to its new row and flash it so it's easy to
+  // keep track of. `settledBucket` holds each field's current panel, so diffing it
+  // after every render catches the move the instant it lands in the new panel. A
+  // field the person was at work in moves when they leave it (`rowHold`): they are
+  // somewhere else by then, and stay there, so it is flashed and not scrolled to.
+  // Runs every render; the diff is cheap and only fires on an ACTUAL move.
   const prevSettledBucket = useRef<Record<string, 'attention' | 'set' | 'optional'>>({});
+  const takeReleasedRows = heldRows.takeReleased;
   useEffect(() => {
     if (!compact) return;
     const cur = settledBucket.current;
     const prev = prevSettledBucket.current;
     const moved = Object.keys(cur).find((name) => prev[name] && prev[name] !== cur[name]);
     prevSettledBucket.current = { ...cur };
+    const left = takeReleasedRows();
     if (moved) {
-      flashOptions([moved], true);
+      flashOptions([moved], !left.has(moved));
     }
   });
 
@@ -2688,6 +2707,8 @@ const FormEngineImpl = ({
             !!(updatedValue[optionName] as { is_expression?: boolean } | undefined)?.is_expression
           )
         ) {
+          // a pick that closes the row is leaving it, as Done is (`rowHold`)
+          rowClosed(optionName);
           setExpandedOptions((prev) => prev.filter((name) => name !== optionName));
         }
 
@@ -2703,6 +2724,7 @@ const FormEngineImpl = ({
       isRendererOnly,
       compact,
       readOnly,
+      rowClosed,
       JSON.stringify(options),
       JSON.stringify(operators),
     ]
@@ -2813,8 +2835,9 @@ const FormEngineImpl = ({
     // Collapse it too: a removed field drops back to the (collapsed) Optional box
     // as a quiet addable row — if it was being edited, that editor must close
     // rather than linger as an open editor for a field that's no longer added.
+    rowClosed(optionName);
     setExpandedOptions((prev) => prev.filter((name) => name !== optionName));
-  }, []);
+  }, [rowClosed]);
 
   const handleAddOptionalFieldChange = useCallback(
     (_name: string, optionName: unknown) => {
@@ -3457,6 +3480,8 @@ const FormEngineImpl = ({
   const expandOption = useCallback(
     (optionName: string) => {
       hasAutoFocusedRef.current = true;
+      // opened again, it is the person's to work in (`rowHold`)
+      rowOpened(optionName);
       setExpandedOptions((prev) =>
         prev.includes(optionName) ? prev
           // single (default): opening a row collapses any other open one.
@@ -3464,7 +3489,7 @@ const FormEngineImpl = ({
         : [...prev, optionName]
       );
     },
-    [expandMode]
+    [expandMode, rowOpened]
   );
   /* Which field holds each absorbed one (`absorb_fields`): a code field's language has no row of its own. */
   const absorbingHosts = useMemo(() => getAbsorbingHosts(options), [options]);
@@ -3483,15 +3508,20 @@ const FormEngineImpl = ({
   /* The field a host asked to open (`focusFieldRequest`): the box that holds it is opened for it, however the form
      folds that box. */
   const [requestedField, setRequestedField] = useState<string>();
-  const collapseOption = useCallback((optionName: string) => {
-    if (alwaysExpandedRef.current.includes(optionName)) {
-      return;
-    }
-    hasAutoFocusedRef.current = true;
-    setExpandedOptions((prev) =>
-      prev.includes(optionName) ? prev.filter((name) => name !== optionName) : prev
-    );
-  }, []);
+  const collapseOption = useCallback(
+    (optionName: string) => {
+      if (alwaysExpandedRef.current.includes(optionName)) {
+        return;
+      }
+      hasAutoFocusedRef.current = true;
+      // closing the row is leaving it: it goes to the box its value takes it to at once (`rowHold`)
+      rowClosed(optionName);
+      setExpandedOptions((prev) =>
+        prev.includes(optionName) ? prev.filter((name) => name !== optionName) : prev
+      );
+    },
+    [rowClosed]
+  );
 
   // --- Caller-named starting rows (opt-in) ----------------------------------
   // `initialExpandedOptions` lets a consumer name the rows that must already
@@ -3861,16 +3891,47 @@ const FormEngineImpl = ({
     }
   }, [expandedOptions]);
 
+  /* A field the person never touched whose value is its default is not something they set: it is said under the
+     form ("Language: Qore · Change", `DefaultsNote`), not listed as "Set". Not a field
+     they have been to, opened, or chose to change; not one nobody can change, one whose value is an expression,
+     or a structured value (a hash or a list, which its row summarises). */
+  const isUntouchedDefault = useCallback(
+    (name: string): boolean => {
+      const schema = options?.[name];
+      if (
+        !schema ||
+        !('default_value' in schema) ||
+        // a field nobody can change is a row, which says why (its lock)
+        schema.disabled ||
+        (schema as { readonly?: boolean }).readonly ||
+        changedDefaults.includes(name) ||
+        expandedOptions.includes(name) ||
+        visitedOptions.includes(name)
+      ) {
+        return false;
+      }
+      return holdsScalarDefault(schema, availableOptions?.[name] as IQorusFormField | undefined);
+    },
+    [options, changedDefaults, expandedOptions, visitedOptions, availableOptions]
+  );
+
   // Read-first completion summary (how many shown options have a value set),
   // surfaced as a progress meter at the top of the compact form.
   const readFirstCompletion = useMemo(
     () =>
       getReadFirstCompletion(
-        // a hidden field (its `depends_on` does not hold) is not in the form, nor in its meter
-        omit(availableOptions, dependencyLockedNames) as Record<string, IQorusFormField | undefined>,
+        omit(availableOptions, [
+          // a hidden field (its `depends_on` does not hold) is not in the form, nor in its meter
+          ...dependencyLockedNames,
+          /* nor is a default nobody set, which is said under the form and not in the Set box: counted, the line
+             said "11/17 set" over a Set box of 9 */
+          ...Object.keys(availableOptions || {}).filter(
+            (name) => getOptionBucket(name) === 'set' && isUntouchedDefault(name)
+          ),
+        ]) as Record<string, IQorusFormField | undefined>,
         (name) => getOptionBucket(name) === 'attention'
       ),
-    [JSON.stringify(availableOptions), getOptionBucket, dependencyLockedNames]
+    [JSON.stringify(availableOptions), getOptionBucket, dependencyLockedNames, isUntouchedDefault]
   );
 
   /* The hidden fields (their `depends_on` does not hold) that hold a value: kept, not dropped silently, so the form
@@ -3982,7 +4043,7 @@ const FormEngineImpl = ({
     (optionName) => {
       return compactValue?.map((type) => ({
         label: type.display_name,
-        description: type.short_desc,
+        description: descriptionBeyondItsName(type.short_desc, type.display_name),
         onClick: (_e: any, removeTemplate: any) => {
           removeTemplate?.();
           handleValueChange(optionName, undefined, type.name);
@@ -4864,11 +4925,12 @@ const FormEngineImpl = ({
       return (compactCollapsedGroupsProp ?? ['optional']).includes(box) && !query;
     };
     /* A row's box is what it holds now - the one rule the box headers, the readiness line, the meter and the
-       host's numbers count by (`getOptionBucket`). A row being edited moves with it: it is the same row in its new
-       box, its editor and caret kept (`rowPlaces`), where it was kept in the box it was opened in, and counted
-       elsewhere. Into a closed box it does not move until it is closed: an optional value cleared
-       as it is edited stays under the caret, not in a collapsed Optional box. `settledBucket` is the box a row is
-       shown in, which is what follows a field across the boxes (the flash below). */
+       host's numbers count by (`getOptionBucket`). A row the person is at work in stays in the box it is shown in
+       until they leave it (`rowHold`), and is counted by what it holds meanwhile: the first character typed into an
+       optional field does not take it out from under the caret. It then moves, the same row in its new box, open as
+       it was (`rowPlaces`). An open row does not move into a closed box until it is closed either: an optional
+       value cleared stays where it is, not in a collapsed Optional box. `settledBucket` is the box a row is shown
+       in, which is what follows a field across the boxes (the flash below). */
     const stableBucketOf = (entry: TRowEntry): TFormEngineBoxKey => {
       const fresh = getOptionBucket(entry.name, entry.hidden);
       const shownIn = settledBucket.current[entry.name];
@@ -4876,8 +4938,8 @@ const FormEngineImpl = ({
         shownIn &&
         shownIn !== fresh &&
         !entry.hidden &&
-        expandedOptions.includes(entry.name) &&
-        boxIsClosed(fresh)
+        (heldRows.held.includes(entry.name) ||
+          (expandedOptions.includes(entry.name) && boxIsClosed(fresh)))
       ) {
         return shownIn;
       }
@@ -4894,27 +4956,8 @@ const FormEngineImpl = ({
       if (!readOnly) return fresh;
       return fresh === 'optional' ? undefined : 'set';
     };
-    /* A field the person never touched whose value is its default is not something they set: it is said under the
-       form ("Language: Qore · Change", `DefaultsNote`), not listed as "Set". Not a field
-       they have been to, opened, or chose to change; not one nobody can change, one whose value is an expression,
-       or a structured value (a hash or a list, which its row summarises). */
+    // the defaults nobody set (`isUntouchedDefault`), said under the form
     const defaultEntries: TRowEntry[] = [];
-    const isUntouchedDefault = (name: string): boolean => {
-      const schema = options?.[name];
-      if (
-        !schema ||
-        !('default_value' in schema) ||
-        // a field nobody can change is a row, which says why (its lock)
-        schema.disabled ||
-        (schema as { readonly?: boolean }).readonly ||
-        changedDefaults.includes(name) ||
-        expandedOptions.includes(name) ||
-        visitedOptions.includes(name)
-      ) {
-        return false;
-      }
-      return holdsScalarDefault(schema, availableOptions?.[name] as IQorusFormField | undefined);
-    };
     groupKeys.forEach((groupName) => {
       grouped[groupName].forEach((entry) => {
         const b = readBucketOf(entry);
@@ -4944,6 +4987,14 @@ const FormEngineImpl = ({
     // nothing is set, collapsing it leaves a card with no visible content at all.
     const onlyOptionalRows =
       bucketCount('optional') > 0 && bucketCount('attention') === 0 && bucketCount('set') === 0;
+    // …and once the person is at work in it, it stays open when that changes (`optionalKeptOpen`)
+    if (
+      onlyOptionalRows &&
+      !collapsedGroupsRequested &&
+      (expandedOptions.length > 0 || heldRows.held.length > 0)
+    ) {
+      optionalKeptOpen.current = true;
+    }
     const groupHeading = (groupName: string) => {
       if (!groups?.[groupName] && (groupName === 'general' || groupName === 'optional')) return undefined;
       const label = getOptionGroupLabel(groupName, groups).trim();
@@ -5432,8 +5483,10 @@ const FormEngineImpl = ({
                       const count = bucketCount(box.key);
                       if (!count) return null;
                       /* A row being edited is on show in the box it is in: neither the preselected split
-                         nor a cap folds it away (it moves only into an open box - `boxIsClosed`). */
-                      const isOpenRow = (entry: TRowEntry) => expandedOptions.includes(entry.name);
+                         nor a cap folds it away (it moves only into an open box - `boxIsClosed`), nor one the
+                         person is at work in (`rowHold`). */
+                      const isOpenRow = (entry: TRowEntry) =>
+                        expandedOptions.includes(entry.name) || heldRows.held.includes(entry.name);
                       const hasPreselectedRows = boxHasPreselectedRows(box.key);
                       // a box holding the field a host asked to open opens for it (`focusFieldRequest`)
                       const holdsRequestedField =
@@ -5457,7 +5510,10 @@ const FormEngineImpl = ({
                         !query &&
                         !holdsRequestedField &&
                         !holdsAlwaysOpenField &&
-                        !(box.key === 'optional' && onlyOptionalRows && !collapsedGroupsRequested);
+                        !(
+                          box.key === 'optional' &&
+                          ((onlyOptionalRows && !collapsedGroupsRequested) || optionalKeptOpen.current)
+                        );
                       // Only a box that was opened SOLELY to reveal a preselected
                       // row splits its body; a box that renders open anyway shows
                       // all of its groups as before.
@@ -5478,9 +5534,10 @@ const FormEngineImpl = ({
                       const orderedRows: TRowEntry[] = groupsInBox.flatMap(
                         (groupName) => buckets[box.key][groupName] || []
                       );
-                      // The number in the box's header counts the rows in it: what they
-                      // hold now, as the line and the host count them (a field being
-                      // edited moves box with its value - `stableBucketOf`).
+                      // The number in the box's header counts the rows in it that belong
+                      // there by what they hold now, as the line and the host count them: a
+                      // row the person is at work in waits in the box it was in, and is
+                      // counted where it goes (`stableBucketOf`).
                       const headerCount =
                         readOnly ? count : (
                           orderedRows.filter(

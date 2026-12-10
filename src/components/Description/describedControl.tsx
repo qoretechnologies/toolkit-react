@@ -5,6 +5,7 @@ import { TSizes } from '@qoretechnologies/reqore/dist/constants/sizes';
 import { TReqoreTooltipProp } from '@qoretechnologies/reqore/dist/types/global';
 import { cloneElement, Key, memo, ReactElement } from 'react';
 import { descriptionTooltip, IDescriptionTooltipOptions } from '../../helpers/descriptionTooltip';
+import { repeatsItsName } from '../../helpers/fieldDescription';
 import { reqraftLabels } from '../../helpers/reqraftLabels';
 
 /** What the ⓘ is called, for a screen reader: the thing it explains, in the host's words (`description.about`). */
@@ -58,13 +59,18 @@ export interface IDescribedControl {
  *
  * With a mouse, as its hover card. On a touch screen (`descriptions.tapToOpen`), never on the control: a tap there
  * ticked the box or switched the tab and opened the card at once. The card opens from an ⓘ beside the control
- * instead (`info`, or `infoAction` for a panel's header). A control with no description gets neither.
+ * instead (`info`, or `infoAction` for a panel's header). A control with no description gets neither, and so does
+ * one whose description only repeats its name (`repeatsItsName`): a card saying "Shopify" about a choice called
+ * Shopify is the name read twice.
  */
 export const describedControl = (
   description: unknown,
   descriptions: IDescriptionTooltipOptions,
   name: string
 ): IDescribedControl => {
+  if (repeatsItsName(description, name)) {
+    return {};
+  }
   if (!descriptions.tapToOpen) {
     return { tooltip: descriptionTooltip(description, descriptions) };
   }

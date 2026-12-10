@@ -286,8 +286,23 @@ These are rules: every surface that shows help, a hover or a choice follows them
   draws its chips as compact badges, rounder pills, unless told otherwise (some template
   chips were pills, some badges). Story: `ExpressionTypedOnValueIsOfferedWithUndo`
   (`expectOneChipShape`).
-- **Less to read in an open row.** An open field says what it must and nothing about where it goes: it stays
-  in its box while open and moves when closed, without a note saying so (no
+- **A row stays where the person is at work in it.** A row holding the focus stays in the status box it is
+  shown in, whatever it holds now, and moves when the person leaves it: the focus goes to another row, out of
+  the form, or to nothing by a press elsewhere. The first character typed into an optional field does not take
+  it out of Optional, and the form does not move under the caret. The readiness line and the box headers count
+  the row by what it holds, so they may be a step ahead of it until it moves. A press that leaves it is let go
+  first, so its click lands where it was aimed, and what the person went to stays where it is on the screen
+  (the page is scrolled by what the move shifted it); the row that moved is flashed, not scrolled to. A layer
+  opened from the row (a list to pick from, a dialog) is still the row, and so is the focus going to nothing
+  with no press (an element taken away from under it). Closing the row is leaving it: Done, Escape, a click
+  on its name, or a pick that closes it moves it at once, and the form follows it there (scrolled to and
+  flashed); the focus the close leaves on it does not hold it again. An open row does not move
+  into a folded box until it is closed. Once the person is at work in a form that is all Optional (a row of it
+  open, or holding the focus), the form does not fold the Optional box by itself when a row leaves it.
+  `rowHold.ts`; stories: `CompactOptionalRowStaysWhileTyped`, `CompactRowMovesBoxWhenLeft` (with its classic
+  and phone twins), `CompactAddedListRowOpensItsRequiredField`, `CompactPanelChangeScroll`.
+- **Less to read in an open row.** An open field says what it must and nothing about where it goes: it moves
+  when the person leaves it, without a note saying so (no
   `Moves to`). An expression found in what was typed is offered to the right of the field, on its
   line, and under it only where the row has no room for both. Story: `ExpressionTypedOnValueIsOfferedWithUndo`;
   test: `__tests__/heldFieldSaysNothingOfItsMove.test.tsx`.

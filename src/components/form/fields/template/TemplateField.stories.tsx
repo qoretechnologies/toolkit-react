@@ -548,12 +548,17 @@ export const ElementTypeInListShowsCorrectTemplates: StoryObj<typeof meta> = {
     docs: {
       description: {
         story:
-          'Renders TemplateField in list mode with three number items. Adding a new item and opening the templates popover shows the templates that resolve to the number element type.',
+          'Renders TemplateField in list mode with three number items. Adding a new item gives an empty fourth item that says nothing yet (it is not wrong while it is being filled in), and opening the templates popover shows the templates that resolve to the number element type.',
       },
     },
   },
   play: async () => {
     await _testsClickButton({ label: 'Add new item for "Test"' });
+    await waitFor(() => expect(document.querySelectorAll('.array-auto-item')).toHaveLength(4));
+    // the new item is not already wrong
+    await expect(document.querySelectorAll('.array-auto-item')[3].textContent).not.toMatch(
+      /Value must be/
+    );
     await _testsOpenTemplates();
     await _testsWaitForText('Interface ID');
   },
@@ -583,12 +588,18 @@ export const ShowsTemplatesListForString: StoryObj<typeof meta> = {
     docs: {
       description: {
         story:
-          'Renders TemplateField over a LongString component with a plain string value, then opens the templates popover — the templates list is shown for a string target type.',
+          'Renders TemplateField over a LongString component with a plain string value, then opens the templates popover — the templates list is shown for a string target type, each value saying its example and its type in words under its name ("Example value: 1705496417 · Whole number").',
       },
     },
   },
   play: async () => {
     await _testsOpenTemplates();
+    // the type in words, not a badge reading "int"
+    await waitFor(() =>
+      expect(document.querySelector('.reqore-popover-content')?.textContent).toContain(
+        '1705496417 · Whole number'
+      )
+    );
   },
 };
 
@@ -786,10 +797,12 @@ export const TemplateCanBeSelected: StoryObj<typeof meta> = {
       },
     },
   },
-  play: async ({ canvasElement, ...rest }) => {
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await ShowsTemplatesListForString.play({ canvasElement, ...rest });
+    // its own list: a plain string field opens the template picker, whose rows say their type after their
+    // description; the example-and-type line `ShowsTemplatesListForString` checks is the text area's list
+    await _testsOpenTemplates();
     await _testsClickButton({ label: 'Interface ID' });
 
     // The chosen reference reads as the name it was chosen by, in an editor

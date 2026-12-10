@@ -1231,7 +1231,7 @@ export const CompactRowStaysInItsBoxWhileOpen: Story = {
     docs: {
       description: {
         story:
-          'Renders a compact form with two required fields left empty, in Needs attention. Each, opened and filled in, stays where it is while it is open (moving it would take the focus), and goes to Set when it is closed. Nothing says so: a note under the open field saying where it would move was one more line to read while writing a value.',
+          'Renders a compact form with two required fields left empty, in Needs attention. Each, opened and filled in, stays open, and nothing says where it will go: a note under the open field saying where it would move was one more line to read while writing a value.',
       },
     },
   },
@@ -2293,7 +2293,7 @@ export const CompactRowCancelEditAffordance: Story = {
     docs: {
       description: {
         story:
-          'Renders a compact row open for editing with a changed value, stopping while it is open — Cancel edit sits beside the green Done check, which is what an open field used to offer on its own.',
+          'Renders a compact row open for editing with a changed value, stopping while it is open — Cancel edit (×) sits beside the More menu and the Done check, so both ways out of the field are on screen together.',
       },
     },
   },
@@ -4085,7 +4085,7 @@ export const CompactEditingShowsDescription: Story = {
     docs: {
       description: {
         story:
-          'Renders the compact form with the descriptions toggle off — a collapsed row hides its short description, and opening the row for editing reveals it under the field name along with the `?` help affordance.',
+          'Renders the compact form with the descriptions toggle off — a collapsed row hides its short description, and opening the row for editing reveals it on a line of its own under the row, with the `?` help affordance still beside the field name.',
       },
     },
   },
@@ -5035,6 +5035,7 @@ const ORDER_STATE_SAMPLE = {
 
 // Hash rows render the IDE workflow-orders `StructuredDataView` under the
 // fade/"Show more" wrapper; doubles as the raw-vs-envelope data contrast.
+
 export const CompactHashStructuredView: Story = {
   parameters: {
     docs: {
@@ -5515,7 +5516,7 @@ export const CompactFocusedEditing: Story = {
     docs: {
       description: {
         story:
-          'Renders the compact form, opens a row and switches to focused-editing mode — the row expands into a modal-style editing surface.',
+          'Renders the compact form, opens the Tags list and picks "Edit fullscreen" from its More menu — the Focused editing window opens with each tag as a row the width of the window.',
       },
     },
     chromatic: { disable: true },
@@ -5550,6 +5551,18 @@ export const CompactFocusedEditing: Story = {
     await waitFor(() => expect(document.querySelector('.reqore-modal')).toBeTruthy(), {
       timeout: 10000,
     });
+    // Each value is as wide as the window it is edited in, not as wide as its words.
+    await waitFor(
+      () => {
+        const modal = document.querySelector<HTMLElement>('.reqore-modal');
+        const item = modal?.querySelector<HTMLElement>('.array-auto-item');
+        expect(item).toBeTruthy();
+        expect(item!.getBoundingClientRect().width).toBeGreaterThan(
+          modal!.getBoundingClientRect().width * 0.8
+        );
+      },
+      { timeout: 10000 }
+    );
   },
 };
 
@@ -5711,10 +5724,11 @@ export const CompactReadFirstEditing: Story = {
   },
 };
 
-// Following a field across panels: filling an empty optional field moves it from
-// the Optional box to Set, and the engine scrolls to + flashes its new row so it's
-// easy to keep track of. The flash is the observable signal that the panel-change
-// locate fired (the scroll itself, scrollIntoView, isn't assertable in the runner).
+// Following a field across boxes: an empty optional field filled in stays in the Optional
+// box while the person types in it; closing it with Done is leaving it, so it moves to Set
+// at once and the engine scrolls to + flashes its new row so it's easy to keep track of.
+// The flash is the observable signal that the engine followed the move (the scroll itself,
+// scrollIntoView, isn't assertable in the runner).
 export const CompactPanelChangeScroll: Story = {
   parameters: {
     // Interaction-only: the play assertions are the guard, and the end state
@@ -5723,7 +5737,7 @@ export const CompactPanelChangeScroll: Story = {
     docs: {
       description: {
         story:
-          "Renders a compact form inside a scrollable panel — opening a row keeps the panel's scroll position pinned rather than jumping to the top.",
+          'Renders a compact form with an empty required field (Req) and an empty optional one (Opt). Opt, typed in, stays in the Optional box; closed with Done, it moves to Set at once and is flashed there.',
       },
     },
     chromatic: { disable: true },
@@ -5754,18 +5768,16 @@ export const CompactPanelChangeScroll: Story = {
       value: 'hello',
     });
     await sleep(300);
+    const boxOfOpt = () =>
+      document
+        .querySelector('.readfirst-row[data-field="opt"]')
+        ?.closest('.options-readfirst-group')
+        ?.querySelector('.reqore-panel-title')?.textContent ?? '';
+    // typed in, it stays where it is…
+    await expect(boxOfOpt()).toMatch(/^\s*Optional/);
+    // …and Done, which closes it, is leaving it: it now lives in the Set box…
     await _testsClickButton({ selector: '.options-readfirst-done' });
-    // It now lives in the Set box…
-    await waitFor(
-      () =>
-        expect(
-          document
-            .querySelector('.readfirst-row[data-field="opt"]')
-            ?.closest('.options-readfirst-group')
-            ?.querySelector('.reqore-panel-title')?.textContent
-        ).toContain('Set'),
-      { timeout: 5000 }
-    );
+    await waitFor(() => expect(boxOfOpt()).toContain('Set'), { timeout: 5000 });
     // …and flashed, signalling the engine located/scrolled to its new panel.
     await waitFor(
       () =>
@@ -6153,7 +6165,7 @@ export const CompactListYamlField: Story = {
     docs: {
       description: {
         story:
-          'Renders a compact form with a list option whose value arrives as its own YAML source: the row summarizes the scopes, never the raw source, and opening it shows them as rows, a scope each.',
+          'Renders a compact form with a list option whose value arrives as its own YAML source: the row summarizes the scopes, never the raw source, and opening it shows them as rows the width of the card, a scope each.',
       },
     },
     chromatic: { disable: true },
@@ -6203,6 +6215,14 @@ export const CompactListYamlField: Story = {
         expect(rows[2].textContent).toContain('email');
       },
       { timeout: 10000 }
+    );
+    // …each as wide as the card that holds it, not as wide as its words
+    const card = document.querySelector<HTMLElement>(
+      '.options-readfirst-card[data-field="oauth2_scopes"]'
+    )!;
+    const row = card.querySelector<HTMLElement>('.array-auto-item')!;
+    await expect(row.getBoundingClientRect().width).toBeGreaterThan(
+      card.getBoundingClientRect().width * 0.8
     );
   },
 };
@@ -9812,7 +9832,7 @@ export const CompactAddedListRowOpensItsRequiredField: Story = {
     docs: {
       description: {
         story:
-          'Clicks "Add new item" on a list-of-hash option and shows the new row with its required "Scheme Type" field already open. Rows that were already in the value stay collapsed — only the row just added is opened. The list, whose new item is empty, moves from Set to Needs attention as the line counts it ("0/1 set · 1 need attention"), and it is the same row there: the item just added stays open.',
+          'Clicks "Add new item" on a list-of-hash option and shows the new row with its required "Scheme Type" field already open. Rows that were already in the value stay collapsed — only the row just added is opened. The line counts the list\'s new, empty item at once ("0/1 set · 1 need attention"), while the list stays in Set as long as the person is at work in it; a click beside the form moves it to Needs attention, the same row, with the item just added still open.',
       },
     },
   },
@@ -9863,24 +9883,30 @@ export const CompactAddedListRowOpensItsRequiredField: Story = {
     // Exactly one open required field: the one belonging to the row just added.
     await waitFor(() => expect([...typeRows()].filter(isOpen)).toHaveLength(1));
 
-    /* The row and the counts agree, by one rule (the list sat in Set under "0/1 set · 1 need
-       attention"). Its new item is empty, so the list needs attention: it moves to that box as the line counts it -
-       the same row, not drawn anew, so the item just added stays open. */
-    await waitFor(() => expect(boxOf()).toMatch(/^Needs attention\s*1/));
+    /* Its new item is empty, so the list needs attention, and the line says so at once. The person is at work in
+       the list (the Add button they pressed has the focus), so it stays where it is until they leave it. */
+    await waitFor(() => expect(line()).toContain('1 need attention'));
     expect(line()).toContain('0/1 set');
+    expect(boxOf()).toMatch(/^Set/);
+    expect(listRow()).toBe(listRowBefore);
+
+    // a press beside the form: the list moves to Needs attention, the same row, not drawn anew, so the item just
+    // added stays open
+    await userEvent.click(canvasElement);
+    await waitFor(() => expect(boxOf()).toMatch(/^Needs attention\s*1/));
     expect(line()).toContain('1 need attention');
     expect(listRow()).toBe(listRowBefore);
     expect([...typeRows()].filter(isOpen)).toHaveLength(1);
   },
 };
 
-/** A set name and a required title nobody has typed: the title's first character takes it from "To fill in" to Set. */
+/** A set name and a required title nobody has typed: once typed in, the title belongs in Set. */
 const MOVES_BOX_OPTIONS = {
   name: { type: 'string', ui_type: 'string', display_name: 'Name', required: true },
   title: { type: 'string', ui_type: 'string', display_name: 'Title', required: true },
 } as IOptionsSchema;
 
-const MovesBoxWhileTypedForm = ({
+const MovesBoxWhenLeftForm = ({
   appearance,
   width,
 }: {
@@ -9907,13 +9933,15 @@ const MovesBoxWhileTypedForm = ({
 };
 
 /**
- * Types "Order sync" into the open, empty, required Title: the first character moves it to Set, as the readiness
- * line counts it, and it is the same field there - not drawn anew: the same text box, the caret in it, every character
- * kept. `focusIn` puts the caret in the box (a click, or a finger's tap).
+ * Types "Order sync" into the open, empty, required Title. The readiness line counts it set from the first
+ * character, and it stays where it is while the caret is in it: the same text box, the caret in it, every character
+ * kept. `leave` goes to the Name row: the Title then moves to Set, the same field, and the Name row the person went to
+ * opens. `focusIn` puts the caret in the box (a click, or a finger's tap).
  */
-const typeWhileTheRowMovesBox = async (
+const typeThenLeaveTheRow = async (
   canvasElement: HTMLElement,
-  focusIn: (box: HTMLElement) => Promise<void>
+  focusIn: (box: HTMLElement) => Promise<void>,
+  leave: (nameRow: HTMLElement) => Promise<void>
 ) => {
   const textBox = () =>
     canvasElement.querySelector<HTMLInputElement | HTMLTextAreaElement>(
@@ -9929,6 +9957,10 @@ const typeWhileTheRowMovesBox = async (
       ?.closest('.options-readfirst-group')
       ?.querySelector('.reqore-panel-title')?.textContent ?? '';
   const line = () => canvasElement.querySelector('.options-readfirst-completion')?.textContent ?? '';
+  // the node the Title is drawn in, for as long as it is in the form (`rowPlaces`)
+  const titleHost = () => canvasElement.querySelector('.readfirst-row-host[data-row="title"]');
+  const hostBefore = titleHost();
+  await expect(hostBefore).toBeTruthy();
   // the empty required title is still to fill in; the name is set
   await expect(boxOf('title')).not.toMatch(/^Set/);
   await expect(boxOf('name')).toMatch(/^Set/);
@@ -9936,17 +9968,30 @@ const typeWhileTheRowMovesBox = async (
   await focusIn(box);
   await waitFor(() => expect(document.activeElement).toBe(box));
   await userEvent.keyboard('O');
-  // one character, and the title is set: it is in Set, as the line counts it
-  await waitFor(() => expect(boxOf('title')).toMatch(/^Set/));
-  await expect(line()).toContain('2/2 set');
-  // the same text box, the caret still in it
+  // one character, and the title is set: the line counts it, and it stays where it is, the caret in it
+  await waitFor(() => expect(line()).toContain('2/2 set'));
+  await expect(boxOf('title')).not.toMatch(/^Set/);
   await expect(textBox()).toBe(box);
   await expect(document.activeElement).toBe(box);
   await expect([box.value, box.selectionStart, box.selectionEnd]).toEqual(['O', 1, 1]);
   await userEvent.keyboard('rder sync');
   await waitFor(() => expect(box.value).toBe('Order sync'));
+  await expect(boxOf('title')).not.toMatch(/^Set/);
   await expect(document.activeElement).toBe(box);
   await expect(box.selectionStart).toBe('Order sync'.length);
+  await expect(line()).toContain('Ready');
+
+  // left for the Name row: the title moves to Set, the same field, and the press on Name opened it
+  await leave(canvasElement.querySelector<HTMLElement>('.readfirst-row[data-field="name"]')!);
+  await waitFor(() => expect(boxOf('title')).toMatch(/^Set/));
+  await expect(titleHost()).toBe(hostBefore);
+  await waitFor(() =>
+    expect(
+      canvasElement.querySelector(
+        '.readfirst-row-editing[data-field="name"], .options-readfirst-card[data-field="name"]'
+      )
+    ).toBeTruthy()
+  );
   // and nothing is left to fill in: no such box, and the line says the form is ready
   await expect(
     Array.from(canvasElement.querySelectorAll('.options-readfirst-group .reqore-panel-title')).map(
@@ -9954,58 +9999,71 @@ const typeWhileTheRowMovesBox = async (
     )
   ).not.toContainEqual(expect.stringMatching(/^(To fill in|Needs attention)/));
   await expect(line()).toContain('Ready');
+  await expect(canvasElement.querySelector('[data-field="title"]')?.textContent).toContain('Order sync');
 };
 
-export const CompactRowMovesBoxWhileTyped: Story = {
+export const CompactRowMovesBoxWhenLeft: Story = {
   parameters: {
     // Interaction-only: the play assertions are the guard; the end state is a plain set form.
     qlip: { skip: true },
     docs: {
       description: {
         story:
-          'Types "Order sync" into an open, empty, required Title. The first character makes it set: it moves to the Set box as the readiness line counts it, and it is the same field there - the same text box, the caret in it, every character kept (the boxes kept an open row where it was opened while the line counted it elsewhere).',
+          'Types "Order sync" into an open, empty, required Title. The readiness line counts it set from the first character, and it stays in its box while the caret is in it - the same text box, the caret in it, every character kept. Clicking the Name row then moves it to Set, the same field, and opens Name.',
       },
     },
   },
-  render: () => <MovesBoxWhileTypedForm />,
+  render: () => <MovesBoxWhenLeftForm />,
   play: async ({ canvasElement }) => {
-    await typeWhileTheRowMovesBox(canvasElement, (box) => userEvent.click(box));
+    await typeThenLeaveTheRow(
+      canvasElement,
+      (box) => userEvent.click(box),
+      (nameRow) => userEvent.click(nameRow)
+    );
     // the calm rows: a full-width line above each, and no inset hairline under any
     const rows = Array.from(canvasElement.querySelectorAll<HTMLElement>('.readfirst-row[data-field]'));
-    await expect(rows.length).toBeGreaterThan(1);
+    await expect(rows.length).toBeGreaterThan(0);
     await expect(rows.map((row) => getComputedStyle(row, '::after').display)).not.toContain('block');
   },
 };
 
-export const CompactRowMovesBoxWhileTypedClassic: Story = {
+export const CompactRowMovesBoxWhenLeftClassic: Story = {
   parameters: {
     // Interaction-only: the play assertions are the guard.
     qlip: { skip: true },
     docs: {
       description: {
         story:
-          'The same in the classic look: the Title moves to Set as it is typed in, the same field with the caret in it, and the rows keep the hairline between them.',
+          'The same in the classic look: the Title stays in its box while it is typed in and moves to Set when the Name row is clicked. A hairline runs under each closed row but the last in its box, so none under Title, the last; Name, open, is a band of its own.',
       },
     },
   },
-  render: () => <MovesBoxWhileTypedForm appearance='classic' />,
+  render: () => <MovesBoxWhenLeftForm appearance='classic' />,
   play: async ({ canvasElement }) => {
-    await typeWhileTheRowMovesBox(canvasElement, (box) => userEvent.click(box));
-    // the classic rows' hairline: under each row but the last in its box
+    await typeThenLeaveTheRow(
+      canvasElement,
+      (box) => userEvent.click(box),
+      (nameRow) => userEvent.click(nameRow)
+    );
+    // the classic rows' hairline: under each closed row but the last in its box (Title, closed, is last now); the
+    // open row (Name) is its own band and draws none
     const rowsOfSet = Array.from(
       canvasElement
-        .querySelector('.readfirst-row[data-field="name"]')!
+        .querySelector('.readfirst-row-host[data-row="title"]')!
         .closest('.options-readfirst-group')!
         .querySelectorAll<HTMLElement>('.readfirst-row[data-field]')
     );
-    await expect(rowsOfSet.map((row) => getComputedStyle(row, '::after').display)).toEqual([
-      ...rowsOfSet.slice(0, -1).map(() => 'block'),
-      'none',
-    ]);
+    await expect(rowsOfSet.map((row) => row.getAttribute('data-field'))).toEqual(['name', 'title']);
+    await expect(rowsOfSet.map((row) => getComputedStyle(row, '::after').display)).toEqual(
+      rowsOfSet.map((row, index) =>
+        row.classList.contains('readfirst-row-editing') || index === rowsOfSet.length - 1 ? 'none' : 'block'
+      )
+    );
+    await expect(rowsOfSet[0]).toHaveClass('readfirst-row-editing');
   },
 };
 
-export const CompactRowMovesBoxWhileTypedOnAPhone: Story = {
+export const CompactRowMovesBoxWhenLeftOnAPhone: Story = {
   tags: ['touch'],
   decorators: [withCoarsePointer],
   parameters: {
@@ -10014,18 +10072,22 @@ export const CompactRowMovesBoxWhileTypedOnAPhone: Story = {
     docs: {
       description: {
         story:
-          'The same on a phone (390px, touch): the Title, tapped and typed in, moves to Set and keeps the caret.',
+          'The same on a phone (390px, touch): the Title, tapped and typed in, stays in its box with the caret in it, and moves to Set when the Name row is tapped.',
       },
     },
   },
-  render: () => <MovesBoxWhileTypedForm width={390} />,
+  render: () => <MovesBoxWhenLeftForm width={390} />,
   play: async ({ canvasElement }) => {
     await withTouchScreen(async (touch) => {
-      await typeWhileTheRowMovesBox(canvasElement, async (box) => {
-        await touch.tap(box);
-        // a tap the page dispatched itself does not move the focus: the finger's would
-        if (document.activeElement !== box) box.focus();
-      });
+      await typeThenLeaveTheRow(
+        canvasElement,
+        async (box) => {
+          await touch.tap(box);
+          // a tap the page dispatched itself does not move the focus: the finger's would
+          if (document.activeElement !== box) box.focus();
+        },
+        (nameRow) => touch.tap(nameRow)
+      );
     });
   },
 };
@@ -10464,6 +10526,106 @@ export const CompactCollapseListCollapsesLoneOptional: Story = {
     // The caller asked for it folded, so it is folded even though it is the
     // only box: `ReqorePanel` unmounts collapsed content, so the rows are gone.
     await expectBoxCollapsed('Optional');
+  },
+};
+
+/** Ten optional text fields: a form that is all Optional, taller than the box it scrolls in. */
+const ALL_OPTIONAL_OPTIONS = Object.fromEntries(
+  [
+    ['description', 'Description'],
+    ['owner', 'Owner'],
+    ['team', 'Team'],
+    ['region', 'Region'],
+    ['schedule', 'Schedule'],
+    ['contact', 'Contact'],
+    ['notes', 'Notes'],
+    ['label', 'Label'],
+    ['source', 'Source'],
+    ['target', 'Target'],
+  ].map(([name, display_name]) => [name, { type: 'string', ui_type: 'string', display_name }])
+) as unknown as IOptionsSchema;
+
+const AllOptionalScrollingForm = () => {
+  const [value, setValue] = useState<IOptions>({} as IOptions);
+  return (
+    <div style={{ height: 320, overflow: 'auto' }}>
+      <FormEngine
+        compact
+        name='all-optional'
+        expandMode='multi'
+        minColumnWidth='300px'
+        options={ALL_OPTIONAL_OPTIONS}
+        value={value}
+        onChange={(_name, next) => setValue((next ?? {}) as IOptions)}
+      />
+    </div>
+  );
+};
+
+export const CompactOptionalRowStaysWhileTyped: Story = {
+  parameters: {
+    // Interaction-only: the play assertions are the guard; the end state is an ordinary form with a Set box
+    // above an open Optional box.
+    qlip: { skip: true },
+    docs: {
+      description: {
+        story:
+          'Renders a form that is all optional, open as one Optional box. "Nightly export" typed into Description stays in the Optional box while the caret is in it, and the box stays open. Clicking Owner then moves Description to Set: Owner stays where it was on the screen, opens with the caret in it, and the Optional box stays open.',
+      },
+    },
+  },
+  render: () => <AllOptionalScrollingForm />,
+  play: async ({ canvasElement }) => {
+    const readRow = (field: string) =>
+      canvasElement.querySelector<HTMLElement>(`.readfirst-row[data-field="${field}"]`);
+    const textBoxOf = (field: string) =>
+      canvasElement.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+        `[data-field="${field}"] input, [data-field="${field}"] textarea`
+      );
+    const boxOf = (field: string) =>
+      canvasElement
+        .querySelector(`[data-field="${field}"]`)
+        ?.closest('.options-readfirst-group')
+        ?.querySelector('.reqore-panel-title')?.textContent ?? '';
+    const host = (field: string) =>
+      canvasElement.querySelector(`.readfirst-row-host[data-row="${field}"]`);
+    await expectBoxOpen('Optional');
+    await waitFor(() => expect(readRow('description')).toBeTruthy());
+    const descriptionHost = host('description');
+
+    await userEvent.click(readRow('description')!);
+    const box = await waitFor(() => {
+      expect(textBoxOf('description')).toBeTruthy();
+      expect(document.activeElement).toBe(textBoxOf('description'));
+      return textBoxOf('description')!;
+    });
+    await userEvent.keyboard('Nightly export');
+    await waitFor(() => expect(box.value).toBe('Nightly export'));
+    // set, and still where it was typed, the caret in it, the Optional box open and no Set box yet
+    await expect(boxOf('description')).toMatch(/^Optional/);
+    await expect(document.activeElement).toBe(box);
+    await expect(box.selectionStart).toBe('Nightly export'.length);
+    await expect(findStatusBox('Set')).toBeFalsy();
+    await expectBoxOpen('Optional');
+
+    // the person goes to Owner: Description moves to Set, and Owner stays where it was on the screen
+    const ownerTop = readRow('owner')!.getBoundingClientRect().top;
+    await userEvent.click(readRow('owner')!);
+    await waitFor(() => expect(boxOf('description')).toMatch(/^Set/));
+    await expect(host('description')).toBe(descriptionHost);
+    const owner = await waitFor(() => {
+      expect(textBoxOf('owner')).toBeTruthy();
+      expect(document.activeElement).toBe(textBoxOf('owner'));
+      return textBoxOf('owner')!;
+    });
+    await expect(boxOf('owner')).toMatch(/^Optional/);
+    await expectBoxOpen('Optional');
+    const ownerRow = canvasElement.querySelector<HTMLElement>('[data-field="owner"]')!;
+    await waitFor(() =>
+      expect(Math.abs(ownerRow.getBoundingClientRect().top - ownerTop)).toBeLessThan(2)
+    );
+    await userEvent.keyboard('Data team');
+    await waitFor(() => expect(owner.value).toBe('Data team'));
   },
 };
 
@@ -11040,6 +11202,52 @@ export const CreatablePickerIsOneControl: Story = {
     // rather than a count: it is what the duplicate control announces itself as,
     // and what a reader saw twice.
     expect(row.textContent).not.toContain('Saved & suggested values');
+  },
+};
+
+/** A creatable field's own placeholder reaches the one control that holds its value. */
+export const CreatablePickerShowsTheFieldsPlaceholder: Story = {
+  parameters: {
+    // Interaction-only: the play assertions are the guard, and the empty creatable picker with its placeholder is
+    // pictured by `Components/Form/Auto · String With Creatable Allowed Values Shows Its Placeholder`.
+    qlip: { skip: true },
+    docs: {
+      description: {
+        story:
+          'A form with an empty creatable App field whose schema gives a placeholder: opened, its picker says "Pick an app, or type another" in place of the general prompt.',
+      },
+    },
+  },
+  args: {
+    compact: true,
+    minColumnWidth: '360px',
+    initialExpandedOptions: ['app'],
+    value: {},
+    options: {
+      app: {
+        type: 'string',
+        display_name: 'App',
+        required: true,
+        placeholder: 'Pick an app, or type another',
+        allowed_values_creatable: true,
+        allowed_values: [
+          { display_name: 'Billing', value: { type: 'string', value: 'billing' } },
+          { display_name: 'Inventory', value: { type: 'string', value: 'inventory' } },
+          { display_name: 'Shipping', value: { type: 'string', value: 'shipping' } },
+        ],
+      },
+    } as never,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(
+      () =>
+        expect(
+          canvasElement.querySelector(
+            '[data-field="app"] input[placeholder="Pick an app, or type another"]'
+          )
+        ).toBeTruthy(),
+      { timeout: 5000 }
+    );
   },
 };
 
@@ -13579,7 +13787,7 @@ export const TemplatePickedAfterAnAtSign: Story = {
     docs: {
       description: {
         story:
-          "Renders a whole number with nothing in it, on its own control. `@` typed in its text opens the list of the row's fields and templates, and Enter picks the first, pos: the chip takes the `@`'s place, and the form holds the template alone. On the expression text the chip is drawn as its own control draws it, blue (the `@` used to stay in front of the chip, and the expression text drew it gray).",
+          "Renders a whole number with nothing in it, on its own control. `@` typed in its text opens the list of the row's fields and templates, and Enter picks the first, pos: the chip takes the `@`'s place, and the form holds the template alone. On the expression text the chip is drawn in the same color as on its own control (the `@` used to stay in front of the chip, and the expression text drew it in a color of its own).",
       },
     },
   },

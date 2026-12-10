@@ -107,8 +107,8 @@ export const DrillDownAndBack: Story = {
     docs: {
       description: {
         story:
-          'Opens Receive order, then Customer, then Address: the way back reads Templates › Receive order › ' +
-          'Customer › Address. Back goes up to Customer; the crumb Templates goes back to the top.',
+          'Opens Receive order, then Customer, then Address: the way back reads Values › Receive order › ' +
+          'Customer › Address. Back goes up to Customer; the crumb Values goes back to the top.',
       },
     },
   },

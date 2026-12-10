@@ -52,6 +52,8 @@ export interface IFieldAllowedValuesProps extends Pick<
   forceDropdown?: boolean;
   /** How the groups the values are listed in are drawn (the field's `allowed_values_groups`). */
   groups?: TSelectFieldCollectionGroups;
+  /** The field's own placeholder: what the select holding its value says while it holds none. */
+  placeholder?: string;
   [key: string]: any;
 }
 
@@ -245,6 +247,7 @@ export const FieldAllowedValues = memo(
     readOnly,
     label,
     groups,
+    placeholder,
   }: IFieldAllowedValuesProps) => {
     const fieldWords = useReqraftLabels().fields;
     /* Resolved against the form this field stands in — the value's own
@@ -314,6 +317,7 @@ export const FieldAllowedValues = memo(
           style={style}
           size={size}
           disabled={disabled || readOnly}
+          placeholder={placeholder}
         />
       );
     }
@@ -345,12 +349,13 @@ export const FieldAllowedValues = memo(
           style={style}
           size={size}
           disabled={disabled}
+          placeholder={placeholder}
         />
       );
     }
 
     // The suggestions beside the field's own editor: a pick replaces what it holds, and the list ticks the
-    // suggestion it holds, if it holds one.
+    // suggestion it holds, if it holds one. The field's own placeholder is its editor's, not this list's.
     return (
       <Select
         items={fullItems}

@@ -4,7 +4,8 @@
 // nest - opened in the same popover by a click in an empty text, a chip, a group's row, and from a template control
 // (`TemplateBrowser`, whose dropdown is only the picker's popover). Reqore's own lists list templates nowhere: no
 // rich-text editor is given a template list (`tags`), and no dropdown templates as its items. This test fails when
-// one comes back.
+// one comes back. The one control still listing them is named below with its reason, until its field moves to the
+// picker.
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative } from 'path';
 import { describe, expect, it } from 'vitest';
@@ -44,6 +45,16 @@ const TEMPLATE_BROWSER = 'components/form/fields/template/TemplateBrowser.tsx';
 /** The editor that passes a caller's `tags` on, for a host that is not a template list (Qonsole's input). */
 const TAGS_PASSED_THROUGH = new Set(['components/smartEditor/SmartEditor.tsx']);
 
+/**
+ * The Reqore controls that still list a field's templates themselves, and why. Each one is temporary: it goes when
+ * its field offers its templates in the template picker instead, and the test below fails while one is kept here
+ * after it has gone.
+ */
+const TEMPLATES_STILL_LISTED_BY_REQORE: Record<string, string> = {
+  'components/form/fields/long-string/LongString.tsx: ReqoreTextarea':
+    "a long text's own list, opened on focus, until the field draws the template picker beside it, as a date does",
+};
+
 /** The Reqore dropdowns that list something else than templates, and what. */
 const DROPDOWNS_THAT_ARE_NOT_TEMPLATE_LISTS: Record<string, string> = {
   'components/ticketReferences/TicketReferences.tsx': "a screenshot's actions",
@@ -61,6 +72,14 @@ describe('a field offers its templates in the completion list or the browse list
     path: relative(SRC, path),
     text: readFileSync(path, 'utf8'),
   }));
+  /** Each Reqore textarea, input or dropdown given templates to list, as `<file>: <control>`. */
+  const listingTemplates = files.flatMap(({ path, text }) =>
+    ['ReqoreTextarea', 'ReqoreInput', 'ReqoreDropdown'].flatMap((name) =>
+      openingTags(text, name)
+        .filter((tag) => /\stemplates=\{/.test(tag))
+        .map(() => `${path}: ${name}`)
+    )
+  );
 
   it('gives a Reqore rich-text editor no template list: the picker offers them', () => {
     const offending = files.flatMap(({ path, text }) =>
@@ -80,15 +99,18 @@ describe('a field offers its templates in the completion list or the browse list
     expect(builders).toEqual([]);
   });
 
-  it('never gives a Reqore textarea, input or dropdown templates to list', () => {
-    const offending = files.flatMap(({ path, text }) =>
-      ['ReqoreTextarea', 'ReqoreInput', 'ReqoreDropdown'].flatMap((name) =>
-        openingTags(text, name)
-          .filter((tag) => /\stemplates=\{/.test(tag))
-          .map(() => `${path}: ${name}`)
+  it('gives a Reqore textarea, input or dropdown templates to list only where an exception says why', () => {
+    expect(
+      listingTemplates.filter((control) => !(control in TEMPLATES_STILL_LISTED_BY_REQORE))
+    ).toEqual([]);
+  });
+
+  it('keeps no exception for a control that no longer lists templates', () => {
+    expect(
+      Object.keys(TEMPLATES_STILL_LISTED_BY_REQORE).filter(
+        (control) => !listingTemplates.includes(control)
       )
-    );
-    expect(offending).toEqual([]);
+    ).toEqual([]);
   });
 
   it('has no Reqore dropdown but the browse list and those known to list something else', () => {

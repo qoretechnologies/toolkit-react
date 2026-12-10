@@ -51,8 +51,18 @@ export interface IReqraftObjectFormFieldProps extends Omit<IReqoreTabsProps, 'on
   disabled?: boolean;
 }
 
-/** The editor's own column: its rows and its remove control, one under the other. */
-const EDITOR_COLUMN: CSSProperties = { display: 'flex', flexFlow: 'column' };
+/**
+ * The editor's own column: its rows and its remove control, one under the other. It takes the whole of the slot
+ * it is given, as the tabs it replaced did: in a row beside other controls (a field's template button, a focused
+ * editing window) a column the width of its content drew each value as a narrow card in a wide space.
+ */
+const EDITOR_COLUMN: CSSProperties = {
+  display: 'flex',
+  flexFlow: 'column',
+  flex: '1 1 auto',
+  width: '100%',
+  minWidth: 0,
+};
 
 /** One row of an object's values, as the row's form holds it: `{ name?, value? }`, each `{ type, value }`. */
 export type TObjectRow = Record<string, unknown>;

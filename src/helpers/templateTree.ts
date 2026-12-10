@@ -15,6 +15,7 @@ import type { IReqoreFormTemplates } from '@qoretechnologies/reqore/dist/compone
 import { templateBaseType, templateType } from './templateType';
 import type { ITemplateCatalogueContext } from './templateCatalogue';
 import { recordFieldOfTemplate } from './recordFieldTemplate';
+import { descriptionBeyondItsName } from './fieldDescription';
 
 /** What a node is, as its row says it: the badge a row carries and the icon it is drawn with. */
 export type TTemplateNodeKind =
@@ -319,7 +320,7 @@ const fieldNodes = (
        and description say what it is */
     const said = [
       field?.display_name && field.display_name !== name ? field.display_name : undefined,
-      field?.short_desc ?? field?.desc,
+      descriptionBeyondItsName(field?.short_desc ?? field?.desc, field?.display_name || name),
     ].filter(Boolean);
     const id = `${parentId}.${index}`;
     const members =
@@ -447,7 +448,7 @@ const withRecordFieldsSaid = (
     said &&
     [
       said.display_name && said.display_name !== field ? said.display_name : undefined,
-      said.short_desc ?? said.desc,
+      descriptionBeyondItsName(said.short_desc ?? said.desc, said.display_name || field),
     ]
       .filter(Boolean)
       .join(': ');

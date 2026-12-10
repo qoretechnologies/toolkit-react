@@ -74,3 +74,16 @@ test('a form that is only read says the default, with nothing to change it by', 
   await waitFor(() => expect(note('lang')?.textContent).toContain('Language: Qore'));
   expect(note('lang')!.querySelector('.form-default-change')).toBeNull();
 });
+
+test('the line counts what the Set box holds: a default nobody set is in neither', async () => {
+  renderForm({ name: { type: 'string', value: 'orders' }, timeout: { type: 'int', value: 30 } });
+
+  await waitFor(() => expect(note('timeout')).toBeTruthy());
+  expect(note('lang')).toBeTruthy();
+  // Name is the only value someone set; the two defaults are said under the form
+  await waitFor(() =>
+    expect(document.querySelector('.options-readfirst-completion')?.textContent).toContain(
+      '1/1 set'
+    )
+  );
+});

@@ -758,6 +758,37 @@ export const StringWithCreatableAllowedValuesOutsideTheList: Story = {
   },
 };
 
+
+export const StringWithCreatableAllowedValuesShowsItsPlaceholder: Story = {
+  args: {
+    defaultType: 'string',
+    value: undefined,
+    allowed_values_creatable: true,
+    // the apps it offers; its own placeholder says it takes others too
+    allowed_values: [
+      { display_name: 'Billing', value: { type: 'string', value: 'billing' } },
+      { display_name: 'Inventory', value: { type: 'string', value: 'inventory' } },
+      { display_name: 'Shipping', value: { type: 'string', value: 'shipping' } },
+    ],
+    placeholder: 'Pick an app, or type another',
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders AutoFormField for an empty creatable string field with a placeholder of its own: the one control that holds the value says "Pick an app, or type another" until something is picked or typed.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('input[placeholder="Pick an app, or type another"]')
+      ).toBeTruthy()
+    );
+  },
+};
+
 export const ListWithCreatableAllowedValues: Story = {
   args: {
     defaultType: 'list',

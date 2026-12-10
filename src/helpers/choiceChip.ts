@@ -2,6 +2,7 @@
 import { IQorusAllowedValue, TQorusFormFieldSchema } from '@qoretechnologies/ts-toolkit';
 import { Editor, Node, Path, Range, Transforms } from 'slate';
 import { findAllowedValueOption } from './allowedValues';
+import { descriptionBeyondItsName } from './fieldDescription';
 import { getListElementValue } from './options';
 
 /**
@@ -85,7 +86,11 @@ export const choiceToNodes = (
   choice: IQorusAllowedValue
 ): { type: 'paragraph'; children: ({ text: string } | IChoiceChipNode)[] }[] => {
   const value = choiceValue(choice);
-  const description = (choice as { desc?: string; short_desc?: string }).short_desc ?? choice.desc;
+  // a description that only repeats the choice's name is not one (`repeatsItsName`)
+  const description = descriptionBeyondItsName(
+    (choice as { desc?: string; short_desc?: string }).short_desc ?? choice.desc,
+    choice.display_name ?? value
+  );
 
   return [
     {

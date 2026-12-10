@@ -627,6 +627,8 @@ function AutoField<T = any>({
         groups={rest.allowed_values_groups}
         readOnly={rest.readonly}
         canAutoSelect={!size(rest.required_groups)}
+        // the field's own placeholder, for the select that holds its value
+        placeholder={(rest as { placeholder?: string }).placeholder}
       />
     );
   };

@@ -18,6 +18,7 @@ import {
   IDescriptionTooltipOptions,
 } from './descriptionTooltip';
 import { givenDescription, noValueDescription } from './noDescription';
+import { descriptionBeyondItsName } from './fieldDescription';
 import { toSentenceCase } from './sentenceCase';
 import { codeSpan } from './markdownText';
 import { AllowedValuesHelp } from '../components/Description/AllowedValuesHelp';
@@ -1053,7 +1054,7 @@ export const buildTemplates = (
         .map(
           ([dataId, entry]): TReqoreDropdownItem => ({
             label: entryName(entry, dataId),
-            description: givenDescription(entry.short_desc),
+            description: givenDescription(descriptionBeyondItsName(entry.short_desc, entryName(entry, dataId))),
             ...entryLook(entry, dataId),
             items: entryItems(entry, dataId, entry.items, true),
           })
@@ -1077,7 +1078,7 @@ export const buildTemplates = (
       if (code === 'step') {
         steps.push({
           label: entryName(entry, dataId),
-          description: givenDescription(entry.short_desc),
+          description: givenDescription(descriptionBeyondItsName(entry.short_desc, entryName(entry, dataId))),
           ...entryLook(entry, dataId),
           items: entryItems(entry, dataId, items, false),
         } as TReqoreDropdownItem);

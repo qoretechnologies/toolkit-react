@@ -185,12 +185,11 @@ describe('a new form', () => {
     expect(document.activeElement).toBe(input);
   });
 
-  /* A field being typed in moves to the box its value takes it to, as the counts and the
-     host do, and it is the same field there: its editor, its caret and what is typed are
-     kept (`rowPlaces`). The box read "To fill in 1" while its last field already had a
-     value and the host's submit read ready; later it kept the field in "To fill in" and
-     counted it in Set. */
-  it('moves a field to the box its value takes it to while it is typed in, the same field', async () => {
+  /* A field being typed in stays in its box while the person is at work in it, and moves
+     to the box its value takes it to when they leave it, the same field there: its editor
+     and what was typed are kept (`rowHold`, `rowPlaces`). The host and the counts follow
+     the value at once: the box holding only that field shows no number while it waits. */
+  it('keeps a field in its box while it is typed in and moves it, the same field, when left', async () => {
     const user = userEvent.setup();
     const onAttentionChange = vi.fn();
     const ONE_REQUIRED = {
@@ -238,18 +237,24 @@ describe('a new form', () => {
     await waitFor(() =>
       expect(onAttentionChange).toHaveBeenLastCalledWith({ count: 0, faults: 0 })
     );
-    // …and the boxes say the same: the field is in Set, and no box is left to fill in.
-    const setBox = () =>
+    // …while the field stays where it is typed in, its box no longer counting it, with the
+    // caret in it and all that was typed.
+    const boxOfTitle = () =>
       Array.from(document.querySelectorAll<HTMLElement>('.options-readfirst-group')).find((box) =>
         box.querySelector('[data-field="title"]')
       );
-    await waitFor(() => expect(setBox()?.textContent).toMatch(/^\s*Set/));
-    expect(boxHeader()).toBeUndefined();
-    // It is the same field, open, with the caret in it and all that was typed.
-    expect(input.isConnected).toBe(true);
+    await waitFor(() => expect(boxHeader()?.textContent).not.toMatch(/To fill in\s*\d/));
+    expect(boxOfTitle()).toBe(boxHeader());
     expect(document.activeElement).toBe(input);
     expect(input.value).toBe('Order sync');
     expect(input.selectionStart).toBe('Order sync'.length);
+    // Leaving it moves it: the field is in Set, and no box is left to fill in.
+    await user.click(document.body);
+    await waitFor(() => expect(boxOfTitle()?.textContent).toMatch(/^\s*Set/));
+    expect(boxHeader()).toBeUndefined();
+    // It is the same field, open, with all that was typed.
+    expect(input.isConnected).toBe(true);
+    expect(input.value).toBe('Order sync');
   });
 
   /* "N to fill in →" shows only those fields: a toggle a keyboard reaches, which says
