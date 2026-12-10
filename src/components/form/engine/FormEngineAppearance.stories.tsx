@@ -1161,7 +1161,7 @@ export const ANarrowFormOpensItsPickerInsideItsRow: Story = {
     docs: {
       description: {
         story:
-          "A form 190px wide, as a question in a phone's chat is, whose one field is a picker that opens with the form, and which its host focuses as soon as it is there: the picker's list of answers is open, and the field sits inside its row. The form is narrow from the first frame it has a row in. It used to decide only once a ResizeObserver had measured it, after the next layout, so its first frame laid the row out for a wide form - a 220px name column - and put the picker past the row's right edge, where the list it had just opened was closed as hidden.",
+          "A form 190px wide, as a question in a phone's chat is, whose one field is a picker that opens with the form, and which its host focuses as soon as it is there. The form is narrow from the first frame it has a row in, so the picker sits inside its row. The focus alone opens no list; the Down arrow asks for the answers, and the list opens and stays open. A first frame laid out for a wide form - a 220px name column - put the picker past the row's right edge, where an open list was closed as hidden.",
       },
     },
   },
@@ -1172,6 +1172,13 @@ export const ANarrowFormOpensItsPickerInsideItsRow: Story = {
     await waitFor(() => expect(firstRowLaidOutNarrow).toBeDefined(), { timeout: 10000 });
     await expect(firstRowLaidOutNarrow).toBe(true);
 
+    // the host's focus lands in the picker, and opens no list by itself
+    const picker = () => form().querySelector<HTMLInputElement>('.readfirst-row-editing input');
+    await waitFor(() => expect(document.activeElement).toBe(picker()), { timeout: 10000 });
+    await expect(openChoices()).toBeNull();
+
+    // the Down arrow asks for the answers
+    await userEvent.keyboard('{ArrowDown}');
     await waitFor(() => expect(openChoices()).toBeTruthy(), { timeout: 10000 });
     // and it stays open: nothing closes it as the form settles
     await new Promise((resolve) => setTimeout(resolve, 500));

@@ -12768,10 +12768,24 @@ const assertBoxHeaderSlidesUnderToolbar = async (scroller: HTMLElement) => {
   }
 };
 
+/** How many unanswered steps the sticky stories' Needs attention box holds besides its three. */
+const STICKY_BOX_STEPS = 21;
+
+/**
+ * A form whose Needs attention box is long: 24 unanswered questions, well over one and a half
+ * scrollers tall, which is what a box needs for its header to pin (Reqore's
+ * STICKY_HEADER_TALL_SCREENS). A shorter box keeps its header in the flow.
+ */
 const StickyBoxesSchema: IOptionsSchema = {
   ...MovedRowSchema,
   summary: { type: 'string', display_name: 'Summary', required: true },
   reviewer: { type: 'string', display_name: 'Reviewer', required: true },
+  ...Object.fromEntries(
+    Array.from({ length: STICKY_BOX_STEPS }, (_, index) => [
+      `step${index + 1}`,
+      { type: 'string', display_name: `Step ${index + 1}`, required: true },
+    ])
+  ),
 };
 
 const stickyBoxesStory = (layout: 'own' | 'host' | 'padded-host'): Story => ({
@@ -12782,7 +12796,7 @@ const stickyBoxesStory = (layout: 'own' | 'host' | 'padded-host'): Story => ({
           layout === 'own' ? 'The form owns its scroller'
           : layout === 'host' ? 'The host scrolls the form'
           : 'A padded host scrolls the form'
-        }. Scrolling the end of the Needs attention box up past the pinned toolbar pushes the box's pinned header up with it, and the header slides under the toolbar: the toolbar stays fully visible.`,
+        }. Its Needs attention box holds 24 unanswered questions, long enough for the box's header to pin. Scrolling the end of that box up past the pinned toolbar pushes the box's pinned header up with it, and the header slides under the toolbar: the toolbar stays fully visible.`,
       },
     },
   },
@@ -16832,7 +16846,7 @@ export const AnOpenQuestionsListStaysOpenUnderAFingerInACrampedForm: Story = {
     docs: {
       description: {
         story:
-          'Renders a question asked as a field name in a 278px form on a phone (touch), its field open and its picker focused, so its list is open. A tap on the picker\'s text box keeps the list open and the caret in the box: nothing of the cramped row lies over the box, and the tap does not close what it lands on.',
+          'Renders a question asked as a field name in a 278px form on a phone (touch), its field open and its picker focused. A tap on the picker\'s text box opens its list, and a second tap keeps the list open and the caret in the box: nothing of the cramped row lies over the box, and a tap does not close what it lands on.',
       },
     },
   },
@@ -16868,6 +16882,10 @@ export const AnOpenQuestionsListStaysOpenUnderAFingerInACrampedForm: Story = {
         { timeout: 10000 }
       );
       input.focus();
+      await sleep(250);
+      // focus alone opens nothing; the finger asks for the list
+      expect(listOpen(), 'the list is closed before a tap').toBe(false);
+      await touch.tap(input);
       await waitFor(() => expect(listOpen()).toBe(true), { timeout: 10000 });
       await sleep(250);
 
@@ -16880,7 +16898,7 @@ export const AnOpenQuestionsListStaysOpenUnderAFingerInACrampedForm: Story = {
 
       await touch.tap(input);
       await sleep(500);
-      expect(listOpen(), 'the list is still open after the tap').toBe(true);
+      expect(listOpen(), 'the list is still open after a second tap').toBe(true);
       expect(document.activeElement, 'the caret is still in the box').toBe(input);
     });
   },
