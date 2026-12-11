@@ -1,6 +1,6 @@
 import { cloneDeep, get, set } from 'lodash';
-import { ReactNode, useCallback, useMemo } from 'react';
-import { useEffectOnce } from 'react-use';
+import { ReactNode, useCallback, useMemo, useState } from 'react';
+import { useEffectOnce, useLatest } from 'react-use';
 import type { Get } from 'type-fest';
 import { ReqraftStorageContext, TReqraftStorage } from '../contexts/StorageContext';
 import { useFetch } from '../hooks/useFetch/useFetch';
@@ -39,6 +39,58 @@ export const applyStorageWrite = (
 export const storageIsWritable = (user?: Pick<ICurrentUser, 'storage_writable'>): boolean =>
   user?.storage_writable !== false;
 
+/** One storage request: the whole blob, or the one path to remove. */
+type TStorageRequest = { storage: TReqraftStorage } | { storage_path: string };
+
+/**
+ * Sends storage requests one at a time, in the order they were made (#176).
+ *
+ * A blob request carries the whole storage, and the server keeps the blob of the request it
+ * finishes last. Requests sent side by side can finish in any order, so an older blob could
+ * land after a newer one and drop a value the page already shows. So the requests of one tick
+ * go out together (sending starts a microtask after the first one), only one is in flight,
+ * and a blob request that finds another blob request still waiting takes its place: it is the
+ * newer blob, made from the older one. A removal keeps its place between the blobs around it.
+ *
+ * A request that fails does not hold back the ones after it.
+ */
+const createStorageSender = (send: (request: TStorageRequest) => Promise<unknown>) => {
+  const waiting: TStorageRequest[] = [];
+  let sending = false;
+
+  const sendWaiting = async () => {
+    // let the rest of this tick's writes join the queue first
+    await Promise.resolve();
+
+    for (let request = waiting.shift(); request; request = waiting.shift()) {
+      try {
+        await send(request);
+      } catch (error: unknown) {
+        if (!isQueryCancelled(error)) {
+          console.warn('Reqraft: a storage write could not be saved', error);
+        }
+      }
+    }
+
+    sending = false;
+  };
+
+  return (request: TStorageRequest) => {
+    const last = waiting[waiting.length - 1];
+
+    if (last && 'storage' in last && 'storage' in request) {
+      waiting[waiting.length - 1] = request;
+    } else {
+      waiting.push(request);
+    }
+
+    if (!sending) {
+      sending = true;
+      void sendWaiting();
+    }
+  };
+};
+
 export interface IReqraftStorageProviderProps
   extends Pick<IReqraftProviderProps, 'waitForStorage'> {
   children: ReactNode;
@@ -76,6 +128,12 @@ export const ReqraftUserProvider = ({ children, waitForStorage }: IReqraftStorag
     method: 'PUT',
     cache: false,
   });
+  // One sender for the provider's life, so its queue survives re-renders; it sends through
+  // the latest `load`.
+  const latestLoad = useLatest(load);
+  const [sendStorage] = useState(() =>
+    createStorageSender((request) => latestLoad.current({ body: request }))
+  );
 
   const getStorage = useCallback(
     function <T extends TReqraftStorageValue>(
@@ -109,10 +167,10 @@ export const ReqraftUserProvider = ({ children, waitForStorage }: IReqraftStorag
 
       // in memory only for a user whose storage is not theirs to keep
       if (storageIsWritable(currentUserStore.getState().currentUser)) {
-        load({ body: { storage: updatedStorage } });
+        sendStorage({ storage: updatedStorage });
       }
     },
-    [appName, load, updateCurrentUserStorage]
+    [appName, sendStorage, updateCurrentUserStorage]
   );
 
   const removeStorageValue = useCallback(
@@ -127,10 +185,10 @@ export const ReqraftUserProvider = ({ children, waitForStorage }: IReqraftStorag
       updateCurrentUserStorage(updatedStorage);
 
       if (storageIsWritable(currentUserStore.getState().currentUser)) {
-        load({ body: { storage_path: _path } });
+        sendStorage({ storage_path: _path });
       }
     },
-    [appName, load, updateCurrentUserStorage]
+    [appName, sendStorage, updateCurrentUserStorage]
   );
 
   const contextValue = useMemo(
