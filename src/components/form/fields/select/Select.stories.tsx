@@ -539,6 +539,59 @@ export const CreatableOffersInTheFieldsOwnWords: Story = {
   },
 };
 
+/** A path typed by hand, longer than the field it is typed in. */
+const LONG_TYPED_PATH = '$.create.body.customer.shipping_address.lines[0].street_name_and_house_number';
+
+export const CreatableLongValueWraps: Story = {
+  args: {
+    canCreateItems: true,
+    items: PATH_ITEMS,
+  },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 320 }} className='select-story-box'>
+        <Story />
+      </div>
+    ),
+  ],
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders a creatable Select in a 320 px box. A path longer than the box, typed and taken with Enter, becomes the chosen value: its chip shows the whole path, wrapped onto further lines, never cut off with "…".',
+      },
+    },
+  },
+  async play({ canvasElement }) {
+    const input = within(canvasElement).getByRole('textbox');
+    // Enter takes what is typed in the box that has the focus, as it does for a person typing there
+    input.focus();
+    await fireEvent.change(input, { target: { value: LONG_TYPED_PATH } });
+    await waitFor(() =>
+      expect(within(document.body).getAllByText(`Use “${LONG_TYPED_PATH}”`).length).toBeGreaterThan(0)
+    );
+    await waitFor(() => expect(document.activeElement).toBe(input));
+    await fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+    const chip = await waitFor(() => {
+      const found = [...canvasElement.querySelectorAll<HTMLElement>('.reqore-tag')].find((tag) =>
+        tag.textContent?.includes(LONG_TYPED_PATH)
+      );
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    // nothing in the chip cuts its text off: a part that would end in "…" holds all of it
+    for (const part of [chip, ...chip.querySelectorAll<HTMLElement>('*')]) {
+      if (getComputedStyle(part).textOverflow === 'ellipsis') {
+        expect(part.scrollWidth, 'the chip shows the whole path').toBeLessThanOrEqual(part.clientWidth + 1);
+      }
+    }
+    // and it stays inside the field's box, on more than one line
+    const box = canvasElement.querySelector<HTMLElement>('.select-story-box')!.getBoundingClientRect();
+    expect(chip.getBoundingClientRect().right).toBeLessThanOrEqual(box.right + 1);
+    expect(chip.getBoundingClientRect().height).toBeGreaterThan(40);
+  },
+};
+
 // ── per-item row affordances ──────────────────────────────────────────────
 
 /**

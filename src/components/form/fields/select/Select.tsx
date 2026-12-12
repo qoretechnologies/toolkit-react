@@ -470,6 +470,8 @@ export const SelectFormField = memo(
           disabled={disabled}
           size={componentSize}
           selectedItemSize={componentSize}
+          // a value typed here is the person's own, often longer than the field: its chip wraps, never "…"
+          selectedItemWrap
           flat={flat}
           minimal={(rest as { minimal?: boolean }).minimal}
           // Only override reqore's own placeholder when the caller gave one:
