@@ -4439,7 +4439,7 @@ export const CompactOutsideAttentionIsNotComplete: Story = {
     docs: {
       description: {
         story:
-          'A compact form whose two fields are both set while its host has found one thing missing outside them. The readiness line reads "Incomplete · 2/2 set · 1 need attention" with 67%, never 100%, and the meter is not full: the outside problem takes its own amber share of the track.',
+          'A compact form whose two fields are both set while its host has found one thing missing outside them. The readiness line reads "Incomplete · 2/2 set · 67% · 1 need attention", never 100%, and the meter is not full: the outside problem takes its own amber share of the track.',
       },
     },
   },
@@ -9934,6 +9934,38 @@ const MovesBoxWhenLeftForm = ({
 };
 
 /**
+ * The readiness line joins its pieces with one separator each: none starts or ends the line, two never touch, no
+ * piece carries a dot of its own, and an offer to go to what is left ("1 to fill in →") ends the line (a form
+ * that is not calm pins its percentage after it). A dot written into each piece read "· 0/5 set ·  5 to fill in →
+ * · 0%", the dots hugging one neighbour and one hanging after the arrow.
+ */
+const expectReadinessLineIsJoined = (root: ParentNode) => {
+  const line = root.querySelector('.options-readfirst-status')?.parentElement;
+  expect(line, 'the readiness line is drawn').toBeTruthy();
+  const items = Array.from(line!.children) as HTMLElement[];
+  const isSeparator = (item?: HTMLElement) => !!item?.classList.contains('options-readfirst-separator');
+  items.forEach((item, index) => {
+    if (isSeparator(item)) {
+      expect(index, 'a separator never starts the line').toBeGreaterThan(0);
+      expect(isSeparator(items[index - 1]), 'two separators never touch').toBe(false);
+      expect(
+        index < items.length - 1 && !isSeparator(items[index + 1]),
+        'a separator is followed by a piece'
+      ).toBe(true);
+    } else {
+      expect(item.textContent?.trim(), 'a piece carries no dot of its own').not.toMatch(/^·|·$/);
+    }
+  });
+  const offer = items.findIndex((item) => item.textContent?.includes('→'));
+  if (offer >= 0) {
+    expect(
+      items.slice(offer + 1).every((item) => item.classList.contains('options-readfirst-pct')),
+      'the offer to go to what is left ends the line'
+    ).toBe(true);
+  }
+};
+
+/**
  * Types "Order sync" into the open, empty, required Title. The readiness line counts it set from the first
  * character, and it stays where it is while the caret is in it: the same text box, the caret in it, every character
  * kept. `leave` goes to the Name row: the Title then moves to Set, the same field, and the Name row the person went to
@@ -9965,6 +9997,8 @@ const typeThenLeaveTheRow = async (
   // the empty required title is still to fill in; the name is set
   await expect(boxOf('title')).not.toMatch(/^Set/);
   await expect(boxOf('name')).toMatch(/^Set/);
+  // and the line says so in pieces joined once each, the offer to fill it in last
+  expectReadinessLineIsJoined(canvasElement);
 
   await focusIn(box);
   await waitFor(() => expect(document.activeElement).toBe(box));
@@ -10000,6 +10034,7 @@ const typeThenLeaveTheRow = async (
     )
   ).not.toContainEqual(expect.stringMatching(/^(To fill in|Needs attention)/));
   await expect(line()).toContain('Ready');
+  expectReadinessLineIsJoined(canvasElement);
   await expect(canvasElement.querySelector('[data-field="title"]')?.textContent).toContain('Order sync');
 };
 
@@ -10010,7 +10045,7 @@ export const CompactRowMovesBoxWhenLeft: Story = {
     docs: {
       description: {
         story:
-          'Types "Order sync" into an open, empty, required Title. The readiness line counts it set from the first character, and it stays in its box while the caret is in it - the same text box, the caret in it, every character kept. Clicking the Name row then moves it to Set, the same field, and opens Name.',
+          'Types "Order sync" into an open, empty, required Title. The readiness line counts it set from the first character, and it stays in its box while the caret is in it - the same text box, the caret in it, every character kept. Clicking the Name row then moves it to Set, the same field, and opens Name. The readiness line joins its pieces with one dot each and, while the Title is empty, ends with "1 to fill in →".',
       },
     },
   },

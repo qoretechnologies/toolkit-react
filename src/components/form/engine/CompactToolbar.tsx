@@ -52,7 +52,7 @@ const StyledCompletion = styled.div<{ $calm?: boolean }>`
 const StyledCompletionLine = styled.div`
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 6px;
   flex-wrap: wrap;
 `;
 const StyledMeter = styled.div<{
@@ -274,42 +274,67 @@ export const CompactToolbar = memo((reqoreProps: Partial<IReqoreControlGroupProp
                 (readinessLabels?.incomplete ?? feWords.incomplete)
               : (readinessLabels?.complete ?? feWords.ready)}
             </StyledSummary>
-            {/* "set" counts what the Set box holds: a value nothing flags. A flagged value is in
-                the attention count instead, so the line adds up ("1/7 set · 6 need attention ·
-                14%") where it used to count it twice ("3/7 set · 6 need attention · 14%"). */}
-            {/* A form of empty optional fields counts nothing: it is Ready, with no "0/0 set"
-                and no meter that reads as nothing done. */}
-            {completion.total ?
-              <StyledSummary style={calm ? { color: cQuiet } : { opacity: inks.countOpacity }}>
-                · {feWords.setOfTotal(completion.done, completion.total)}
-                {attentionCount ? ' ·' : ''}
-              </StyledSummary>
-            : null}
-            {/* Amber only for what is a fault. A new form's required fields are still to
-                fill in, which is the next step, not a warning: they are counted apart,
-                in the quiet colour. */}
-            {attentionFaultCount ?
-              <StyledAttentionLink $color={calm ? cWarning : inks.warning} {...attentionToggleProps}>
-                {feWords.needAttention(attentionFaultCount)}
-              </StyledAttentionLink>
-            : null}
-            {attentionCount > attentionFaultCount ?
-              attentionFaultCount ?
-                <StyledSummary style={{ color: cQuiet }}>
-                  · {feWords.toFillInCount(attentionCount - attentionFaultCount)}
+            {/* The pieces after the word, each said once and joined by one separator: the
+                figures first, then what is left to do, so a line that offers a way to it ends
+                with that offer ("Incomplete · 0/5 set · 0% · 5 to fill in →"). */}
+            {[
+              /* "set" counts what the Set box holds: a value nothing flags. A flagged value is in
+                 the attention count instead, so the line adds up ("1/7 set · 14% · 6 need
+                 attention") where it used to count it twice ("3/7 set · 6 need attention").
+                 A form of empty optional fields counts nothing: it is Ready, with no "0/0 set"
+                 and no meter that reads as nothing done. */
+              completion.total ?
+                <StyledSummary key='set' style={calm ? { color: cQuiet } : { opacity: inks.countOpacity }}>
+                  {feWords.setOfTotal(completion.done, completion.total)}
                 </StyledSummary>
-              : <StyledAttentionLink $color={cQuiet} {...attentionToggleProps}>
-                  {feWords.toFillIn(attentionCount)}
+              : null,
+              /* Calm: the percentage is one more quiet figure on the line, not a large bold
+                 number pinned to the far edge (that one stays last, below). */
+              completion.total && calm ?
+                <StyledSummary key='pct' className='options-readfirst-pct' style={{ color: cQuiet }}>
+                  {shownPct}%
+                </StyledSummary>
+              : null,
+              /* Amber only for what is a fault. A new form's required fields are still to
+                 fill in, which is the next step, not a warning: they are counted apart,
+                 in the quiet colour. */
+              attentionFaultCount ?
+                <StyledAttentionLink
+                  key='attention'
+                  $color={calm ? cWarning : inks.warning}
+                  {...attentionToggleProps}
+                >
+                  {feWords.needAttention(attentionFaultCount)}
                 </StyledAttentionLink>
+              : null,
+              attentionCount > attentionFaultCount ?
+                attentionFaultCount ?
+                  <StyledSummary key='to-fill-in' style={{ color: cQuiet }}>
+                    {feWords.toFillInCount(attentionCount - attentionFaultCount)}
+                  </StyledSummary>
+                : <StyledAttentionLink key='to-fill-in' $color={cQuiet} {...attentionToggleProps}>
+                    {feWords.toFillIn(attentionCount)}
+                  </StyledAttentionLink>
+              : null,
+            ]
+              .filter(Boolean)
+              /* One separator between two pieces, its own item so the line's gap puts the same space on
+                 both sides of it. A dot written into a piece ("· 0/5 set ·") hugged one neighbour, and one
+                 piece could end in a dot that the next began with ("5 to fill in → · 0%"). */
+              .flatMap((piece, index) => [
+                <StyledSummary
+                  key={`separator-${index}`}
+                  className='options-readfirst-separator'
+                  aria-hidden
+                  style={calm ? { color: cQuiet } : { opacity: inks.countOpacity }}
+                >
+                  ·
+                </StyledSummary>,
+                piece,
+              ])}
+            {completion.total && !calm ?
+              <StyledPct className='options-readfirst-pct'>{shownPct}%</StyledPct>
             : null}
-            {/* Calm: the percentage is one more quiet figure on the line, not
-                a large bold number pinned to the far edge. */}
-            {!completion.total ? null
-            : calm ?
-              <StyledSummary className='options-readfirst-pct' style={{ color: cQuiet }}>
-                · {shownPct}%
-              </StyledSummary>
-            : <StyledPct className='options-readfirst-pct'>{shownPct}%</StyledPct>}
           </StyledCompletionLine>}
           {completion.total && parts.completion !== 'concise' ?
             <StyledMeter
