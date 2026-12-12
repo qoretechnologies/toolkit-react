@@ -1,5 +1,5 @@
 // Copyright 2026 Qore Technologies, s.r.o.
-// Saved values and a template's badge (qorus#646): host seams of the template field - values the host keeps for
+// Saved values and a template's badge: host seams of the template field - values the host keeps for
 // reuse, offered in the field's ⋮, and where a template comes from, shown in the template picker.
 import { ReqoreUIProvider } from '@qoretechnologies/reqore';
 import { IReqoreDropdownItem } from '@qoretechnologies/reqore/dist/components/Dropdown/list';
@@ -234,7 +234,7 @@ describe('a saved value', () => {
     );
   });
 
-  it('is a template where it was one: on the Template tab of a yes / no', async () => {
+  it('is a template where it was one: as its chip on a yes / no', async () => {
     const onChange = vi.fn();
     const { container } = show({
       type: 'bool' as never,
@@ -247,18 +247,16 @@ describe('a saved value', () => {
     await waitFor(() => expect(item('Use a saved value')).toBeTruthy());
     act(() => (item('Use a saved value')!.items![0].onClick as () => void)());
     expect(onChange).toHaveBeenCalledWith('value', '$record:{pos}', 'bool', false);
-    // a value, not an expression, whichever tab it is shown on
+    // a value, not an expression: its chip in the one input, as on any field written as text
     await waitFor(() =>
-      expect(
-        container.querySelector('.value-tab[aria-pressed="true"]')?.getAttribute('data-tab')
-      ).toBe('template')
+      expect(container.querySelector('.value-field')?.getAttribute('data-view')).toBe('value')
+    );
+    await waitFor(() =>
+      expect(container.querySelector('.value-tab-text [data-slate-editor]')?.textContent).toContain(
+        'pos'
+      )
     );
     expect(onChange).not.toHaveBeenCalledWith('value', '$record:{pos}', expect.anything(), true);
-    await waitFor(() =>
-      expect(
-        container.querySelector('.value-tab[aria-pressed="true"]')?.getAttribute('data-tab')
-      ).toBe('template')
-    );
   });
 
   it('can be removed, as the host keeps it', async () => {
@@ -305,13 +303,14 @@ describe('a saved value', () => {
 });
 
 describe("a template's badge", () => {
-  it('is what the host says, beside its name in the template picker', async () => {
+  it('is what the host says, beside its name in the template picker of a field with an editor of its own', async () => {
     const templateBadge = vi.fn((template: { metadata?: { action?: string } }) =>
       template.metadata?.action ? { label: `Action: ${template.metadata.action}` } : undefined
     );
     const { container } = show(
       {
-        type: 'bool' as never,
+        // a date keeps its own editor, so the template it holds is shown by the template picker
+        type: 'date' as never,
         initial: '$record:{pos}',
         allowFunctions: false,
         templateBadge: templateBadge as never,

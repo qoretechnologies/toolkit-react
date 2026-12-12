@@ -1,3 +1,4 @@
+import { useFormValueLabel } from '../../engine/valueLabel';
 // Ported verbatim from qorus-ide `src/components/Field/arrayAuto.tsx`
 // (FIELD_STACK_REPORT batch) — the panel-per-item list editor the IDE's auto
 // field renders for typed lists (each item is a full
@@ -18,17 +19,22 @@ import {
   useReqoreProperty,
 } from '@qoretechnologies/reqore';
 import { isEqual, map, size } from 'lodash';
-import { useEffect, useState } from 'react';
+import { FocusEvent, useEffect, useState } from 'react';
 import { useDebounce } from 'react-use';
 import { useEmittedValues } from '../emittedValues';
 import { usePendingEdit } from '../pendingEdit';
-import { validateFieldWithResult } from '../../../../helpers/validations';
+import { isOptionValueEmpty, validateFieldWithResult } from '../../../../helpers/validations';
 import { useWhyDidYouUpdate } from '../../../../hooks/useWhyDidYouUpdate';
 // Direct imports — the cycle (ArrayAuto → TemplateField/auto → ArrayAuto) is
 // safe the same way Field → AutoFormField → Field is.
+import type { IFormAttention } from '../../engine/FormEngine';
+import { useIsCalmForm } from '../../engine/formAppearance';
+import { ItemAttention } from '../../engine/ItemAttention';
 import { recordIdentity } from '../../engine/readFirst';
 import { AutoFormField } from '../auto/AutoFormField';
 import { TemplateField } from '../template/TemplateField';
+import { useReqraftLabels } from '../../../../helpers/reqraftLabels';
+import { useDestructiveButtonProps } from '../../../../hooks/useDestructiveButtonProps';
 
 export const allowedTypes: string[] = ['string', 'int', 'float', 'date', 'file'];
 const defaultValueByType = {
@@ -40,6 +46,10 @@ const defaultValueByType = {
   hash: {},
   list: [],
 };
+
+/** An item with nothing in it yet: an empty value as the form counts one, or an empty record. */
+const isEmptyItem = (value: unknown): boolean =>
+  isOptionValueEmpty(value) || (typeof value === 'object' && !Array.isArray(value) && size(value) === 0);
 
 export interface IArrayAutoProps {
   name?: string;
@@ -54,6 +64,12 @@ export interface IArrayAutoProps {
    *  case hands it to the nested `FormEngine`. Destructuring it here would break
    *  that chain and silently return every row to the classic layout. */
   compact?: boolean;
+  /**
+   * How long the list waits after its last edit before it is passed on (ms; 300 when not given). `0` passes every
+   * edit on at once: a form submitted the moment an item is added (a chat question's Answer) must see it. Not
+   * destructured: it rides `...rest` into each item, which reports the same way.
+   */
+  debounceMs?: number;
   [key: string]: any;
 }
 
@@ -65,6 +81,10 @@ export const ArrayAuto = ({
   display_name,
   ...rest
 }: IArrayAutoProps): any => {
+  const formatValue = useFormValueLabel();
+  const fieldWords = useReqraftLabels().fields;
+  // a destructive control's look, the same wherever reqraft draws one (`useDestructiveButtonProps`)
+  const destructive = useDestructiveButtonProps();
   const confirmAction = useReqoreProperty('confirmAction');
   const [localValue, setLocalValue] = useState(value);
   // The row this component just created, so its sub-form can open the field it
@@ -73,6 +93,20 @@ export const ArrayAuto = ({
   // opening one of those on mount would be this component reopening a decision
   // the author already made.
   const [justAddedIndex, setJustAddedIndex] = useState<number | undefined>(undefined);
+  // The items added here that nobody has left yet. An empty one is not wrong while it is being filled in, as an
+  // empty field of a new form is not (a new item said "Value must be an exact number" before anyone had typed in
+  // it); leaving it, or what is typed in it, is judged as before.
+  const [freshItems, setFreshItems] = useState<number[]>([]);
+  // What each item's sub-form still needs, as the sub-form reports it. A calm
+  // compact sub-form draws no readiness line of its own, so the item's header
+  // says it; a classic or non-compact one still says it itself, and saying it
+  // twice would be noise.
+  const saysItemAttention = useIsCalmForm() && !!rest.compact;
+  const [itemAttention, setItemAttention] = useState<Record<number, IFormAttention>>({});
+  const reportItemAttention = (idx: number) => (attention: IFormAttention) =>
+    setItemAttention((prev) =>
+      isEqual(prev[idx], attention) ? prev : { ...prev, [idx]: attention }
+    );
 
   useWhyDidYouUpdate(`Array Auto ${name}`, {
     name,
@@ -116,24 +150,47 @@ export const ArrayAuto = ({
   useDebounce(
     () => {
       pending.release();
-      // only a change is reported: an untouched list, the one it was opened with, says nothing (qorus#646)
+      // only a change is reported: an untouched list, the one it was opened with, says nothing
       if (isEqual(localValue, emitted.settled(value))) {
         return;
       }
       emitted.record(localValue);
       onChange?.(name, localValue);
     },
-    300,
+    rest.debounceMs ?? 300,
     [JSON.stringify(localValue)]
   );
 
+  /* Every edit of the list. With no pause asked for (`debounceMs` 0) it is reported at once, in the handler that
+     made it, so a form submitted by the next click sees it and nothing is held back. */
+  const editList = (next: any[]) => {
+    setLocalValue(next);
+    if (rest.debounceMs === 0) {
+      pending.release();
+      if (!isEqual(next, emitted.settled(value))) {
+        emitted.record(next);
+        onChange?.(name, next);
+      }
+    }
+  };
+
   const addValue: () => void = () => {
     setJustAddedIndex(localValue.length);
-    setLocalValue([...localValue, defaultValueByType[rest.type]]);
+    setFreshItems((prev) => [...prev, localValue.length]);
+    editList([...localValue, defaultValueByType[rest.type]]);
   };
 
   const handleRemoveClick: (id: number) => void = (id) => {
-    setLocalValue(localValue.filter((_, idx) => idx !== id));
+    editList(localValue.filter((_, idx) => idx !== id));
+    // the items after it move up one place
+    setFreshItems((prev) => prev.filter((idx) => idx !== id).map((idx) => (idx > id ? idx - 1 : idx)));
+  };
+
+  // focus leaving the item, not moving within it
+  const leaveItem = (idx: number) => (event: FocusEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setFreshItems((prev) => (prev.includes(idx) ? prev.filter((item) => item !== idx) : prev));
+    }
   };
 
   const handleChange: (idx: string, itemValue: any) => void = (idx, itemValue) => {
@@ -141,10 +198,14 @@ export const ArrayAuto = ({
 
     newValues[idx] = itemValue;
 
-    setLocalValue(newValues);
+    editList(newValues);
   };
 
-  const showValidationMessage = (value) => {
+  const showValidationMessage = (value, idx: number) => {
+    if (freshItems.includes(idx) && isEmptyItem(value)) {
+      return null;
+    }
+
     const validationResult = validateFieldWithResult(rest.type, value);
 
     if (!validationResult.isValid) {
@@ -176,7 +237,7 @@ export const ArrayAuto = ({
         // one item answer to two names.
         const identity =
           val && typeof val === 'object' && !Array.isArray(val)
-            ? recordIdentity(val as Record<string, unknown>, rest.arg_schema)
+            ? recordIdentity(val as Record<string, unknown>, rest.arg_schema, formatValue)
             : undefined;
 
         return (
@@ -195,6 +256,7 @@ export const ArrayAuto = ({
           responsiveActions={false}
           responsiveTitle={false}
           className='array-auto-item'
+          onBlur={leaveItem(Number(idx))}
           collapseButtonProps={{
             transparent: true,
             style: {
@@ -207,11 +269,16 @@ export const ArrayAuto = ({
           minimal
           actions={[
             {
+              as: ItemAttention,
+              props: itemAttention[Number(idx)],
+              show: saysItemAttention && !!itemAttention[Number(idx)]?.count,
+            },
+            {
               show: size(localValue) !== 1 && !rest.disabled && !rest.readOnly,
               icon: 'DeleteBinLine',
-              intent: 'danger',
+              ...destructive,
               className: 'array-auto-item-remove',
-              tooltip: 'Remove item',
+              tooltip: fieldWords.removeItem,
               onClick: () =>
                 confirmAction({
                   onConfirm: () => handleRemoveClick(Number(idx)),
@@ -235,28 +302,27 @@ export const ArrayAuto = ({
             // answer. Rides TemplateField's `rest` into the row's AutoFormField,
             // which hands it to the row's nested FormEngine (case 'hash').
             expandFirstRequired={Number(idx) === justAddedIndex}
+            // Per row for the same reason: each item reports its own sub-form.
+            onSubFormAttentionChange={reportItemAttention(Number(idx))}
             value={val}
             onChange={(_name, value) => handleChange(idx, value)}
           />
-          {showValidationMessage(val)}
+          {showValidationMessage(val, Number(idx))}
         </ReqorePanel>
         );
       })}
-      <ReqoreControlGroup fluid>
-        <ReqoreButton
-          onClick={addValue}
-          icon='AddLine'
-          rightIcon='AddLine'
-          textAlign='center'
-          customTheme={{
-            main: '#22273b',
-          }}
-          size={rest.size}
-          disabled={rest.disabled || rest.readOnly}
-        >
-          Add new item {display_name || name ? `for "${display_name || name}"` : null}
-        </ReqoreButton>
-      </ReqoreControlGroup>
+      {/* The add control is an ordinary button as wide as its words, with one leading +: an
+          action, not a colored bar across the field (a filled indigo bar read as a status). */}
+      <ReqoreButton
+        className='array-auto-add'
+        onClick={addValue}
+        icon='AddLine'
+        fixed
+        size={rest.size}
+        disabled={rest.disabled || rest.readOnly}
+      >
+        {fieldWords.addNewItem(display_name || name)}
+      </ReqoreButton>
     </ReqoreControlGroup>
   );
 };

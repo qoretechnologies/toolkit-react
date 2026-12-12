@@ -17,9 +17,22 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
+ * The reply is sent with the white primary, never the Qonsole purple: a ticket reply is not a
+ * hand-off to Qonsole, and a purple button means only that. Read from the drawn button, so a theme
+ * or a default that brings the purple back fails here.
+ */
+const expectWhiteSend = async (canvasElement: HTMLElement) => {
+  const send = within(canvasElement).getByText('Send reply').closest('button')!;
+  await waitFor(() => {
+    const [r, g, b] = getComputedStyle(send).backgroundColor.match(/\d+/g)!.map(Number);
+    expect(Math.min(r, g, b)).toBeGreaterThan(200);
+  });
+};
+
+/**
  * The customer composer, plain-editor variant (used here for a deterministic
  * type→send test): an attach button (no extra menu → a plain button, not a
- * dropdown) and Send. No internal-note toggle. Typing enables Send; clicking it
+ * dropdown) and Send. No internal-note toggle. After typing, clicking Send
  * calls `onSend` with the body and `internal: false`.
  */
 export const Default: Story = {
@@ -27,7 +40,7 @@ export const Default: Story = {
     docs: {
       description: {
         story:
-          "Renders the customer composer's plain-editor variant — an attach button and Send, no internal-note toggle; typing a reply enables Send, which calls onSend with the body and internal: false.",
+          "Renders the customer composer's plain-editor variant — an attach button and Send, no internal-note toggle; after typing a reply, Send (the white primary, not the Qonsole purple) calls onSend with the body and internal: false.",
       },
     },
   },
@@ -39,6 +52,7 @@ export const Default: Story = {
     await expect(canvas.queryByText('Internal note')).not.toBeInTheDocument();
 
     await userEvent.type(textarea!, 'Here is my reply');
+    await expectWhiteSend(canvasElement);
     await userEvent.click(canvas.getByText('Send reply'));
     await waitFor(() =>
       expect(args.onSend).toHaveBeenCalledWith(
@@ -62,7 +76,7 @@ export const StaffWithInternalNote: Story = {
     docs: {
       description: {
         story:
-          "Renders the staff composer with a split send button — the primary action posts a public reply, while the caret opens 'Add internal note', which sends with internal: true.",
+          "Renders the staff composer with a split send button — the primary action (white, not the Qonsole purple) posts a public reply, while the caret opens 'Add internal note', which sends with internal: true.",
       },
     },
   },
@@ -75,6 +89,7 @@ export const StaffWithInternalNote: Story = {
 
     const textarea = canvasElement.querySelector('textarea');
     await userEvent.type(textarea!, 'internal context');
+    await expectWhiteSend(canvasElement);
 
     // "Add internal note" lives behind the split-send caret
     const caret = canvasElement.querySelector('.ticket-send-more');
@@ -125,8 +140,7 @@ export const RichHelpdeskReply: Story = {
       },
     },
   },
-  // Rendered under the Qorus theme (as in qorus-ide / admin-portal) so the
-  // `custom1` accent shows as the Qorus purple — a bare reqore theme greys it out.
+  // Rendered under the Qorus theme, as in qorus-ide / admin-portal.
   decorators: [
     (Story) => (
       <ReqoreUIProvider theme={{ main: '#121212', intents: { custom1: '#762f7e' } }}>
@@ -144,23 +158,15 @@ export const RichHelpdeskReply: Story = {
       { label: 'Take screenshot', icon: 'CameraAiLine', onClick: fn() },
       { label: 'Capture area', icon: 'CropLine', onClick: fn() },
     ],
-    // the reference toggle, styled to the same custom1 accent as the send
+    // the reference toggle: a quiet icon button, like the attach button beside it
     footerActions: (
-      <ReqoreButton
-        icon='LinksLine'
-        minimal
-        flat
-        badge={1}
-        customTheme={{ main: 'custom1' }}
-        tooltip='Reference interfaces'
-      />
+      <ReqoreButton icon='LinksLine' minimal flat badge={1} tooltip='Reference workflows, services and more' />
     ),
-    // references on top of the editor (inside the bar), tinted to the accent — no
-    // "References" label, the chips read as the referenced interfaces on their own
+    // references on top of the editor (inside the bar), as quiet tags with the kind's
+    // icon — no "References" label, the chips read as the referenced interfaces on their own
     aboveInput: (
       <InterfaceReferenceTags
         references={[{ interface_kind: 'connection', interface_name: 'sftp-partner' }]}
-        customTheme={{ main: 'custom1' }}
       />
     ),
   },
@@ -179,7 +185,7 @@ export const RichHelpdeskReply: Story = {
 
 /**
  * Every referenceable interface kind on one message, so the per-kind icons +
- * accent chip styling can be reviewed together: workflow, service, job, fsm,
+ * chip styling can be reviewed together: workflow, service, job, fsm,
  * connection, mapper, class, value-map, qog, ai-collection, ai-endpoint,
  * ai-guardrail. (`qog` has no built-in icon → the generic fallback.)
  */
@@ -188,7 +194,7 @@ export const AllReferenceTypes: Story = {
     docs: {
       description: {
         story:
-          'Renders a reply carrying every referenceable interface kind at once, so the per-kind icons and accent chip styling can be reviewed together (qog falls back to the generic glyph).',
+          'Renders a reply carrying every referenceable interface kind at once, so the per-kind icons and chip styling can be reviewed together (qog falls back to the generic glyph).',
       },
     },
   },
@@ -205,7 +211,6 @@ export const AllReferenceTypes: Story = {
     defaultText: 'This one references every interface kind.',
     aboveInput: (
       <InterfaceReferenceTags
-        customTheme={{ main: 'custom1' }}
         references={[
           { interface_kind: 'workflow', interface_name: 'order-sync:1.2' },
           { interface_kind: 'service', interface_name: 'notifier' },
@@ -270,7 +275,6 @@ export const QogTriggerAppLogo: Story = {
     defaultText: 'These qogs are referenced by their trigger apps.',
     aboveInput: (
       <InterfaceReferenceTags
-        customTheme={{ main: 'custom1' }}
         references={[
           // resolved live from trigger_app (the customer/IDE path)
           { interface_kind: 'qog', interface_name: 'telegram-intake', trigger_app: 'Telegram' },
@@ -296,8 +300,8 @@ export const QogTriggerAppLogo: Story = {
 };
 
 // A stand-in "screenshot" as an SVG File so the story needs no real capture — the
-// composer's attachment strip renders any image File as a thumbnail (the real IDE
-// stages a PNG from captureScreenshot / captureRegion the same way).
+// composer draws any staged image File as a thumbnail card (a host app stages a PNG
+// it captured from the screen the same way).
 const screenshotFile = () => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="260" height="150" viewBox="0 0 260 150">
     <rect width="260" height="150" rx="8" fill="#0f0b16"/>
@@ -313,16 +317,16 @@ const screenshotFile = () => {
 };
 
 /**
- * A composed reply with both a staged screenshot (the attachment strip renders any
- * image File as a thumbnail — the real IDE stages a PNG from Take-screenshot /
- * Capture-area) and interface references on top.
+ * A composed reply with both a staged screenshot (the composer draws a staged image
+ * File as a thumbnail card, as `AttachmentChips` draws every staged file — a host app
+ * stages a PNG it captured from the screen) and interface references on top.
  */
 export const WithScreenshotAndReferences: Story = {
   parameters: {
     docs: {
       description: {
         story:
-          'Renders a composed reply carrying both a staged screenshot thumbnail in the attachment strip and interface references above the input.',
+          'Renders a composed reply carrying a staged screenshot, drawn as a thumbnail card with its name and its rename and remove buttons under the picture, and interface references above the input.',
       },
     },
   },
@@ -340,7 +344,6 @@ export const WithScreenshotAndReferences: Story = {
     defaultFiles: [screenshotFile()],
     aboveInput: (
       <InterfaceReferenceTags
-        customTheme={{ main: 'custom1' }}
         references={[
           { interface_kind: 'connection', interface_name: 'sftp-partner' },
           { interface_kind: 'qog', interface_name: 'telegram-intake', logo: appLogo('#2AABEE', 'T') },
@@ -350,8 +353,49 @@ export const WithScreenshotAndReferences: Story = {
   },
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    // the staged screenshot thumbnail (an <img>) and the references both render
-    await expect(canvasElement.querySelector('img')).not.toBeNull();
+    // the staged screenshot's card (its <img> once its object URL exists) and the references both render
+    const card = canvasElement.querySelector<HTMLElement>('.composer-attachments .attachment-image-card');
+    await expect(card).not.toBeNull();
+    await waitFor(() => expect(card!.querySelector('img')).not.toBeNull());
+    await expect(card!.querySelectorAll('.attachment-file-actions button')).toHaveLength(2);
     await expect(canvas.getByText('sftp-partner')).toBeInTheDocument();
   },
 };
+
+/**
+ * Pressed with nothing written, each send says what is missing in its own words: "Send reply" asks
+ * for a reply, "Add internal note" for the note. Neither is ever disabled, and neither sends.
+ */
+export const NothingWrittenSaysWhy: Story = {
+  parameters: {
+    // Interaction-only: the play assertions are the guard, and the amber edge with its line is
+    // pictured by `Components/Composer · Nothing Written Says Why`.
+    qlip: { skip: true },
+    docs: {
+      description: {
+        story:
+          "Renders the staff reply box with nothing written: Send reply and its caret ('Add internal note') are disabled, Enter in the empty field sends nothing and says 'Write a reply first' under it, and typing takes the line away and lets Send reply be pressed.",
+      },
+    },
+  },
+  args: { allowInternalNote: true, editor: 'plain' },
+  async play({ canvasElement, args }) {
+    const canvas = within(canvasElement);
+    const send = canvas.getByText('Send reply').closest('button')!;
+    const caret = canvasElement.querySelector<HTMLElement>('.ticket-send-more')!;
+    const textarea = canvasElement.querySelector('textarea')!;
+
+    await expect(send).toBeDisabled();
+    await expect(caret.closest('button') ?? caret.querySelector('button')).toBeDisabled();
+
+    await userEvent.click(textarea);
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(canvas.getByRole('alert')).toHaveTextContent('Write a reply first'));
+    await expect(args.onSend).not.toHaveBeenCalled();
+
+    await userEvent.type(textarea, 'Looking into it');
+    await waitFor(() => expect(canvas.queryByRole('alert')).toBeNull());
+    await expect(send).not.toBeDisabled();
+  },
+};
+

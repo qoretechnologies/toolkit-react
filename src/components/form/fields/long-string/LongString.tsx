@@ -1,4 +1,4 @@
-import { ReqoreTextarea } from '@qoretechnologies/reqore';
+import { ReqoreInput, ReqoreTextarea } from '@qoretechnologies/reqore';
 import { IReqoreTextareaProps } from '@qoretechnologies/reqore/dist/components/Textarea';
 import {
   ChangeEvent,
@@ -6,17 +6,22 @@ import {
   KeyboardEvent,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
 import { useDebounce } from 'react-use';
+import { useReqraftLabels } from '../../../../helpers/reqraftLabels';
 import {
   flattenToSingleLine,
   hasLineBreak,
   isSingleLineStringType,
 } from '../../../../helpers/singleLineString';
+import { sayTemplateTypesInWords } from '../../../../helpers/templateItems';
+import { useTypeLabel } from '../../typeSentenceForm';
 import { useEmittedValues } from '../emittedValues';
 import { usePendingEdit } from '../pendingEdit';
+import { secretInputProps } from '../string/secretInput';
 
 export interface ILongStringFormFieldProps extends Omit<IReqoreTextareaProps, 'onChange'> {
   value?: string;
@@ -29,15 +34,53 @@ export interface ILongStringFormFieldProps extends Omit<IReqoreTextareaProps, 'o
    * names and URLs with a newline in them. See `helpers/singleLineString`.
    */
   type?: string;
+  /**
+   * How long the text waits after the last key before it is passed on (ms). `0` passes
+   * every change on at once: a form submitted by Enter — a Qonsole question — must see
+   * the last thing typed, not the text from 100 ms earlier.
+   */
+  debounceMs?: number;
+  /**
+   * The value is a secret (the field schema's `sensitive`). One that holds one line is typed into a masked box with
+   * a button that shows it and hides it again. One that spans lines (a key file) stays a text area: a password box
+   * would drop its line breaks.
+   */
+  sensitive?: boolean;
 }
+
+/** What a secret's box takes of the props a text area was given; the rest is a text area's own. */
+const SECRET_BOX_PROPS = [
+  'id',
+  'className',
+  'placeholder',
+  'intent',
+  'disabled',
+  'readOnly',
+  'size',
+  'flat',
+  'minimal',
+  'autoFocus',
+  'tooltip',
+  'onFocus',
+  'onBlur',
+  'onKeyDown',
+  'aria-label',
+  'aria-labelledby',
+  'aria-describedby',
+  'aria-invalid',
+  'aria-required',
+] as const;
 
 export const LongStringFormField = ({
   value,
   onChange,
   onClearClick,
   type,
+  debounceMs = 100,
+  sensitive,
   ...rest
 }: ILongStringFormFieldProps) => {
+  const fieldWords = useReqraftLabels().fields;
   const [localValue, setLocalValue] = useState<string>(value ?? '');
   /* What this field last TOLD its parent, which is not the same as the value it
      was given. Comparing against the prop loses a clear wherever the parent
@@ -92,7 +135,7 @@ export const LongStringFormField = ({
         emit(localValue);
       }
     },
-    100,
+    debounceMs,
     [localValue, emit]
   );
 
@@ -106,9 +149,18 @@ export const LongStringFormField = ({
       // a keydown guard catches none of those.
       const next = singleLine && hasLineBreak(raw) ? flattenToSingleLine(raw) : raw;
       setLocalValue(next);
-      pending.hold(next);
+      if (debounceMs === 0) {
+        // No pause asked for: reported at once, so a form submitted by Enter sees the last key, and nothing
+        // is held back.
+        pending.release();
+        if (next !== lastEmittedRef.current) {
+          emit(next);
+        }
+      } else {
+        pending.hold(next);
+      }
     },
-    [singleLine, pending]
+    [singleLine, debounceMs, emit, pending]
   );
 
   // Stop Enter before it inserts anything, so the caret does not jump to a
@@ -135,14 +187,48 @@ export const LongStringFormField = ({
   }, [emit, onClearClick, pending]);
 
   const style = (rest as { style?: CSSProperties }).style;
+  /* The templates its list offers say their type in words under their name, as every list of templates does
+     (`sayTemplateTypesInWords`); drawn here, at the hand-off to Reqore. This list dropped the type's badge ("int")
+     and said nothing in its place. */
+  const typeLabel = useTypeLabel();
+  const templates = useMemo(
+    () =>
+      rest.templates && {
+        ...rest.templates,
+        items: sayTemplateTypesInWords(rest.templates.items, typeLabel),
+      },
+    [rest.templates, typeLabel]
+  );
+
+  /* A one-line secret is masked while it is typed. A new connection's form draws its text through this field (and
+     through the rich-text one, which hands a secret here), so an API secret was typed in clear on a shared screen;
+     only the plain string field masked one. Same value, same pause and same clear: only the box differs. */
+  if (sensitive && singleLine) {
+    const boxProps = Object.fromEntries(
+      SECRET_BOX_PROPS.filter((key) => key in rest).map((key) => [
+        key,
+        (rest as Record<string, unknown>)[key],
+      ])
+    );
+    return (
+      <ReqoreInput
+        {...boxProps}
+        fluid
+        value={localValue}
+        onChange={(event) => handleChange(event as unknown as ChangeEvent<HTMLTextAreaElement>)}
+        onClearClick={handleClearClick}
+        {...secretInputProps(fieldWords)}
+      />
+    );
+  }
 
   return (
     <ReqoreTextarea
       /* A one-line field holds no line break, but a long one wraps: it grows with its text, so the whole value
          is read in the row's editor (an editable row shows three lines of it, and the rest is here). It offers
          no resize grip: its height is its text's, and in its one-line height the clear button covered the
-         corner the grip is drawn in - the grip showed and could not be dragged (David on FormEngine · A Row
-         Stacks On A Narrow Form Even With Short Labels, qorus#646). A multi-line field grows and keeps its grip. */
+         corner the grip is drawn in - the grip showed and could not be dragged (FormEngine · A Row
+         Stacks On A Narrow Form Even With Short Labels). A multi-line field grows and keeps its grip. */
       scaleWithContent
       rows={singleLine ? 1 : undefined}
       fluid
@@ -150,6 +236,7 @@ export const LongStringFormField = ({
       onChange={handleChange}
       onClearClick={handleClearClick}
       {...rest}
+      templates={templates}
       style={singleLine ? { ...style, resize: 'none' } : style}
       onKeyDown={handleKeyDown}
     />

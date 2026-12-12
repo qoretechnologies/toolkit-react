@@ -14,7 +14,7 @@ const fetchContext = emptyFetchContext();
  * and `Redirect URL`, both of which apply to the cookie scheme alone and both of
  * which carry `depends_on: ['type=cookie']`. With the scheme set to Permissive
  * they were still listed as addable — and clicking one opened a row that said
- * "This field is disabled because some dependencies are not fulfilled". The
+ * "Not available yet: it depends on other fields". The
  * affordance led nowhere, which is worse than not being there at all.
  *
  * `hasAllDependenciesFullfilled` is the same predicate on both sides, so a field
@@ -130,7 +130,7 @@ describe('an unfulfilled dependency withholds a field instead of offering it', (
 
   it('hides a dependent field that already has a value, keeps the value, and says so', async () => {
     // A profile saved as a cookie scheme and later switched to Permissive still carries the value. The field
-    // does not apply, so it is not shown (qorus#646, David: a field waiting, locked, in front of its value, is
+    // does not apply, so it is not shown (a field waiting, locked, in front of its value, is
     // removed until it can be used). The value is not dropped: the form keeps it, and its note says so.
     const onChange = vi.fn();
     const { container } = render(
@@ -167,6 +167,42 @@ describe('an unfulfilled dependency withholds a field instead of offering it', (
         'https://example.com/login'
       );
     }
+  });
+
+  it('says nothing about a hidden field whose value is only its default', async () => {
+    // The form fills a field with its default; that is not a value anybody set, so "its value is kept" would
+    // claim a choice that was never made. A hidden field holding anything else is still named.
+    const options = {
+      ...(SCHEME as Record<string, object>),
+      cookie_name: {
+        ...(SCHEME as Record<string, object>).cookie_name,
+        default_value: 'session',
+      },
+    } as never;
+    const { container } = render(
+      <ReqoreUIProvider>
+        <FetchContext.Provider value={fetchContext}>
+          <FormEngine
+            compact
+            name='scheme'
+            value={
+              {
+                type: { type: 'string', value: 'permissive' },
+                cookie_name: { type: 'string', value: 'session' },
+                redirect_url: { type: 'string', value: 'https://example.com/login' },
+              } as never
+            }
+            options={options}
+            onChange={vi.fn()}
+          />
+        </FetchContext.Provider>
+      </ReqoreUIProvider>
+    );
+
+    await waitFor(() =>
+      expect(container.querySelector('[data-field-hidden="redirect_url"]')).toBeTruthy()
+    );
+    expect(container.querySelector('[data-field-hidden="cookie_name"]')).toBeNull();
   });
 
   it('hides it in the classic form too, and shows it once its dependency holds', async () => {

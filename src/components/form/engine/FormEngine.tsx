@@ -7,6 +7,7 @@ import {
   ReqoreIcon,
   ReqoreMessage,
   ReqoreP,
+  ReqoreSpan,
   ReqoreTag,
   ReqoreVerticalSpacer,
   useReqoreProperty,
@@ -21,6 +22,7 @@ import { getReadFirstInks } from './readFirstColors';
 import { operatorSummary } from './operatorSummary';
 import { resolveInheritProps } from './inheritProps';
 import {
+  getFocusRingColor,
   getReadableShade,
   getReadableTextOpacity,
   getThemeSurfaces,
@@ -53,18 +55,33 @@ import { offersTypeChoices } from './typeChoices';
 import { optionRowActions, resolveOptionActions, TOptionActions } from './optionActions';
 import { createRendererOnlyUiTypeCheck, isRendererOnlyUiType } from './rendererTypes';
 import { revealRow } from './revealRow';
+import { findAskedFieldFocusTarget, findRowFocusTarget } from './rowFocus';
 import { useEmittedValues } from '../fields/emittedValues';
-import { cloneDeep, findKey, flatten, forEach, isEqual, isPlainObject, last, omit, uniq } from 'lodash';
+import { flushPendingEdits, PendingEditsContext, usePendingEdits } from '../fields/pendingEdit';
+import {
+  cloneDeep,
+  findKey,
+  flatten,
+  forEach,
+  isEqual,
+  isPlainObject,
+  last,
+  omit,
+  sortBy,
+  uniq,
+} from 'lodash';
 import map from 'lodash/map';
 import reduce from 'lodash/reduce';
 import size from 'lodash/size';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useMeasure, useMount, useUpdateEffect } from 'react-use';
 import styled, { css } from 'styled-components';
+import { descriptionBeyondItsName, fieldHasLongDescription } from '../../../helpers/fieldDescription';
 import { fixOperatorValue, getDefaultValue, insertAtIndex } from '../../../helpers/common';
 import {
   getRequiredOptionMessage,
   resolveDegenerateRequiredGroups,
+  withoutDescriptionsThatRepeatTheName,
 } from '../../../helpers/options';
 import {
   IValidationResult,
@@ -76,11 +93,20 @@ import {
 import { useCoarsePointer } from '../../../hooks/useCoarsePointer';
 import { useQorusTypes } from '../../../hooks/useQorusTypes';
 import { useTemplates } from '../../../hooks/useTemplates';
+import { useEqualValue } from '../../../hooks/useEqualValue';
 import { isQueryCancelled } from '../../../utils/fetch';
 import { queryUnlessCancelled } from '../../../utils/queryUnlessCancelled';
 import { Description } from '../../Description';
 import { FocusedEditing } from '../../FocusedEditing';
 import { SelectFormField } from '../fields/select/Select';
+import { FieldMessageDetails } from './FieldMessageDetails';
+import { FieldMessageOffers, IFieldMessageOffer } from './FieldMessageOffers';
+import {
+  ReadRevealPlacementProvider,
+  TReadRevealPlacement,
+  useReadRevealPlacement,
+} from './ReadReveal';
+import type { TSelectFieldCollectionGroups } from '../fields/select/SelectCollection';
 import {
   ITemplateFieldProps,
   TCustomTemplateItems,
@@ -88,10 +114,14 @@ import {
 } from '../fields/template/TemplateField';
 import { CompactRow } from './CompactRow';
 import { FormFieldsSkeleton } from './FormFieldsSkeleton';
+import { FormValueLabelContext, useFormValueLabel, type TFormValueLabel } from './valueLabel';
 import { CompactRowContext, ICompactRowContext, TCodePreviewRenderer, TReadSummary } from './compactRowContext';
 import {
+  CALM_INSET,
+  COMPACT_ROW_PAD_X,
   COMPACT_LABEL_COL,
   GROUP_INDENT,
+  isCompactCramped,
   isCompactNarrow,
   LABEL_COL_MAX,
   LABEL_COLUMN_MIN,
@@ -104,13 +134,16 @@ import {
   StyledRequiredClusterHeader,
   StyledStatusBox,
   StyledStatusBoxGroupLabel,
+  StyledStatusDot,
 } from './compactRowStyles';
 import { CompactToolbar } from './CompactToolbar';
 import {
   CompactToolbarContext,
   ICompactToolbarContext,
+  IFormReadinessLabels,
   TCompactSort,
 } from './compactToolbarContext';
+import { DefaultsNote } from './DefaultsNote';
 import { HiddenFieldsNote, IHiddenFieldWithValue } from './HiddenFieldsNote';
 import {
   OptionFieldMessages,
@@ -125,6 +158,17 @@ import {
   TMarkdownRenderer,
 } from '../../Description/markdownRendererContext';
 import { OptionsHelpDialog } from './OptionsHelpDialog';
+import {
+  calmNoteIntent,
+  FormAppearanceProvider,
+  getCalmIntentText,
+  getCalmPanelHairline,
+  getCalmPanelSurface,
+  getThemeTextColour,
+  TFormEngineAppearance,
+  useFormAppearance,
+  useIsCalmForm,
+} from './formAppearance';
 import { TypeSentenceFormProvider, useTypeName } from '../typeSentenceForm';
 import {
   ITemplateReferenceNames,
@@ -142,13 +186,25 @@ import {
   getReadFirstBucket,
   getReadFirstCompletion,
   getReadFirstStatus,
+  hasBeenToTheField,
   isOptionValueEmpty,
   describeBlockedSave,
   isFixedCompactAllowedValueOption,
   shouldAutoCollapseCompactOption,
   isUnsetSchemaHash,
   formatOptionValue,
+  hostValuePreview,
+  defaultYesNo,
 } from './readFirst';
+import {
+  OpenBoxMark,
+  RowPlace,
+  RowStage,
+  stagedRow,
+  useOpenBoxes,
+  useRowHosts,
+} from './rowPlaces';
+import { useHeldRows } from './rowHold';
 
 // Re-export types for consumers
 /** The compact form's three status boxes. */
@@ -156,8 +212,8 @@ export type TFormEngineBoxKey = 'attention' | 'set' | 'optional';
 
 /** Which parts of the compact toolbar to render — see `compactToolbar`. */
 export interface IFormEngineToolbarParts {
-  /** The "Ready / 4 of 6 set / 67%" line and its meter. */
-  completion?: boolean;
+  /** Show the completion meter, or use one short, actionable summary without a meter. */
+  completion?: boolean | 'concise';
   /** The "Filter fields…" input. */
   search?: boolean;
   /** The field-picker dropdown (add optional fields, reset, revert). */
@@ -178,7 +234,19 @@ export type TOperatorValue = TQorusFormOperatorValue;
  * either, the message is static and always shown, which is what every existing
  * consumer gets.
  */
-export type IOptionFieldMessage = IQorusFormFieldMessage;
+export type IOptionFieldMessage = IQorusFormFieldMessage & {
+  /**
+   * What the message keeps out of its sentence: a code, an error's raw text. Drawn behind a reveal under the message
+   * ("Show the error details"), so the message says what is wrong and what to do in words, and the detail is a click
+   * away.
+   */
+  details?: string;
+  /**
+   * What `details` are, which names the reveal: "the event record" reads "Show the event record" and "Hide the event
+   * record". Unset, they are the error details.
+   */
+  detailsName?: string;
+};
 /** `T` without `K`, member by member — `Omit` on a union collapses the union. */
 type TDistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 /**
@@ -189,6 +257,27 @@ type TDistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K
  */
 export type IOptionsSchemaArg = TDistributiveOmit<TQorusFormFieldSchema, 'messages'> & {
   messages?: IOptionFieldMessage[];
+  /**
+   * How the groups the allowed values are listed in (`groups` on each value, `IReqraftAllowedValue`) are drawn in the field's picker: a
+   * heading's `label` and `icon`, the groups' order (`sort`, lowest first), and which start folded (`collapsed`; a
+   * folded group opens while a search runs, so a match in it is shown). The full list of choices draws the groups
+   * (`forceDropdown={false}`); the anchored list lists the values flat.
+   */
+  allowed_values_groups?: TSelectFieldCollectionGroups;
+  /**
+   * The field's own words for its way into its templates (its "Use template", and its Template tab), where the
+   * page's (`setReqraftLabels`) do not fit it: a test's value field picks from the values a run captured, so it says
+   * "Pick a captured value". The page's words where not given.
+   */
+  template_label?: string;
+  /** The hover of that way in, likewise; the page's where not given. */
+  template_tooltip?: string;
+  /**
+   * The field's own words for the row its picker offers the typed text by, where it takes a value of its own
+   * (`allowed_values_creatable`): `{value}` stands for the typed text ("Answer “{value}”"; without it the text
+   * follows the words, in quotes). The page's ("Use “…”") where not given.
+   */
+  typed_value_label?: string;
   /**
    * Siblings this field renders inside its own editor instead of on rows of
    * their own — a code editor and its language, say.
@@ -218,7 +307,54 @@ export interface IFormValidityData {
   invalidFields: IFormFieldValidityData[];
 }
 
+/** The two numbers the readiness line shows ("2 need attention · 1 to fill in"). */
+export interface IFormAttention {
+  /** Fields in the first box: still to fill in, and faults. */
+  count: number;
+  /** How many of those are faults (amber) rather than only still to fill in. */
+  faults: number;
+}
+
+/**
+ * What a host found wrong OUTSIDE the fields this form draws (`outsideAttention`).
+ */
+export interface IFormOutsideAttention {
+  /** How many things are wrong out there. */
+  count: number;
+  /** Takes the reader to them, from the readiness line's "need attention" link. */
+  onReveal?: () => void;
+}
+
+export type { IFormReadinessLabels } from './compactToolbarContext';
+
 /** One shared "nothing came down from above" bag. See `inheritedScopeFor`. */
+/**
+ * Which field holds each absorbed one: `{ language: 'source' }` where `source` declares `absorb_fields:
+ * ['language']`. Only a sibling that exists and is not spoken for already; a schema naming a missing field must not make
+ * a field disappear. The rows and the default line's "Change" read the same map, so a field with no row of its own is
+ * changed in the row that holds it.
+ */
+const getAbsorbingHosts = (options: IOptionsSchema | undefined): Record<string, string> => {
+  const absorbedBy: Record<string, string> = {};
+  forEach(options, (option, optionName) => {
+    (option as { absorb_fields?: string[] } | undefined)?.absorb_fields?.forEach((absorbedName) => {
+      if (options?.[absorbedName] && !absorbedBy[absorbedName]) {
+        absorbedBy[absorbedName] = optionName;
+      }
+    });
+  });
+  return absorbedBy;
+};
+
+/** Whether the defaults note can describe the value. Expressions and structured values need their editor. */
+const holdsScalarDefault = (schema?: TQorusFormFieldSchema, field?: IQorusFormField): boolean => {
+  const fallback = getDefaultValue(schema);
+  return !!field &&
+    !(field as { is_expression?: boolean }).is_expression &&
+    fallback !== undefined && fallback !== null && fallback !== '' &&
+    typeof fallback !== 'object' && isEqual(field.value, fallback);
+};
+
 const NO_INHERITED_SCOPE: Record<string, unknown> = Object.freeze({});
 
 /**
@@ -670,8 +806,8 @@ const normalizeEmptyFieldValues = (fields: TQorusForm | TQorusFlatForm | undefin
  * - the form took it for the host's own change and went back to it, losing what had been typed since, and
  *   the two chased each other's reports on every echo;
  * - an edit back to a value reported before (A, then B, then A again), made as the echo of B arrived, was
- *   held back as made before the host's change, and the field went back to B (qorus#646: a template
- *   field's text, deleted back to its reference, kept the text in the IDE).
+ *   held back as made before the host's change, and the field went back to B (a template field's text,
+ *   deleted back to its reference, kept the text in the IDE).
  *
  * For recognising a value only. Whether a rebuild adds anything is still read with the empty fields in
  * (`isMirrorOfValue`): a new schema's empty required field is a row the form has to add.
@@ -761,7 +897,7 @@ const isTypedField = (field: unknown): field is IQorusFormField =>
  * `reportedValues`, `mergeOwnEdits`), so a change the host made to a field's type alone said nothing: the form
  * kept its own type. The Qorus IDE makes an added field's whole number true or false, holding the same field
  * `pos`; the form kept the `int` and drew `pos` as text on the Value tab, where a true or false field shows it on
- * its Expression tab (qorus#646).
+ * its Expression tab.
  *
  * Every key but `value` is compared, not a list of the ones known today: whatever a host writes into a field
  * beside its value, a change of it is the host's. A key the host writes as it always has is not a change, so a
@@ -823,7 +959,7 @@ export const takeHostsAttributes = (
  * A field the form changed and the host did not keeps the form's value; every other field takes the host's,
  * a field both changed included. The host and the form can change the value in the same commit - a host
  * renaming something as the user's edit reaches the form - and taking either side whole lost the other's
- * change; sending the form's copy over the host's change made the two trade places forever (qorus#646).
+ * change; sending the form's copy over the host's change made the two trade places forever.
  *
  * Returns `theirs` itself when the form has nothing of its own to keep.
  */
@@ -1021,7 +1157,7 @@ export interface IFormEngineProps extends Omit<IReqoreCollectionProps, 'onChange
   /**
    * SEAM (reqraft): what the host knows of the references its values mention beyond the catalogue: a name for
    * one it knows but does not list, and what a chip of one nothing names says on hover (the IDE: "Not a value this
-   * case captures"). Such a chip is drawn as a warning (qorus#646).
+   * case captures"). Such a chip is drawn as a warning.
    */
   templateReferences?: ITemplateReferenceNames;
   /**
@@ -1035,6 +1171,28 @@ export interface IFormEngineProps extends Omit<IReqoreCollectionProps, 'onChange
    * value; clicking expands the real editor inline, Done collapses it.
    */
   compact?: boolean;
+  /**
+   * How the form LOOKS — never what it does. `'calm'`, the default, draws the
+   * status boxes as plain panels on the theme's panel surface with label/value
+   * rows split by hairlines, grey labels, an amber "Required · add a value" in
+   * place of red asterisks and messages, quiet counts, no dot on a healthy row,
+   * Yes/No as words, and a readiness meter whose done part is grey. `'classic'`
+   * is the earlier look (tinted boxes, a green meter, a dot on every row), for a
+   * host that asks for it. See {@link TFormEngineAppearance}.
+   *
+   * Inherited: a nested (`arg_schema`) sub-form and every field editor the form mounts
+   * follow the form's appearance, and a form with no `appearance` of its own
+   * follows a `FormAppearanceProvider` above it. Applies to compact mode; the
+   * classic collection layout only passes it on to its field editors.
+   */
+  appearance?: TFormEngineAppearance;
+  /**
+   * Where the reveal of a value a read row clips (its source, its value, its text) sits: `'below'`, on its own line
+   * under the clipped value, so it never covers its last lines; `'overlay'`, inside the fade. Unset, it is Reqore's
+   * default (the overlay). `'below'` needs Reqore 0.79 or later (`buttonPlacement`), so it is handed to Reqore only
+   * when set. Inherited by a nested sub-form that sets none. The reveal says what it shows either way.
+   */
+  readRevealPlacement?: TReadRevealPlacement;
   /**
    * Compact mode only: drop the read-first wrap's horizontal gutter (the 12px
    * breathing room) so the form sits flush to its container's edges. For embeds
@@ -1057,6 +1215,15 @@ export interface IFormEngineProps extends Omit<IReqoreCollectionProps, 'onChange
    * Implies `compactScroll: 'host'` — a nested sub-form never owns a scroller.
    */
   compactNested?: boolean;
+  /**
+   * Calm compact mode only: a form of at most this many fields renders plainly, the fields one under another with
+   * their labels, with no readiness line or meter, no search and no "To fill in" / "Set" sections, as a nested
+   * sub-form does. The triage chrome is there to sort many fields; over one to four fields it only repeats what
+   * the rows say (an empty required field still says so in amber). Default `1` (a form of one field); a host whose
+   * small forms are complete in themselves raises it (`4` draws a form of up to four fields plainly). `0` keeps the
+   * chrome on every form.
+   */
+  compactPlainUpTo?: number;
   /**
    * Compact mode only: who owns the form's vertical scroll.
    *
@@ -1115,8 +1282,54 @@ export interface IFormEngineProps extends Omit<IReqoreCollectionProps, 'onChange
    * `Optional` names a category rather than the things in it, and
    * `Optional settings` is what the reader is looking at. Only the labels
    * change; bucketing, icons and intents are untouched.
+   *
+   * `pending` names the first box while nothing in it is a fault yet — a new form's
+   * empty required fields, which are still to fill in (default `To fill in`).
    */
-  compactBoxLabels?: Partial<Record<TFormEngineBoxKey, string>>;
+  compactBoxLabels?: Partial<Record<TFormEngineBoxKey | 'pending', string>>;
+  /**
+   * The host attempted a submit. Until then an empty required field the person has not
+   * been to yet is only "to fill in": a new form opens neutral rather than with every
+   * required field in amber, and a field turns amber once someone opens it and leaves
+   * it empty. Pass `true` after a failed submit to show every empty required field as
+   * needing attention. Invalid values are faults from the start either way.
+   */
+  revealRequired?: boolean;
+  /**
+   * Bump it to move the caret to the first field that needs attention: the answer to a
+   * submit that could not go is where to type. Each new value opens that field and puts
+   * the caret in it once, even though the host's submit button holds the caret (an open
+   * row otherwise never takes a caret held outside it). Pair it with `revealRequired`.
+   */
+  focusAttentionRequest?: number;
+  /**
+   * Open a named field and put the caret in it: each new `seq` brings the field `name` out of wherever it is folded
+   * (a closed Optional or Set box, its "N more fields", the line of defaults under the form, the row of a field that
+   * absorbs it) and opens it, as a click on it would. For a host's own way to a field ("Set the subject" in an
+   * example). Like `focusAttentionRequest`, it takes the caret even from the host's own button.
+   */
+  focusFieldRequest?: { name: string; seq: number };
+  /**
+   * The readiness line's two numbers, reported whenever they change. A host that draws
+   * its own submit control draws it from these, so the control and the form can never
+   * disagree about what is left. `{ count: 0, faults: 0 }` is a form with nothing left.
+   */
+  onAttentionChange?: (attention: IFormAttention) => void;
+  /**
+   * Problems the host found outside this form's fields — a table drawn under the form that
+   * the form cannot see (an API operation's path parameters). They count in the readiness
+   * line and in `onAttentionChange` as things that need attention, so the form never says
+   * "Ready" while the page around it says something is missing; with `onReveal`, the line's
+   * link takes the reader to them when no field of the form needs anything.
+   */
+  outsideAttention?: IFormOutsideAttention;
+  /**
+   * The readiness line's own words for this form, in place of the app-wide labels' "Ready" and "Incomplete". A form
+   * that is one page of several says what its complete state means ("This page is set"), so a reader does not take
+   * the first page, all set, for the finished thing while a Next leads on to more. Each word not given keeps the
+   * labels' (`setReqraftLabels`).
+   */
+  readinessLabels?: IFormReadinessLabels;
   /**
    * Compact mode only: the three status-box headers stay pinned to the top of
    * whatever scrolls while their own box is in view. Default `true`.
@@ -1152,6 +1365,19 @@ export interface IFormEngineProps extends Omit<IReqoreCollectionProps, 'onChange
    * left.
    */
   compactStickyBoxHeaders?: boolean;
+  /**
+   * Compact mode only: an open field's card keeps its heading (the field's name, badges and actions) on screen while
+   * its long body is read. Default `true`.
+   *
+   * It pins only while the card is more than one and a half times the height of its scroll area, the rule of every
+   * pinned heading in the Qore apps, so a card that fits never pins. It pins under the form's own
+   * pinned toolbar and box header, never over them. Off by construction in a nested (`arg_schema`) sub-form: its
+   * card sits in the parent's card, whose heading pins instead.
+   *
+   * Turn it off where the card's own editor pins a heading of its own that says as much: the Qorus IDE's open test
+   * case pins a band that names the case and leads back to the cases.
+   */
+  compactStickyCardHeaders?: boolean;
   /**
    * Compact mode only: how many pixels of the HOST's own sticky chrome sit
    * above this form, inside the same scroll container.
@@ -1266,6 +1492,9 @@ export interface IFormEngineProps extends Omit<IReqoreCollectionProps, 'onChange
    * untouched.
    */
   readSummaries?: Record<string, TReadSummary>;
+  /** Names stored values for display, including each list item. Undefined uses the built-in label.
+   * An empty string omits the label. Nested forms inherit the formatter. */
+  formatValue?: TFormValueLabel;
   /**
    * The `ui_type`s of the host's own editors (`componentOverrides`) that are too tall or nested to edit in a row:
    * a row of one of them opens its editor in the card below it, as a hash or a schema does, not in the row's value
@@ -1372,6 +1601,9 @@ export interface IFormEngineProps extends Omit<IReqoreCollectionProps, 'onChange
    */
   expandFirstRequired?: boolean;
 
+  /** Open editable required rows as they become available. Each opens once. In calm forms the open editors share a stacked layout. */
+  expandRequiredFields?: boolean;
+
   /**
    * Names of read-first rows to open on mount, in addition to whatever the
    * user opens afterwards.
@@ -1407,6 +1639,16 @@ export interface IFormEngineProps extends Omit<IReqoreCollectionProps, 'onChange
    * No-op in classic (non-compact) mode.
    */
   expandOptionsRequest?: { options: string[]; key: string | number };
+  /**
+   * Rows whose editor is always open: the editor is the field's content, not a value to open, change and close (the
+   * IDE's test cases). Each is open as soon as the form holds it, and nothing closes it, neither a click on its
+   * label, nor Escape, nor another row opening in `expandMode: 'single'`. It draws no Done, no Clear value and no
+   * Cancel, so what it holds is kept: a value is changed in the editor itself. The box holding one is open for it,
+   * the folded Optional box included, and the row opens whether or not the value holds the field yet: an optional
+   * field that is disabled with a message saying why is information, and folded away its reason is never read.
+   * No-op in classic (non-compact) mode.
+   */
+  alwaysExpandedOptions?: string[];
 
   /**
    * Which record or object `value` belongs to. When it changes, the form takes the new `value` as it is: an
@@ -1442,6 +1684,10 @@ export interface IFormEngineProps extends Omit<IReqoreCollectionProps, 'onChange
 const STRECHABLE_TYPES = new Set<TQorusType>(['tool-catalog' as TQorusType]);
 /** How faded reqore draws a panel's title icon. */
 const PANEL_TITLE_ICON_ALPHA = 0.7;
+/** How many told changes a form remembers (`toldChanges`): far more than can wait in React's queue at once. */
+const TOLD_CHANGES_KEPT = 500;
+/** No rows: one array, so a form with none hands its rows the same one every render. */
+const NO_OPTION_NAMES: string[] = [];
 
 const FormEngineImpl = ({
   name,
@@ -1466,6 +1712,9 @@ const FormEngineImpl = ({
   forceDropdown,
   showTypeToggle = true,
   compact,
+  // Read through the context `FormEngine` provides (resolved there against an
+  // inherited appearance); destructured only to keep it out of `rest`.
+  appearance: _appearance, // eslint-disable-line @typescript-eslint/no-unused-vars
   // Destructured only to keep it out of `rest` (and so off the DOM). The gutter
   // this prop documents was never implemented: it was passed to the wrap as
   // `$flush`, whose styled template had no interpolation slot, so it has always
@@ -1474,11 +1723,19 @@ const FormEngineImpl = ({
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   compactFlush = false,
   compactNested = false,
+  compactPlainUpTo = 1,
   compactScroll = 'host',
   compactPanelProps,
   compactCollapsedGroups: compactCollapsedGroupsProp,
   compactBoxLabels,
+  revealRequired = false,
+  focusAttentionRequest,
+  focusFieldRequest,
+  onAttentionChange,
+  outsideAttention,
+  readinessLabels,
   compactStickyBoxHeaders = true,
+  compactStickyCardHeaders = true,
   compactStickyOffset = 0,
   compactToolbar = true,
   commitMode = 'immediate',
@@ -1488,12 +1745,13 @@ const FormEngineImpl = ({
   groups,
   optionsLoader,
   onValidityChange,
-  optionActions,
+  optionActions: optionActionsProp,
   optionActionsCollapse = 'auto',
-  componentOverrides,
+  componentOverrides: componentOverridesProp,
   codePreviewRenderer,
-  readSummaries,
-  cardEditorTypes,
+  readSummaries: readSummariesProp,
+  formatValue,
+  cardEditorTypes: cardEditorTypesProp,
   // consumed by the wrapper below, which publishes it to every description this
   // form draws; destructured here only so it cannot reach `rest` and be spread
   // onto a DOM node
@@ -1504,8 +1762,10 @@ const FormEngineImpl = ({
   inheritedFromParent,
   autoFocusFirstRequired,
   expandFirstRequired,
+  expandRequiredFields,
   initialExpandedOptions,
   expandOptionsRequest,
+  alwaysExpandedOptions: alwaysExpandedOptionsProp,
   valueKey,
   maxFieldsShown,
   // The form's own props, read here and never handed on to the collection drawn below (`{...rest}`).
@@ -1515,6 +1775,15 @@ const FormEngineImpl = ({
   ...rest
 }: IFormEngineProps) => {
   const feWords = useReqraftLabels().formEngine;
+  /* A host's lists and maps, as the same reference while they say the same thing: a host that writes them as
+     literals in its render handed a new one every time, and the rows' context was rebuilt with each (useEqualValue). */
+  const optionActions = useEqualValue(optionActionsProp);
+  const componentOverrides = useEqualValue(componentOverridesProp);
+  const readSummaries = useEqualValue(readSummariesProp);
+  const cardEditorTypes = useEqualValue(cardEditorTypesProp);
+  const alwaysExpandedOptionsList = useEqualValue(alwaysExpandedOptionsProp);
+  /** The rows that stay open (`alwaysExpandedOptions`), in a compact form. */
+  const alwaysExpandedOptions = (compact && alwaysExpandedOptionsList) || NO_OPTION_NAMES;
   // Built-ins + whatever the consumer declared for its own injected editors.
   const isRendererOnly = useMemo(
     () => createRendererOnlyUiTypeCheck(rendererOnlyUiTypes),
@@ -1539,20 +1808,26 @@ const FormEngineImpl = ({
   /* The schema, as the form should ASK it — not always as it was served.
      `resolveDegenerateRequiredGroups` turns a one-of group that has a single
      member in this schema back into a plain required field, because a choice
-     with one option is not a choice. Applied here, at the one place the schema
+     with one option is not a choice. `withoutDescriptionsThatRepeatTheName`
+     drops a description that only repeats its option's name, which the form
+     drew twice ("Connection to Shopify" as the name and as the line under it).
+     Applied here, at the one place the schema
      enters the component, so the header, the chips, the messages, the meter and
      the read-first summary cannot disagree about it: every one of them reads
      `options`, and none of them has to know the rule. */
   const [servedOptions, setOptions] = useState<IQorusFormSchema | undefined>(
     optionsSchema || undefined
   );
-  const options = useMemo(() => resolveDegenerateRequiredGroups(servedOptions), [servedOptions]);
+  const options = useMemo(
+    () => withoutDescriptionsThatRepeatTheName(resolveDegenerateRequiredGroups(servedOptions)),
+    [servedOptions]
+  );
   /* Whether the schema the form holds is the one in force: its host is not waiting behind the skeleton, and a
      schema the host hands down has been taken in (`servedOptions` follows the `options` prop a render later).
      Until then the value is neither pruned against the schema nor emitted. A host loading the schema hands an
      empty or an earlier one meanwhile; read against that, every stored field was "not on this instance" and
      was removed, so a Qog state opened before its options had loaded showed them empty and, once emitted,
-     lost them (qorus#646). */
+     lost them. */
   const hostSchemaPending =
     !optionsLoader &&
     !url &&
@@ -1571,6 +1846,7 @@ const FormEngineImpl = ({
   const [loading, setLoading] = useState<boolean>(!!(url || customUrl || operatorsUrl));
   const confirmAction = useReqoreProperty('confirmAction');
   const theme = useReqoreTheme();
+  const calm = useIsCalmForm();
   const [focusedEditing, setFocusedEditing] = useState<string>();
   const [showFieldTypes, setShowFieldTypes] = useState<boolean>(false);
   // Global toggle (toolbar ⓘ): reveal the short-description info panel on every
@@ -1582,7 +1858,39 @@ const FormEngineImpl = ({
   const [showHelpForOption, setShowHelpForOption] = useState<string | undefined>();
   const [showInvalidOptionsOnly, setShowInvalidOptionsOnly] = useState<boolean>(false);
   // Which options are expanded into their editor (several can be open at once).
-  const [expandedOptions, setExpandedOptions] = useState<string[]>([]);
+  const [expandedOptions, setExpandedOptionsState] = useState<string[]>([]);
+  /** The rows that stay open, read by every change to the open rows. */
+  const alwaysExpandedRef = useRef<string[]>(alwaysExpandedOptions);
+  alwaysExpandedRef.current = alwaysExpandedOptions;
+  /** Every change to the open rows goes through here: a row that stays open, once open, is never closed by one. */
+  const setExpandedOptions = useCallback((update: React.SetStateAction<string[]>) => {
+    setExpandedOptionsState((prev) => {
+      const next = typeof update === 'function' ? update(prev) : update;
+      const kept = alwaysExpandedRef.current.filter(
+        (name) => prev.includes(name) && !next.includes(name)
+      );
+
+      return kept.length ? [...next, ...kept] : next;
+    });
+  }, []);
+  // The fields the person has opened and left. An empty required field becomes a
+  // fault only then (or after a submit attempt, `revealRequired`): a form nobody has
+  // touched is not already wrong.
+  const [visitedOptions, setVisitedOptions] = useState<string[]>([]);
+  /* The fields the person chose to change from their default ("Language: Qore · Change"): ordinary rows from then on
+     (`DefaultsNote`). */
+  const [changedDefaults, setChangedDefaults] = useState<string[]>([]);
+  const lastExpandedOptions = useRef<string[]>([]);
+  useEffect(() => {
+    const left = lastExpandedOptions.current.filter((name) => !expandedOptions.includes(name));
+    lastExpandedOptions.current = expandedOptions;
+    if (left.length) {
+      setVisitedOptions((prev) => {
+        const added = left.filter((name) => !prev.includes(name));
+        return added.length ? [...prev, ...added] : prev;
+      });
+    }
+  }, [expandedOptions]);
   /** Status boxes whose "N more fields" control the reader has opened. Keyed by
       box so opening Optional does not also unfold Set. */
   const [expandedMoreBoxes, setExpandedMoreBoxes] = useState<TFormEngineBoxKey[]>([]);
@@ -1627,10 +1935,13 @@ const FormEngineImpl = ({
         window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth',
     });
   }, [openedStatusBox]);
-  // Remembers each row's last settled status box, so an actively-edited field
-  // stays put when its status flips (e.g. becomes valid) instead of jumping to
-  // another box mid-edit and stealing focus. Keyed by option name.
+  // Each row's box as it is shown, which a row the person is at work in keeps when what it holds says another
+  // (`stableBucketOf`). Keyed by option name.
   const settledBucket = useRef<Record<string, 'attention' | 'set' | 'optional'>>({});
+  // Each row's own node, drawn into once and moved between the boxes (`rowPlaces`)
+  const rowHosts = useRowHosts();
+  // Which boxes are open, so a collapsed box's rows are not drawn (`rowPlaces`)
+  const openBoxes = useOpenBoxes();
   // Measured form width (not viewport — the form lives in drawers/panels of
   // arbitrary width) drives the stacked narrow layout.
   const [compactWrapRef, { width: compactWrapWidth }] = useMeasure<HTMLDivElement>();
@@ -1651,6 +1962,17 @@ const FormEngineImpl = ({
     },
     [compactWrapRef]
   );
+  // The rows the person is at work in, which stay in the box they are shown in until they are left (`rowHold`)
+  const heldRows = useHeldRows({
+    wrap: compactWrapNode,
+    rowHosts,
+    enabled: !!compact && !readOnly,
+  });
+  const { opened: rowOpened, closed: rowClosed } = heldRows;
+  /* Once the person is at work in a form that is all Optional (a row of it open, or holding the focus), the form
+     does not fold the Optional box by itself while it is mounted: the first field set made Set a box beside it, and
+     the box they were filling in closed under them. */
+  const optionalKeptOpen = useRef(false);
   /* Declared here, not where it is first USED in the render: the sticky
      measurement below takes it as a dependency, and a dependency array is
      evaluated during render — a `const` declared further down would still be
@@ -1661,7 +1983,33 @@ const FormEngineImpl = ({
   const [compactLabelColumn, setCompactLabelColumn] = useState<number>(COMPACT_LABEL_COL);
   // the label column holds a finger's help button where the pointer is a finger (`labelAffordanceWidth`)
   const coarsePointer = useCoarsePointer();
-  const compactNarrow = !!compactWrapWidth && isCompactNarrow(compactWrapWidth, compactLabelColumn);
+  /* The wrap's width as it is laid out the moment it mounts, read before it is first drawn.
+     `useMeasure` reports only from a ResizeObserver, after the browser's next layout, so until
+     then the width was 0 and a narrow form drew its first frames as a wide one: on a 190px form
+     a 220px name column, and the editor of an open row in a 0px column past the row's right edge.
+     Anything opened in those frames was laid out there - a picker focused as the form appeared
+     had its list closed as hidden. The observer's figure takes over once it has one. */
+  const [mountedWrapWidth, setMountedWrapWidth] = useState(0);
+  useLayoutEffect(() => {
+    if (!compactWrapNode) {
+      return;
+    }
+
+    const style = getComputedStyle(compactWrapNode);
+    const contentWidth =
+      compactWrapNode.clientWidth -
+      (parseFloat(style.paddingLeft) || 0) -
+      (parseFloat(style.paddingRight) || 0);
+
+    setMountedWrapWidth((current) => (current === contentWidth ? current : contentWidth));
+  }, [compactWrapNode]);
+  const compactLaidOutWidth = compactWrapWidth || mountedWrapWidth;
+  const compactNarrow =
+    !!compactLaidOutWidth && isCompactNarrow(compactLaidOutWidth, compactLabelColumn);
+  // a stacked form too narrow for an open row's label beside its actions (`isCompactCramped`)
+  const compactNarrowClass = compactNarrow ?
+      `readfirst-narrow${isCompactCramped(compactLaidOutWidth) ? ' readfirst-cramped' : ''}`
+    : '';
 
   /* How much pinned chrome sits above a status-box header.
   
@@ -1698,24 +2046,61 @@ const FormEngineImpl = ({
            header's height below the top edge with nothing under it. Read from
            the element rather than from the props that produced it, so every
            route to that decision is accounted for. */
-        const pinned = getComputedStyle(header).position === 'sticky';
+        /* A Reqore that pins a header only while its panel is clearly taller than its scroller
+           (reqore#715) says whether it pins in `data-pins-header`, and decides it
+           after it has measured, so the toolbar was not sticky yet when this first read it. */
+        const says = header.getAttribute('data-pins-header');
+        const pinned = says !== null ? says === 'true' : getComputedStyle(header).position === 'sticky';
         const next = pinned ? Math.round(header.getBoundingClientRect().height) : 0;
         return prev === next ? prev : next;
       });
     read();
     /* jsdom and older engines have no ResizeObserver; the one-shot read above
        still gives the right answer for a form whose toolbar never reflows. */
-    if (typeof ResizeObserver === 'undefined') {
-      return undefined;
-    }
-    const observer = new ResizeObserver(read);
-    observer.observe(header);
-    return () => observer.disconnect();
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(read);
+    observer?.observe(header);
+    /* The pin can change without the toolbar's size changing: Reqore measures first and pins
+       after, and pins no more once the form is short. */
+    const pinWatch =
+      typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(read);
+    pinWatch?.observe(header, { attributes: true, attributeFilter: ['data-pins-header'] });
+    return () => {
+      observer?.disconnect();
+      pinWatch?.disconnect();
+    };
     /* `compactNarrow` is a dependency, not decoration: crossing the width
        breakpoint takes the pin OFF the toolbar without changing its height, so
        the ResizeObserver never fires and a stale 124px would go on offsetting
        the box headers below a toolbar that is no longer there. */
   }, [compact, compactNested, compactStickyBoxHeaders, compactNarrow, compactWrapNode, options]);
+
+  /* The color a calm form sits on, for its pinned toolbar's glass.
+
+     A calm form has no surface of its own, so the toolbar has to paint one to
+     keep the rows that scroll under it from showing through the meter and the
+     search — and it has to be the host's color, or it draws a band across the
+     form before anything has moved. The host is whatever paints first above the
+     form: the page, a drawer's panel surface, a card. Read once it mounts (and
+     when the theme changes), not assumed from the theme's main color. */
+  const [compactHostColour, setCompactHostColour] = useState<number[]>();
+  useLayoutEffect(() => {
+    if (!calm || !compact || compactNested || !compactWrapNode) {
+      setCompactHostColour(undefined);
+      return;
+    }
+    for (let node = compactWrapNode.parentElement; node; node = node.parentElement) {
+      const [r, g, b, alpha = 1] = (getComputedStyle(node).backgroundColor.match(/[\d.]+/g) || [])
+        .slice(0, 4)
+        .map(Number);
+      if (alpha > 0 && b !== undefined) {
+        setCompactHostColour((prev) =>
+          prev?.[0] === r && prev?.[1] === g && prev?.[2] === b ? prev : [r, g, b]
+        );
+        return;
+      }
+    }
+    setCompactHostColour(undefined);
+  }, [calm, compact, compactNested, compactWrapNode, theme]);
 
   // Global label-column sizing: size the label column to the WIDEST field label
   // across the whole form, clamped to [MIN, MAX], and publish it as a CSS var on
@@ -1766,8 +2151,17 @@ const FormEngineImpl = ({
   // Required-groups linkage: hovering a group chip highlights every member row;
   // clicking a sibling in the chip's popover scrolls to it and flashes it.
   const [highlightedOptions, setHighlightedOptions] = useState<string[]>([]);
-  const [flashedOptions, setFlashedOptions] = useState<string[]>([]);
-  const flashTimeout = useRef<ReturnType<typeof setTimeout>>();
+  /* The rows flashing, and which time this is. A flash is a CSS animation that plays once when its class is set
+     and ends on the row's own background, so nothing takes the class off again: a timer did, 1.4s later, and that
+     update came from no event at all, so React reported it (and the context it changed, once for every row reading
+     it) as an update a test had not waited for - a thousand times a story in the IDE's API schema forms.
+     `generation` says which time it is, so a row that flashes again starts its animation again (`CompactRow`). */
+  const [flash, setFlash] = useState<{ names: string[]; generation: number }>({
+    names: [],
+    generation: 0,
+  });
+  const flashedOptions = flash.names;
+  const flashGeneration = flash.generation;
   const flashOptions = useCallback((optionNames: string[], scrollToFirst = false) => {
     if (scrollToFirst && optionNames[0]) {
       // Defer to the next frame: when this fires for a field that just changed
@@ -1795,34 +2189,31 @@ const FormEngineImpl = ({
         }
       });
     }
-    setFlashedOptions(optionNames);
-    clearTimeout(flashTimeout.current);
-    flashTimeout.current = setTimeout(() => setFlashedOptions([]), 1400);
+    setFlash((current) => ({ names: optionNames, generation: current.generation + 1 }));
   }, []);
   const flashOption = useCallback(
     (optionName: string) => flashOptions([optionName], true),
     [flashOptions]
   );
-  useEffect(() => () => clearTimeout(flashTimeout.current), []);
 
-  // Follow a field across panels: when its status bucket changes — e.g. you fill
-  // an optional field and it jumps to Set / Needs attention — scroll to its new
-  // row and flash it so it's easy to keep track of. `settledBucket` holds each
-  // field's current panel (frozen while the field is being edited, it re-buckets
-  // on collapse), so diffing it after every render catches the move the instant it
-  // lands in the new panel. Runs every render; the diff is cheap and only fires a
-  // scroll on an ACTUAL move of a non-expanded field.
+  // Follow a field across panels: when its status bucket changes — e.g. a field
+  // filled in moves to Set — scroll to its new row and flash it so it's easy to
+  // keep track of. `settledBucket` holds each field's current panel, so diffing it
+  // after every render catches the move the instant it lands in the new panel. A
+  // field the person was at work in moves when they leave it (`rowHold`): they are
+  // somewhere else by then, and stay there, so it is flashed and not scrolled to.
+  // Runs every render; the diff is cheap and only fires on an ACTUAL move.
   const prevSettledBucket = useRef<Record<string, 'attention' | 'set' | 'optional'>>({});
+  const takeReleasedRows = heldRows.takeReleased;
   useEffect(() => {
     if (!compact) return;
     const cur = settledBucket.current;
     const prev = prevSettledBucket.current;
-    const moved = Object.keys(cur).find(
-      (name) => prev[name] && prev[name] !== cur[name] && !expandedOptions.includes(name)
-    );
+    const moved = Object.keys(cur).find((name) => prev[name] && prev[name] !== cur[name]);
     prevSettledBucket.current = { ...cur };
+    const left = takeReleasedRows();
     if (moved) {
-      flashOptions([moved], true);
+      flashOptions([moved], !left.has(moved));
     }
   });
 
@@ -1841,6 +2232,14 @@ const FormEngineImpl = ({
     meta: undefined,
   }));
   const originalValue = useRef<any>();
+  // The value as of the last commit, for a handler that reads it after it has had the fields' held-back edits
+  // sent and taken in (`flushPendingEdits`): its own `localValue` is the one from before them.
+  const committedLocalValue = useRef(localValue);
+  useLayoutEffect(() => {
+    committedLocalValue.current = localValue;
+  });
+  // the edits the fields of this form still hold back (`FormEngine` makes the scope)
+  const formEdits = React.useContext(PendingEditsContext);
   // Track the last value we emitted via onChange so we can skip re-applying fixOptions
   // when the parent echoes it back as the new value prop (controlled component loop prevention)
   const lastEmittedValue = useRef<TQorusForm | TQorusFlatForm | undefined>(value);
@@ -1899,14 +2298,14 @@ const FormEngineImpl = ({
 
   const unavailableOptionsCount = useRef(0);
   const { compactValue, loading: typesLoading } = useQorusTypes();
-  // an option's type in words, while the form shows field types (qorus#646: it said the type's code, `<string>`)
+  // an option's type in words, while the form shows field types (it said the type's code, `<string>`)
   const typeName = useTypeName();
   const templates = useTemplates(allowTemplates, stringTemplates, interfaceContext);
 
   useEffect(() => {
     /* Nothing is emitted until the schema is in force (`schemaInForce`): read against the empty or earlier
        schema a host hands down while it loads its own, the value is no answer, and emitted it wiped a Qog
-       state's stored options the moment the state was opened (qorus#646).
+       state's stored options the moment the state was opened.
 
        When it comes into force this check runs (it is a dependency). A host also shows the skeleton for other
        waits: qorus-ide shows it while the templates load, with the schema already there. The form completes the
@@ -1919,7 +2318,7 @@ const FormEngineImpl = ({
     /* The host changed the value in this same commit (effects run in order, and this one runs before the
        sync-down that takes the change in). The form's copy was made before that change: sent, it overwrote
        the host's change, the sync-down then took the host's value in, and the next commit sent that back -
-       the form and the host traded places on every commit, forever (qorus#646: the Qorus IDE's OPC UA node
+       the form and the host traded places on every commit, forever (the Qorus IDE's OPC UA node
        editor, its namespace flipping between the old and the renamed one). The sync-down below merges the
        change with the form's own edits, and the next commit reports the result. */
     if (isHostsOwnChange()) {
@@ -2111,6 +2510,15 @@ const FormEngineImpl = ({
     }
   }, [operatorsUrl]);
 
+  /* Operators a host passes after the form is drawn (it fetched them itself): the form takes them, as it takes them
+     on its first draw. They were read once, so a host's late operators never reached the form, and a row compared by
+     one did not say its condition. A form that fetches its own (`operatorsUrl`) keeps what it fetched. */
+  useUpdateEffect(() => {
+    if (!operatorsUrl) {
+      setOperators(operatorsProp);
+    }
+  }, [JSON.stringify(operatorsProp)]);
+
   useUpdateEffect(() => {
     const fixedValue = fixOptions(value, options || {}, undefined, isRendererOnly);
 
@@ -2187,8 +2595,58 @@ const FormEngineImpl = ({
     seenValueKey.current = valueKey;
   });
 
+  /* What a change tells the host, and the row it closes: never from inside the state updater that makes the change.
+     React runs a pending updater during the next render, so a host's setState called there came from this form's
+     render ("Cannot update a component while rendering a different component"), and the host's update landed out of
+     order. The updater only records what the change is to tell, under the change's own number, so a second run of
+     the same updater (StrictMode) replaces it rather than adding to it; it is told after the commit that holds it.
+
+     And it is told ONCE. React runs an updater again for as long as its update waits in the queue behind one of a
+     lower priority (a context listener's update is one), on every render until that one is done - and the row the
+     change closed is closed in this effect, so each telling made another render, which ran the updater again: a pick
+     that closed its row closed it again and told the host again, until React gave up ("Maximum update depth
+     exceeded"; a datasource picked in a drawer whose list arrived late). */
+  const changeReports = useRef(
+    new Map<
+      number,
+      { optionName: string; val: any; fields: TQorusForm; changesDependents: boolean; closesRow: boolean }
+    >()
+  );
+  const changeCount = useRef(0);
+  /** The changes already told, by number (the last few hundred: an updater runs again only while it waits). */
+  const toldChanges = useRef(new Set<number>());
+  useLayoutEffect(() => {
+    if (!changeReports.current.size) {
+      return;
+    }
+    const reports = Array.from(changeReports.current.entries());
+    changeReports.current.clear();
+    for (const [change, { optionName, val, fields, changesDependents, closesRow }] of reports) {
+      if (toldChanges.current.has(change)) {
+        continue;
+      }
+      toldChanges.current.add(change);
+      if (toldChanges.current.size > TOLD_CHANGES_KEPT) {
+        toldChanges.current.delete(toldChanges.current.values().next().value as number);
+      }
+      if (changesDependents) {
+        onDependableOptionChange?.(optionName, val, fields, options);
+      }
+      onSingleOptionsChange?.(optionName, fields[optionName]);
+      if (closesRow) {
+        // a pick that closes the row is leaving it, as Done is (`rowHold`)
+        rowClosed(optionName);
+        // a row already closed is left as it is: a new list is a render for nothing
+        setExpandedOptions((prev) =>
+          prev.includes(optionName) ? prev.filter((name) => name !== optionName) : prev
+        );
+      }
+    }
+  });
+
   const handleValueChange = useCallback(
     (optionName: string, val?: any, _type?: string, isFunction?: boolean) => {
+      const change = ++changeCount.current;
       setLocalValue(({ fields = {} }) => {
         const schemaType = getOptionSchemaStorageType(options?.[optionName], isRendererOnly);
         const isAnyLike = isUntypedOptionType(schemaType);
@@ -2267,12 +2725,12 @@ const FormEngineImpl = ({
         }
 
         const meta: IOptionsOnChangeMeta = {};
-
-        if (
-          options?.[optionName]?.has_dependents &&
+        const changesDependents =
+          !!options?.[optionName]?.has_dependents &&
           val !== undefined &&
-          val !== (fields as TQorusForm)[optionName]?.value
-        ) {
+          val !== (fields as TQorusForm)[optionName]?.value;
+
+        if (changesDependents) {
           forEach(options, (option, depName) => {
             /* A dependency is `name`, `name=value` or `name!=value`, so the
                entry has to be PARSED to find which option it names. Compared as
@@ -2297,27 +2755,28 @@ const FormEngineImpl = ({
               updatedValue[depName].value = undefined;
             }
           });
-
-          onDependableOptionChange?.(optionName, val, updatedValue, options);
         }
 
         if (size(options?.[optionName]?.on_change)) {
           meta.events = options?.[optionName]?.on_change;
         }
 
-        onSingleOptionsChange?.(optionName, updatedValue[optionName]);
-
-        if (
+        const closesRow =
           compact &&
           !readOnly &&
           shouldAutoCollapseCompactOption(
             options?.[optionName],
             val,
             !!(updatedValue[optionName] as { is_expression?: boolean } | undefined)?.is_expression
-          )
-        ) {
-          setExpandedOptions((prev) => prev.filter((name) => name !== optionName));
-        }
+          );
+
+        changeReports.current.set(change, {
+          optionName,
+          val,
+          fields: updatedValue,
+          changesDependents,
+          closesRow: !!closesRow,
+        });
 
         return {
           fields: updatedValue,
@@ -2331,6 +2790,7 @@ const FormEngineImpl = ({
       isRendererOnly,
       compact,
       readOnly,
+      rowClosed,
       JSON.stringify(options),
       JSON.stringify(operators),
     ]
@@ -2441,8 +2901,9 @@ const FormEngineImpl = ({
     // Collapse it too: a removed field drops back to the (collapsed) Optional box
     // as a quiet addable row — if it was being edited, that editor must close
     // rather than linger as an open editor for a field that's no longer added.
+    rowClosed(optionName);
     setExpandedOptions((prev) => prev.filter((name) => name !== optionName));
-  }, []);
+  }, [rowClosed]);
 
   const handleAddOptionalFieldChange = useCallback(
     (_name: string, optionName: unknown) => {
@@ -2520,6 +2981,12 @@ const FormEngineImpl = ({
     showInvalidOptionsOnly,
     schemaInForce,
   ]);
+  /* The schema and the values, as one value while neither changes: every row reads it through a selector
+     (`OptionFieldMessages`), and a new object on each render of the form asked every row again. */
+  const optionsContextValue = useMemo(
+    () => ({ schema: options, value: availableOptions }),
+    [options, availableOptions]
+  );
 
   // Per required-group: its member options, and which member (if any) already
   // satisfies it — drives the "One of" chips and the "covered by" notes.
@@ -2675,7 +3142,7 @@ const FormEngineImpl = ({
       // the same "not set" the row's status reads: an empty list is no value
       const isEmpty = isOptionValueEmpty(optionValue);
       // A field whose `depends_on` does not hold does not apply: it is hidden, and nothing in it can make the
-      // form invalid - a value it holds is kept, and said in the form's note, valid or not (qorus#646).
+      // form invalid - a value it holds is kept, and said in the form's note, valid or not.
       if (dependencyLockedNames.includes(optionName)) {
         return true;
       }
@@ -2749,7 +3216,7 @@ const FormEngineImpl = ({
             (isEmpty && !isRequired && !hasRequiredGroups)
           ) {
             /* A field whose `depends_on` does not hold is hidden and does not apply: nothing in it makes the
-               form invalid, empty or holding a value (kept, and said in the form's note - qorus#646). */
+               form invalid, empty or holding a value (kept, and said in the form's note). */
             validation = { isValid: true, reasons: [] };
           } else {
             validation = validateFieldWithResult(getType(type), optionValue, {
@@ -2793,13 +3260,17 @@ const FormEngineImpl = ({
   ]);
 
   const validityData = useMemo(() => getValidityData(), [getValidityData]);
+  const invalidFieldNames = useMemo(
+    () => new Set(validityData.invalidFields.map((field) => field.fieldName)),
+    [validityData]
+  );
   const optionsAreValid = validityData.isValid;
 
   useEffect(() => {
     onValidityChange?.(optionsAreValid, validityData);
   }, [JSON.stringify(validityData)]);
 
-  /* A field whose `depends_on` does not hold is not shown (qorus#646, David): it is not of use until it applies,
+  /* A field whose `depends_on` does not hold is not shown: it is not of use until it applies,
      so it is left out of the form - not shown waiting, locked - and appears once its dependency holds (and
      flashes - see `dependencyLockedNames`). Its value is kept; one it holds meanwhile is said in the form's
      note (`hiddenFieldsWithValues`). */
@@ -2812,6 +3283,11 @@ const FormEngineImpl = ({
         }
         if (
           showInvalidOptionsOnly &&
+          // An open row stays while the reader is in it, as its box does
+          // (`stableBucketOf`): the first character typed into an empty required
+          // field makes it valid, and hiding it then would pull the field out
+          // from under the caret mid-word.
+          !expandedOptions.includes(optionName) &&
           isOptionValid(
             optionName,
             getOptionFieldStorageType(
@@ -2835,6 +3311,7 @@ const FormEngineImpl = ({
   }, [
     dependencyLockedNames,
     showInvalidOptionsOnly,
+    expandedOptions,
     isRendererOnly,
     JSON.stringify(availableOptions),
     JSON.stringify(options),
@@ -2903,9 +3380,18 @@ const FormEngineImpl = ({
         covered,
         invalid,
         warned: msgIntent === 'warning',
+        // a one-of member, once anyone has been to its group (`hasBeenToTheField`)
+        visited: hasBeenToTheField(name, {
+          visitedOptions,
+          revealRequired,
+          requiredGroups: reqGroups,
+          groupMembers: requiredGroupsInfo.members,
+        }),
       });
     },
     [
+      revealRequired,
+      visitedOptions,
       isRendererOnly,
       JSON.stringify(options),
       JSON.stringify(availableOptions),
@@ -2940,6 +3426,42 @@ const FormEngineImpl = ({
       ).length,
     [JSON.stringify(availableOptions), getOptionBucket, dependencyLockedNames]
   );
+  // How many of those are faults rather than only still to fill in (`pending`). Zero
+  // on a new form, so its first box reads "To fill in" without amber.
+  const readFirstAttentionFaultCount = useMemo(
+    () =>
+      Object.keys(availableOptions || {}).filter(
+        (name) => getOptionBucket(name) === 'attention' && getOptionStatus(name) !== 'pending'
+      ).length,
+    [JSON.stringify(availableOptions), getOptionBucket, getOptionStatus]
+  );
+  /* Fields whose value fails but that are not in the first box: an optional field its host says is wrong
+     (`invalid_reason`) stays among the optional ones. They make the form "Incomplete", so the readiness line counts
+     them with the faults: it said "Incomplete" and nothing else, with nothing to tell the reader what. */
+  const readFirstFaultsOutsideBox = useMemo(
+    () =>
+      validityData.invalidFields.filter(
+        ({ fieldName }) =>
+          !!availableOptions?.[fieldName] &&
+          !dependencyLockedNames.includes(fieldName) &&
+          getOptionBucket(fieldName) !== 'attention'
+      ).length,
+    [validityData, JSON.stringify(availableOptions), dependencyLockedNames, getOptionBucket]
+  );
+  // The same two numbers, to a host that draws its own submit control from them.
+  const onAttentionChangeRef = useRef(onAttentionChange);
+  onAttentionChangeRef.current = onAttentionChange;
+  // What the host found wrong outside the fields: in the line and in what the host is told.
+  const outsideAttentionCount = Math.max(0, outsideAttention?.count ?? 0);
+  useEffect(() => {
+    /* The line's numbers, to the one: a field its host says is wrong outside the first box (`readFirstFaultsOutsideBox`)
+       is counted in the line, and so in what the host is told - the host's submit read ready while the line said
+       "Incomplete · 1 need attention". */
+    onAttentionChangeRef.current?.({
+      count: readFirstAttentionCount + readFirstFaultsOutsideBox + outsideAttentionCount,
+      faults: readFirstAttentionFaultCount + readFirstFaultsOutsideBox + outsideAttentionCount,
+    });
+  }, [readFirstAttentionCount, readFirstAttentionFaultCount, readFirstFaultsOutsideBox, outsideAttentionCount]);
 
   const getIntent = useCallback(
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -2989,11 +3511,14 @@ const FormEngineImpl = ({
   // Save: emit the staged form via onCommit and make it the new baseline, so
   // the Draft chips and the bar clear. Validation gates the button itself.
   const handleCommitClick = useCallback(() => {
-    const toEmit = size(localValue.fields) ? (localValue.fields as TQorusForm) : undefined;
-    onCommit?.(name, toEmit, size(localValue.meta) ? localValue.meta : undefined);
-    originalValue.current = localValue.fields;
-    setLocalValue((current) => ({ ...current }));
-  }, [JSON.stringify(localValue), name, onCommit]);
+    // what a field typed inside its pause is part of what is saved: sent and taken in first
+    flushPendingEdits(formEdits);
+    const current = committedLocalValue.current;
+    const toEmit = size(current.fields) ? (current.fields as TQorusForm) : undefined;
+    onCommit?.(name, toEmit, size(current.meta) ? current.meta : undefined);
+    originalValue.current = current.fields;
+    setLocalValue((latest) => ({ ...latest }));
+  }, [formEdits, name, onCommit]);
 
   const hasOptionChanged = useCallback(
     (optionValue: unknown, optionName: string): boolean => {
@@ -3016,14 +3541,16 @@ const FormEngineImpl = ({
   /* A row is opened or closed by what the user did to the row as it was drawn, never by flipping whatever the
      state is by the time React applies the update. A toggle read the direction from the latest state: the
      first-required scan opens its row with an update of its own, and a click on that row, drawn closed, landed on
-     top of it and closed the row the user had just opened (qorus#646: the Qorus IDE's Schema "Draft Is Saved").
+     top of it and closed the row the user had just opened (the Qorus IDE's Schema "Draft Is Saved").
      Each of these does nothing to a row already in its state.
 
      A row the user opens or closes is where they have chosen to work: the first-required scan, if it is still
-     waiting for the focus to be free, does not run after either (qorus#646). */
+     waiting for the focus to be free, does not run after either. */
   const expandOption = useCallback(
     (optionName: string) => {
       hasAutoFocusedRef.current = true;
+      // opened again, it is the person's to work in (`rowHold`)
+      rowOpened(optionName);
       setExpandedOptions((prev) =>
         prev.includes(optionName) ? prev
           // single (default): opening a row collapses any other open one.
@@ -3031,14 +3558,39 @@ const FormEngineImpl = ({
         : [...prev, optionName]
       );
     },
-    [expandMode]
+    [expandMode, rowOpened]
   );
-  const collapseOption = useCallback((optionName: string) => {
-    hasAutoFocusedRef.current = true;
-    setExpandedOptions((prev) =>
-      prev.includes(optionName) ? prev.filter((name) => name !== optionName) : prev
-    );
-  }, []);
+  /* Which field holds each absorbed one (`absorb_fields`): a code field's language has no row of its own. */
+  const absorbingHosts = useMemo(() => getAbsorbingHosts(options), [options]);
+  /* "Change" on a default (`DefaultsNote`): the field becomes an ordinary row, opened to be changed. A field another
+     absorbs has no row to open (a code field's language is chosen in the code field's row), so the row that holds it
+     is opened, where its control is. Opening its own name opened nothing, and the line went away. */
+  const changeDefault = useCallback(
+    (optionName: string) => {
+      setChangedDefaults((current) =>
+        current.includes(optionName) ? current : [...current, optionName]
+      );
+      expandOption(absorbingHosts[optionName] ?? optionName);
+    },
+    [expandOption, absorbingHosts]
+  );
+  /* The field a host asked to open (`focusFieldRequest`): the box that holds it is opened for it, however the form
+     folds that box. */
+  const [requestedField, setRequestedField] = useState<string>();
+  const collapseOption = useCallback(
+    (optionName: string) => {
+      if (alwaysExpandedRef.current.includes(optionName)) {
+        return;
+      }
+      hasAutoFocusedRef.current = true;
+      // closing the row is leaving it: it goes to the box its value takes it to at once (`rowHold`)
+      rowClosed(optionName);
+      setExpandedOptions((prev) =>
+        prev.includes(optionName) ? prev.filter((name) => name !== optionName) : prev
+      );
+    },
+    [rowClosed]
+  );
 
   // --- Caller-named starting rows (opt-in) ----------------------------------
   // `initialExpandedOptions` lets a consumer name the rows that must already
@@ -3070,6 +3622,57 @@ const FormEngineImpl = ({
     hasAppliedInitialExpansionRef.current = true;
     setExpandedOptions((prev) => [...prev, ...toExpand.filter((name) => !prev.includes(name))]);
   }, [initialExpandedOptions, compact, availableOptions]);
+
+  const openedRequiredNames = useRef(new Set<string>());
+  useLayoutEffect(() => {
+    if (!expandRequiredFields || !compact || readOnly || !schemaInForce) return;
+    const arrived = Object.keys(availableOptions).filter((name) => {
+      const field = options?.[name];
+      return (
+        field?.required &&
+        !field.disabled &&
+        !field.readonly &&
+        !dependencyLockedNames.includes(name) &&
+        !openedRequiredNames.current.has(name)
+      );
+    });
+    if (!arrived.length) return;
+    const rows = new Set<string>();
+    for (const name of arrived) {
+      openedRequiredNames.current.add(name);
+      const host = absorbingHosts[name];
+      // An absorbed field has no row to open. Keep its untouched scalar default in
+      // the defaults note; when it needs an editor, open the row that actually holds it.
+      const field = (availableOptions as TQorusForm)[name];
+      if (host && holdsScalarDefault(options[name], field)) continue;
+      rows.add(host ?? name);
+    }
+    setExpandedOptions((current) => {
+      const additions = Array.from(rows).filter((name) => !current.includes(name));
+      return additions.length ? [...current, ...additions] : current;
+    });
+  }, [expandRequiredFields, compact, readOnly, schemaInForce, availableOptions, options, dependencyLockedNames, absorbingHosts, setExpandedOptions]);
+
+  // --- Rows that stay open (opt-in) ----------------------------------------
+  // Opened before the form paints, as soon as the schema holds them (it can arrive in pieces), and kept open by
+  // `setExpandedOptions` and `collapseOption`.
+  useLayoutEffect(() => {
+    if (!alwaysExpandedOptions.length) {
+      return;
+    }
+    /* A row the value does not hold yet is opened too: an always-open field that is optional and empty (a disabled
+       field with a message saying why) is information, and folded away its reason is never read. */
+    const names = [...Object.keys(availableOptions), ...Object.keys(filteredOptions)];
+    const toOpen = alwaysExpandedOptions.filter((name) => names.includes(name));
+
+    if (toOpen.length) {
+      setExpandedOptionsState((prev) => {
+        const missing = toOpen.filter((name) => !prev.includes(name));
+
+        return missing.length ? [...prev, ...missing] : prev;
+      });
+    }
+  }, [alwaysExpandedOptions, availableOptions, filteredOptions]);
 
   // --- Host-requested rows (opt-in) ----------------------------------------
   // Each new key opens the rows it names; a key already answered is not answered again. Waits, as the starting
@@ -3173,8 +3776,8 @@ const FormEngineImpl = ({
     }
     /* Read on the form the schema makes: a required field the schema brings is added to the form's value by the
        sync-down, an effect, so the render after the schema arrives. Read before that, the form had no row for it:
-       the scan found nothing to open and was spent, and the field's row stayed closed (qorus#646: the Qorus IDE's
-       pipeline processor, whose required field mappings arrive with its schema). */
+       the scan found nothing to open and was spent, and the field's row stayed closed (the Qorus IDE's pipeline
+       processor, whose required field mappings arrive with its schema). */
     const formTheSchemaMakes = fixOptions(fixedValue, options, undefined, isRendererOnly);
     if (Object.keys(formTheSchemaMakes || {}).some((name) => !(name in fixedValue))) {
       return;
@@ -3269,24 +3872,153 @@ const FormEngineImpl = ({
     };
   }, [autoFocusFirstRequired, compact, compactWrapNode]);
 
+  // A submit that could not go is answered with where to type: each new
+  // `focusAttentionRequest` opens the first field that needs attention and puts the
+  // caret in it. The host's submit button holds the caret at that moment, and an open
+  // row never takes a caret held outside it (CompactRow), so the button lets go of it
+  // here first; the person asked to submit, and this is the answer to that. It picks
+  // the field the arrival scan above would (`firstAttentionRow`), and spends that scan:
+  // the person has been taken to a field now.
+  const lastFocusRequest = useRef(focusAttentionRequest);
+  useEffect(() => {
+    if (focusAttentionRequest === lastFocusRequest.current) {
+      return;
+    }
+    lastFocusRequest.current = focusAttentionRequest;
+    if (!focusAttentionRequest || !compact || !options) {
+      return;
+    }
+    const target = firstAttentionRow();
+    if (!target) {
+      return;
+    }
+    hasAutoFocusedRef.current = true;
+    const wrap = compactWrapNodeRef.current;
+    const active = document.activeElement as HTMLElement | null;
+    if (active && active !== document.body && !wrap?.contains(active)) {
+      active.blur();
+    }
+    if (!expandedOptions.includes(target)) {
+      // The row's own open effect reveals it and takes the caret.
+      openFirstAttentionRow(target);
+      return;
+    }
+    // Already open (the field the form opened on arrival): its open effect has run,
+    // so the caret goes to its control here.
+    const row = wrap?.querySelector<HTMLElement>(`[data-field="${target}"]`);
+    if (row) {
+      revealRow(row, 'auto');
+      findRowFocusTarget(row.querySelector<HTMLElement>('.options-readfirst-row-editor'), {
+        textEntryOnly: row.classList.contains('options-readfirst-card'),
+      })?.focus({ preventScroll: true });
+    }
+  }, [focusAttentionRequest]);
+
+  // A host's way to one field (`focusFieldRequest`): each new request brings the field out of wherever the form
+  // folds it and opens it, as a click on it would. Through "Change" (`changeDefault`), so a field the line of
+  // defaults holds becomes a row and one another field absorbs opens in the row that holds it; the box holding the
+  // row opens for it (`requestedField`). The host's button holds the caret, so it lets go of it here, as for
+  // `focusAttentionRequest`, and the row's own open effect takes it.
+  const lastFieldRequest = useRef(focusFieldRequest?.seq);
+  useEffect(() => {
+    if (!focusFieldRequest || focusFieldRequest.seq === lastFieldRequest.current) {
+      return;
+    }
+    lastFieldRequest.current = focusFieldRequest.seq;
+    const { name } = focusFieldRequest;
+    if (!compact || !options?.[name]) {
+      return;
+    }
+    hasAutoFocusedRef.current = true;
+    const wrap = compactWrapNodeRef.current;
+    const active = document.activeElement as HTMLElement | null;
+    if (active && active !== document.body && !wrap?.contains(active)) {
+      active.blur();
+    }
+    const rowName = absorbingHosts[name] ?? name;
+    setRequestedField(rowName);
+    if (!expandedOptions.includes(rowName)) {
+      changeDefault(name);
+      return;
+    }
+    // Already open: its open effect has run, so the caret goes to its control here. A card asked for by name takes
+    // it even with no text box: on its checked choice, or its picker (`findAskedFieldFocusTarget`).
+    const row = wrap?.querySelector<HTMLElement>(`[data-field="${rowName}"]`);
+    if (row) {
+      revealRow(row, 'auto');
+      const editor = row.querySelector<HTMLElement>('.options-readfirst-row-editor');
+      (row.classList.contains('options-readfirst-card') ?
+        findAskedFieldFocusTarget(editor)
+      : findRowFocusTarget(editor)
+      )?.focus({ preventScroll: true });
+    }
+  }, [focusFieldRequest?.seq]);
+  // The request is spent once its row closes: its box folds as the form folds it again.
+  useEffect(() => {
+    if (requestedField && !expandedOptions.includes(requestedField)) {
+      setRequestedField(undefined);
+    }
+  }, [expandedOptions]);
+
+  /* A field the person never touched whose value is its default is not something they set: it is said under the
+     form ("Language: Qore · Change", `DefaultsNote`), not listed as "Set". Not a field
+     they have been to, opened, or chose to change; not one nobody can change, one whose value is an expression,
+     or a structured value (a hash or a list, which its row summarises). */
+  const isUntouchedDefault = useCallback(
+    (name: string): boolean => {
+      const schema = options?.[name];
+      if (
+        !schema ||
+        !('default_value' in schema) ||
+        // a field nobody can change is a row, which says why (its lock)
+        schema.disabled ||
+        (schema as { readonly?: boolean }).readonly ||
+        changedDefaults.includes(name) ||
+        expandedOptions.includes(name) ||
+        visitedOptions.includes(name)
+      ) {
+        return false;
+      }
+      return holdsScalarDefault(schema, availableOptions?.[name] as IQorusFormField | undefined);
+    },
+    [options, changedDefaults, expandedOptions, visitedOptions, availableOptions]
+  );
+
   // Read-first completion summary (how many shown options have a value set),
   // surfaced as a progress meter at the top of the compact form.
   const readFirstCompletion = useMemo(
     () =>
       getReadFirstCompletion(
-        // a hidden field (its `depends_on` does not hold) is not in the form, nor in its meter
-        omit(availableOptions, dependencyLockedNames) as Record<string, IQorusFormField | undefined>,
+        omit(availableOptions, [
+          // a hidden field (its `depends_on` does not hold) is not in the form, nor in its meter
+          ...dependencyLockedNames,
+          /* nor is a default nobody set, which is said under the form and not in the Set box: counted, the line
+             said "11/17 set" over a Set box of 9 */
+          ...Object.keys(availableOptions || {}).filter(
+            (name) => getOptionBucket(name) === 'set' && isUntouchedDefault(name)
+          ),
+        ]) as Record<string, IQorusFormField | undefined>,
         (name) => getOptionBucket(name) === 'attention'
       ),
-    [JSON.stringify(availableOptions), getOptionBucket, dependencyLockedNames]
+    [JSON.stringify(availableOptions), getOptionBucket, dependencyLockedNames, isUntouchedDefault]
   );
 
   /* The hidden fields (their `depends_on` does not hold) that hold a value: kept, not dropped silently, so the form
-     says so in a note - and whether the value is valid, as no field shows it (qorus#646, David). */
+     says so in a note - and whether the value is valid, as no field shows it. A field whose value is its own default
+     is left out: the form filled it, nobody set it, and "its value is kept" would claim a choice that was never made. */
   const hiddenFieldsWithValues = useMemo(
     (): IHiddenFieldWithValue[] =>
       dependencyLockedNames
         .filter((name) => !isOptionValueEmpty((availableOptions as TQorusForm)?.[name]?.value))
+        .filter((name) => {
+          const field = (availableOptions as TQorusForm)?.[name] as IQorusFormField | undefined;
+          const fallback = getDefaultValue(options?.[name]);
+          return (
+            fallback === undefined ||
+            !!(field as { is_expression?: boolean } | undefined)?.is_expression ||
+            !isEqual(field?.value, fallback)
+          );
+        })
         .map((name) => {
           const field = (availableOptions as TQorusForm)[name] as IQorusFormField;
           const schema = options?.[name];
@@ -3380,7 +4112,7 @@ const FormEngineImpl = ({
     (optionName) => {
       return compactValue?.map((type) => ({
         label: type.display_name,
-        description: type.short_desc,
+        description: descriptionBeyondItsName(type.short_desc, type.display_name),
         onClick: (_e: any, removeTemplate: any) => {
           removeTemplate?.();
           handleValueChange(optionName, undefined, type.name);
@@ -3392,6 +4124,7 @@ const FormEngineImpl = ({
 
   const getTypeForOption = useCallback((type: string) => type, []);
 
+  const stackedEditors = !!(compact && calm && expandRequiredFields);
   const renderOption = useCallback(
     (
       optionName: string,
@@ -3486,16 +4219,21 @@ const FormEngineImpl = ({
               : getShownSchemaMessages(
                   (options?.[optionName] as any)?.messages,
                   availableOptions,
-                  options
+                  options,
+                  stackedEditors && !!optionSchema?.short_desc
                 )) as {
               intent?: string;
               title?: string;
               content?: string;
+              details?: string;
+              detailsName?: string;
+              offers?: IFieldMessageOffer[];
             }[];
             if (!schemaMsgs.length) return null;
-            const items = schemaMsgs.map(({ intent, title, content }, index) => (
+            const items = schemaMsgs.map(({ intent, title, content, details, detailsName, offers }, index) => (
               <ReqoreMessage
-                intent={intent as never}
+                intent={calmNoteIntent(intent, calm) as never}
+                minimal={calm && !calmNoteIntent(intent, calm)}
                 title={title}
                 key={title || index}
                 opaque={false}
@@ -3506,6 +4244,14 @@ const FormEngineImpl = ({
                 margin={compact ? undefined : 'bottom'}
               >
                 {content}
+                {details ? <FieldMessageDetails details={details} name={detailsName} /> : null}
+                {offers?.length && !readOnly ?
+                  <FieldMessageOffers
+                    offers={offers}
+                    current={other.value}
+                    onOffer={(value) => handleValueChange(optionName, value)}
+                  />
+                : null}
               </ReqoreMessage>
             ));
             // Compact: stack them in a 4px-gap panel so a field's messages look
@@ -3571,9 +4317,10 @@ const FormEngineImpl = ({
             </>
           : null}
           <TemplateField
+            valueLabelSchema={formatValue ? optionSchema : undefined}
             fluid
             {...(options?.[optionName] as any)}
-            // qorus#347-followup: resolve the field's `inherit_props` against
+            // resolve the field's `inherit_props` against
             // the CURRENT sibling values (with a fallback to
             // `inheritedFromParent` — the bag threaded in from an outer
             // FormEngine when this scope is an `arg_schema` sub-form),
@@ -3591,7 +4338,7 @@ const FormEngineImpl = ({
               availableOptions,
               inheritedFromParent
             )}
-            // qorus#347-followup (scope forwarding): merge accumulated
+            // scope forwarding: merge accumulated
             // inheritance (`inheritedFromParent`) with THIS field's freshly
             // resolved inherit_props, and pass down as a single bag so any
             // nested `arg_schema` sub-form (mounted by AutoFormField for
@@ -3619,13 +4366,22 @@ const FormEngineImpl = ({
             // which renders consumer-injected editors by field type/ui_type.
             componentOverrides={componentOverrides}
             templateAwareUiTypes={templateAwareUiTypes}
-            allowTemplates={!!(allowTemplates && options?.[optionName]?.supports_templates)}
+            // `disallow_template` overrules `supports_templates`: the server sets both on a field that picks one
+            // object (a connection), and offering templates - and the Value · Expression · Visual tabs that come
+            // with them - on a pick-one field asked how to write a value that is only ever chosen
+            allowTemplates={
+              !!(
+                allowTemplates &&
+                options?.[optionName]?.supports_templates &&
+                !(options?.[optionName] as { disallow_template?: boolean } | undefined)?.disallow_template
+              )
+            }
             allowFunctions={!!options?.[optionName]?.supports_expressions}
             // reqraft: form-level expression fields get the Visual/Text shell
             // (DPQL text mode); opt out per-form via `templateFieldProps`.
             allowTextExpressions
             // a form's options enter their value on tabs: Value · Expression · Visual, or Value · Template
-            // where only templates are taken (qorus#646); opt out per-form via `templateFieldProps`
+            // where only templates are taken; opt out per-form via `templateFieldProps`
             valueTabs
             // A fixed allowed-value field still needs its selector even when
             // arbitrary custom values are forbidden. TemplateField uses this
@@ -3684,6 +4440,16 @@ const FormEngineImpl = ({
             isDefaultTemplate={options?.[optionName]?.default_view === 'template'}
             allowed_values={options?.[optionName]?.allowed_values}
             allowed_values_creatable={options?.[optionName]?.allowed_values_creatable}
+            allowed_values_groups={
+              (options?.[optionName] as IOptionsSchemaArg | undefined)?.allowed_values_groups
+            }
+            templateLabel={(options?.[optionName] as IOptionsSchemaArg | undefined)?.template_label}
+            typed_value_label={
+              (options?.[optionName] as IOptionsSchemaArg | undefined)?.typed_value_label
+            }
+            templateTooltip={
+              (options?.[optionName] as IOptionsSchemaArg | undefined)?.template_tooltip
+            }
             disabled={
               options?.[optionName]?.disabled ||
               // a system-owned field states that as `readonly`; only the older
@@ -3715,6 +4481,9 @@ const FormEngineImpl = ({
             option={{ type: resolvedType, ...other }}
             getType={getTypeForOption}
             isRendererOnly={isRendererOnly}
+            // Open is not left: a field the form opened for typing (the first empty
+            // one, on a new form) says what it needs without already being wrong.
+            requirementPending={!(revealRequired || visitedOptions.includes(optionName))}
           />
           {operators && size(operators) && size(other.op) ?
             <>
@@ -3726,7 +4495,7 @@ const FormEngineImpl = ({
                   operatorKeys: operatorParts,
                   operators: operators as Record<string, { name?: string; display_name?: string }>,
                   value: other.value,
-                  shown: formatOptionValue(
+                  shown: hostValuePreview(optionName, { type: resolvedType, ...other } as IQorusFormField, optionSchema, formatValue) ?? formatOptionValue(
                     { type: resolvedType, ...other } as IQorusFormField,
                     optionSchema
                   ),
@@ -3738,6 +4507,8 @@ const FormEngineImpl = ({
       );
     },
     [
+      formatValue,
+      stackedEditors,
       options,
       operators,
       readOnly,
@@ -3762,12 +4533,14 @@ const FormEngineImpl = ({
       getTypeForOption,
       inheritedScopes,
       inheritedFromParent,
+      revealRequired,
+      visitedOptions,
     ]
   );
 
   // Compact (read-first) rendering.
   // Theme-derived colors so the flat-row layout adapts to light/dark/custom themes.
-  const cText = theme?.text?.color || '#f1f0ee';
+  const cText = getThemeTextColour(theme, '#f1f0ee');
   // Text emphasis tiers via reqore's readable-color helper (key = full readable
   // text, muted = its dimmed variant, faint = the dimmed variant softened
   // further) instead of hand-rolled hex-alpha suffixes on the raw text color.
@@ -3776,8 +4549,11 @@ const FormEngineImpl = ({
   const cFaint = `${cMuted}99`;
   const cDivider = `${cText}14`;
   const cHover = `${cText}0d`;
-  const cDanger = theme?.intents?.danger || '#e35a5a';
-  const cWarning = theme?.intents?.warning || '#ffdf34';
+  // Calm: the intents as words that read on the section surface, not the
+  // theme's fills (see `getCalmIntentText`). Dots and edges take them too.
+  const cDanger = calm ? getCalmIntentText(theme, 'danger') : theme?.intents?.danger || '#e35a5a';
+  const cWarning =
+    calm ? getCalmIntentText(theme, 'warning') : theme?.intents?.warning || '#ffdf34';
   const cInfo = theme?.intents?.info || '#3b8eea';
   const cSuccess = theme?.intents?.success || '#36b37e';
   // the rows' own words and marks, in colors that read on every surface a row is drawn on
@@ -3802,6 +4578,14 @@ const FormEngineImpl = ({
   // The "N more fields" row's dashed edge. Well above the divider tint: this
   // one is an affordance the reader has to notice, not a hairline between rows.
   const cMoreBorder = `${cText}4d`;
+  // Calm: the section surface and its hairline, from the theme's panel (the
+  // same surface and edge Reqore gives the section panels themselves).
+  const cPanel = getCalmPanelSurface(theme);
+  const cHairline = getCalmPanelHairline(theme);
+  /* An open field's card pins its heading while its long body is read (`compactStickyCardHeaders`), on the surface
+     the status box headers pin on. A nested sub-form's card sits in the parent's card, whose heading pins instead. */
+  const stickyCardHeaders = compact && compactStickyCardHeaders && !compactNested;
+  const pinnedHeaderSurface = calm ? cPanel : getMainBackgroundColor(theme);
 
   // The closure surface the extracted CompactRow reads through context. Refs and
   // setters are stable; the state/memo/handler fields change identity as they do
@@ -3821,10 +4605,17 @@ const FormEngineImpl = ({
       codeEditor: componentOverrides?.['code-editor'],
       readSummaries,
       cardEditorTypes,
+      stickyCardHeaders,
+      stickyHostOffset: compactStickyOffset,
+      pinnedHeaderSurface,
       showAllDescriptions,
       expandedOptions,
+      alwaysExpandedOptions,
+      visitedOptions,
+      revealRequired,
       highlightedOptions,
       flashedOptions,
+      flashGeneration,
       infoPanelOverrides,
       setHighlightedOptions,
       setInfoPanelOverrides,
@@ -3860,6 +4651,7 @@ const FormEngineImpl = ({
       cInfo,
       cBg,
       rowInks,
+      requestedField,
     }),
     [
       templates.value,
@@ -3874,10 +4666,17 @@ const FormEngineImpl = ({
       componentOverrides,
       readSummaries,
       cardEditorTypes,
+      stickyCardHeaders,
+      compactStickyOffset,
+      pinnedHeaderSurface,
       showAllDescriptions,
       expandedOptions,
+      alwaysExpandedOptions,
+      visitedOptions,
+      revealRequired,
       highlightedOptions,
       flashedOptions,
+      flashGeneration,
       infoPanelOverrides,
       setHighlightedOptions,
       setInfoPanelOverrides,
@@ -3913,22 +4712,38 @@ const FormEngineImpl = ({
       cInfo,
       cBg,
       rowInks,
+      requestedField,
     ]
   );
 
+  // A calm form drawn plainly: a nested sub-form, or one of a few fields (`compactPlainUpTo`) whose host has found
+  // nothing wrong outside them (the readiness line is the one place that says so).
+  const calmPlain =
+    calm &&
+    (compactNested ||
+      (size(options) <= compactPlainUpTo && !(outsideAttention?.count && outsideAttention.count > 0)));
   // `compactToolbar` resolved to a full object, so neither the context type nor
   // the toolbar itself has to re-default anything. `null` means no toolbar.
   const compactToolbarParts = useMemo(() => {
     if (compactToolbar === false) return null;
+    // A calm sub-form nested in a row (a list item, a hash field) draws only its
+    // fields. Its readiness is said once, by the item it sits in, and each row
+    // says what it lacks; a search over two to six fields helps nobody, and one
+    // per item stacked a second search box under the form's own for every item.
+    if (calmPlain) return null;
     const all = { completion: true, search: true, fields: true, help: true };
     return compactToolbar === true ? all : { ...all, ...compactToolbar };
-  }, [JSON.stringify(compactToolbar)]);
+  }, [JSON.stringify(compactToolbar), calmPlain]);
 
   const compactToolbarContextValue = useMemo<ICompactToolbarContext>(
     () => ({
       readOnly,
       invalidCount: size(validityData.invalidFields),
-      attentionCount: readFirstAttentionCount,
+      attentionCount: readFirstAttentionCount + readFirstFaultsOutsideBox,
+      attentionFaultCount: readFirstAttentionFaultCount + readFirstFaultsOutsideBox,
+      outsideAttentionCount,
+      onRevealOutside: outsideAttention?.onReveal,
+      readinessLabels,
       completion: readFirstCompletion,
       showInvalidOnly: showInvalidOptionsOnly,
       onToggleInvalidOnly: handleToggleInvalidOnly,
@@ -3976,7 +4791,13 @@ const FormEngineImpl = ({
       onReadOnlyActivate,
       validityData,
       readFirstAttentionCount,
+      readFirstAttentionFaultCount,
+      readFirstFaultsOutsideBox,
       readFirstCompletion,
+      outsideAttentionCount,
+      outsideAttention?.onReveal,
+      readinessLabels?.complete,
+      readinessLabels?.incomplete,
       showInvalidOptionsOnly,
       handleToggleInvalidOnly,
       availableOptions,
@@ -4013,7 +4834,22 @@ const FormEngineImpl = ({
     [compactPanelProps?.actions, compactToolbarParts]
   );
   const renderCompact = () => {
-    const headerBg = `${changeDarkness(getMainBackgroundColor(theme), 0.02)}${percentToHexAlpha(88)}`;
+    /* The rows of this render, each drawn at the stage into its own node; the boxes draw places for them
+       (`renderRow`). A row that changes box is moved, not drawn anew (`rowPlaces`). */
+    const stagedRows = new Map<string, React.ReactNode>();
+    // Whether the box being drawn shows its rows: a collapsed one keeps only their places (`useOpenBoxes`)
+    let drawingRows = true;
+    // Calm: the host's own color (see `compactHostColour`), so the pinned
+    // toolbar is invisible until something scrolls under it - and opaque, so
+    // what scrolls under it does not read through. At 88% with a blur the rows
+    // still showed through crisply around the readiness line and the search
+    // wherever the blur did not apply (headless captures, a browser or a
+    // compositor without backdrop-filter): the blur was never something to
+    // count on, the host's color is.
+    const headerBg =
+      calm && compactHostColour ? `rgb(${compactHostColour.join(', ')})`
+      : calm ? getMainBackgroundColor(theme)
+      : `${changeDarkness(getMainBackgroundColor(theme), 0.02)}${percentToHexAlpha(88)}`;
     // Toolbar filters narrow the listed rows; the meter reflects the full set.
     const query = compactQuery.trim().toLowerCase();
     const matchesQuery = (optionName: string): boolean =>
@@ -4044,22 +4880,11 @@ const FormEngineImpl = ({
     // skipped. Dropping them from the buckets instead would leave the meter
     // ("13/18 set", computed from `availableOptions`) disagreeing with the box
     // badge beside it, which counts row entries.
-    const absorbedBy: Record<string, string> = {};
-    forEach(options, (option, optionName) => {
-      const absorb = (option as { absorb_fields?: string[] } | undefined)?.absorb_fields;
-      // A read-only form absorbs nothing. A host row shows an absorbed
-      // sibling only inside its EDITOR, and a read view never opens one — so
-      // the language a code field had absorbed would be nowhere on the page.
-      // Every set field gets a row of its own instead.
-      if (!absorb?.length || readOnly) return;
-      absorb.forEach((absorbedName) => {
-        // Only absorb a sibling that exists and is not already spoken for; a
-        // schema naming a missing field must not make the field disappear.
-        if (options?.[absorbedName] && !absorbedBy[absorbedName]) {
-          absorbedBy[absorbedName] = optionName;
-        }
-      });
-    });
+    // A read-only form absorbs nothing. A host row shows an absorbed
+    // sibling only inside its EDITOR, and a read view never opens one — so
+    // the language a code field had absorbed would be nowhere on the page.
+    // Every set field gets a row of its own instead.
+    const absorbedBy: Record<string, string> = readOnly ? {} : absorbingHosts;
 
     // Group the options by their raw `group` key, remembering the order groups
     // first appear in the schema. Each row carries a `hidden` flag.
@@ -4163,19 +4988,32 @@ const FormEngineImpl = ({
       set: [],
       optional: [],
     };
-    // Freeze the box of any field currently being edited (or whose one-of group
-    // has an edited member) to its last settled box — so finishing an edit that
-    // flips its status doesn't remount it in another box and steal focus.
+    /* A box a row being edited cannot move into: a closed one - collapsed on screen, by the form or the reader,
+       or not drawn yet and to be drawn collapsed (Optional, with no search). The row's place there is not in the
+       page, so the row would leave it, and the caret with it. */
+    const boxIsClosed = (box: TFormEngineBoxKey) => {
+      if (readOnly || calmPlain) return false;
+      if (statusBoxRefs.current[box]?.isConnected) return !openBoxes.isShown(box);
+      return (compactCollapsedGroupsProp ?? ['optional']).includes(box) && !query;
+    };
+    /* A row's box is what it holds now - the one rule the box headers, the readiness line, the meter and the
+       host's numbers count by (`getOptionBucket`). A row the person is at work in stays in the box it is shown in
+       until they leave it (`rowHold`), and is counted by what it holds meanwhile: the first character typed into an
+       optional field does not take it out from under the caret. It then moves, the same row in its new box, open as
+       it was (`rowPlaces`). An open row does not move into a closed box until it is closed either: an optional
+       value cleared stays where it is, not in a collapsed Optional box. `settledBucket` is the box a row is shown
+       in, which is what follows a field across the boxes (the flash below). */
     const stableBucketOf = (entry: TRowEntry): TFormEngineBoxKey => {
       const fresh = getOptionBucket(entry.name, entry.hidden);
-      const groupBeingEdited =
+      const shownIn = settledBucket.current[entry.name];
+      if (
+        shownIn &&
+        shownIn !== fresh &&
         !entry.hidden &&
-        ((options?.[entry.name]?.required_groups as string[] | undefined) || []).some((g) =>
-          (requiredGroupsInfo.members[g] || []).some((m) => expandedOptions.includes(m))
-        );
-      if (!entry.hidden && (expandedOptions.includes(entry.name) || groupBeingEdited)) {
-        const memo = settledBucket.current[entry.name];
-        if (memo) return memo;
+        (heldRows.held.includes(entry.name) ||
+          (expandedOptions.includes(entry.name) && boxIsClosed(fresh)))
+      ) {
+        return shownIn;
       }
       settledBucket.current[entry.name] = fresh;
       return fresh;
@@ -4190,10 +5028,16 @@ const FormEngineImpl = ({
       if (!readOnly) return fresh;
       return fresh === 'optional' ? undefined : 'set';
     };
+    // the defaults nobody set (`isUntouchedDefault`), said under the form
+    const defaultEntries: TRowEntry[] = [];
     groupKeys.forEach((groupName) => {
       grouped[groupName].forEach((entry) => {
         const b = readBucketOf(entry);
         if (!b) return;
+        if (b === 'set' && !entry.hidden && isUntouchedDefault(entry.name)) {
+          defaultEntries.push(entry);
+          return;
+        }
         if (!buckets[b][groupName]) {
           buckets[b][groupName] = [];
           bucketGroups[b].push(groupName);
@@ -4215,14 +5059,19 @@ const FormEngineImpl = ({
     // nothing is set, collapsing it leaves a card with no visible content at all.
     const onlyOptionalRows =
       bucketCount('optional') > 0 && bucketCount('attention') === 0 && bucketCount('set') === 0;
-    // 'general' / 'optional' are the SYNTHETIC fallback group keys getOptionGroup
-    // assigns to fields with no explicit `group` — printing a "General"/"Optional"
-    // sub-label for those is just noise, so suppress it. BUT a consumer may also
-    // use 'general' as a REAL group (defining it in the `groups` prop and tagging
-    // fields with `group: 'general'`); in that case it's a named group like any
-    // other and DOES get its sub-label.
-    const showGroupSubLabel = (groupName: string) =>
-      (groupName !== 'general' && groupName !== 'optional') || !!groups?.[groupName];
+    // …and once the person is at work in it, it stays open when that changes (`optionalKeptOpen`)
+    if (
+      onlyOptionalRows &&
+      !collapsedGroupsRequested &&
+      (expandedOptions.length > 0 || heldRows.held.length > 0)
+    ) {
+      optionalKeptOpen.current = true;
+    }
+    const groupHeading = (groupName: string) => {
+      if (!groups?.[groupName] && (groupName === 'general' || groupName === 'optional')) return undefined;
+      const label = getOptionGroupLabel(groupName, groups).trim();
+      return calm && /^(info|general|other)$/i.test(label) ? groups?.[groupName]?.subtitle : label;
+    };
 
     // `preselected` means "show this option by default when a new form is
     // loaded, so it's visible to the user". An empty non-required preselected
@@ -4257,12 +5106,20 @@ const FormEngineImpl = ({
       intent?: 'warning' | 'success';
       icon: IReqoreIconName;
     }> = [
-      {
-        key: 'attention',
-        label: compactBoxLabels?.attention ?? feWords.boxAttention,
-        intent: 'warning',
-        icon: 'ErrorWarningLine',
-      },
+      // The first box is amber only once something in it is a fault. On a new form it
+      // holds the required fields still to fill in, which is not yet anything wrong.
+      readFirstAttentionFaultCount ?
+        {
+          key: 'attention',
+          label: compactBoxLabels?.attention ?? feWords.boxAttention,
+          intent: 'warning',
+          icon: 'ErrorWarningLine',
+        }
+      : {
+          key: 'attention',
+          label: compactBoxLabels?.pending ?? feWords.boxPending,
+          icon: 'CheckboxBlankCircleLine',
+        },
       {
         key: 'set',
         label: compactBoxLabels?.set ?? feWords.boxSet,
@@ -4291,6 +5148,23 @@ const FormEngineImpl = ({
         clustered: boolean,
         clusterFirst?: boolean,
         clusterLast?: boolean
+      ) => {
+        // a row is in one place at a time
+        if (stagedRows.has(entry.name)) return null;
+        const host = rowHosts.hostFor(entry.name);
+        if (drawingRows) {
+          stagedRows.set(
+            entry.name,
+            stagedRow(drawRow(entry, clustered, clusterFirst, clusterLast), host, entry.name)
+          );
+        }
+        return <RowPlace key={entry.name} host={host} />;
+      };
+      const drawRow = (
+        entry: { name: string; hidden?: boolean },
+        clustered: boolean,
+        clusterFirst?: boolean,
+        clusterLast?: boolean
       ) => (
         <CompactRow
           key={entry.name}
@@ -4303,6 +5177,8 @@ const FormEngineImpl = ({
               } as IQorusFormField)
             : ((shownOptions as TQorusForm)[entry.name] as IQorusFormField)
           }
+          stackedEditors={stackedEditors}
+          valid={!invalidFieldNames.has(entry.name)}
           hidden={entry.hidden}
           clustered={clustered}
           clusterFirst={clusterFirst}
@@ -4336,16 +5212,32 @@ const FormEngineImpl = ({
         // box (the Focus cluster). A met group needs no banner — the rail + the
         // "Covers"/"Covered by" chips already say which member satisfies it.
         if (requiredGroupsInfo.satisfiedBy[grp]) return railed;
+        // Amber once someone has been to the group (or a submit was attempted); until
+        // then it is still to fill in, in the quiet color, like its members.
+        const clusterVisited = memberEntries.some((e) => getOptionStatus(e.name) !== 'pending');
+        const clusterColor = clusterVisited ? cWarning : cMuted;
+        // its words and mark: the same color, in the shade of it that reads on the tint
+        const clusterInk = clusterVisited ? rowInks.warning : rowInks.mutedReason;
         return (
           <StyledRequiredClusterBox
             key={grp}
             className='options-readfirst-required-cluster'
-            $border={`${cWarning}33`}
-            $tint={`${cWarning}0d`}
+            $border={`${clusterColor}33`}
+            $tint={`${clusterColor}0d`}
+            $calm={calm}
           >
-            {/* the words and the mark in a shade of the warning that reads on the cluster's tint */}
-            <StyledRequiredClusterHeader $color={rowInks.warning}>
-              <ReqoreIcon icon='LinkM' size='11px' style={{ color: rowInks.warning }} />
+            {/* the words and the mark in a shade that reads on the cluster's tint: the warning's, or the
+                quiet color's while the group is still only to fill in */}
+            <StyledRequiredClusterHeader
+              className='options-readfirst-required-cluster-header'
+              $color={clusterInk}
+              $calm={calm}
+            >
+              <ReqoreIcon
+                icon='LinkM'
+                size={calm ? '13px' : '11px'}
+                style={{ color: clusterInk }}
+              />
               {feWords.oneOfRequired}
             </StyledRequiredClusterHeader>
             {railed}
@@ -4362,7 +5254,6 @@ const FormEngineImpl = ({
         can be split across the shown and folded halves of a capped box, and its
         label must appear above whichever half holds its first row. */
     const renderBoxGroup = (boxKey: TFormEngineBoxKey, groupName: string, only?: Set<string>) => {
-      const groupConfig = groups?.[groupName];
       const rows =
         only ?
           (buckets[boxKey][groupName] || []).filter((entry) => only.has(entry.name))
@@ -4370,23 +5261,41 @@ const FormEngineImpl = ({
       if (only && !rows.length) {
         return null;
       }
+      return renderGroupBlock(groupName, rows);
+    };
+    /** A group's sub-label, subtitle and rows. `key` tells two halves of one
+        group apart when both render in the same body. */
+    const renderGroupBlock = (groupName: string, rows: TRowEntry[], key: string = groupName) => {
+      const groupConfig = groups?.[groupName];
+      const heading = groupHeading(groupName);
       return (
-        <React.Fragment key={groupName}>
-          {showGroupSubLabel(groupName) ?
-            <StyledStatusBoxGroupLabel>
-              {getOptionGroupLabel(groupName, groups)}
+        <React.Fragment key={key}>
+          {heading ?
+            <StyledStatusBoxGroupLabel
+              className='options-readfirst-group-label'
+              $calm={calm}
+              $color={cKey}
+            >
+              {heading}
             </StyledStatusBoxGroupLabel>
           : null}
-          {showGroupSubLabel(groupName) && groupConfig?.subtitle ?
+          {groupConfig?.subtitle && groupConfig.subtitle !== heading ?
             <ReqoreP
+              className='options-readfirst-group-subtitle'
               size='small'
               effect={{ opacity: 0.6 }}
-              style={{
-                marginTop: 2,
-                marginBottom: 8,
-                marginLeft: GROUP_INDENT,
-                paddingRight: 10,
-              }}
+              style={
+                calm ?
+                  // Under the calm heading, at the rows' inset; the space below
+                  // it is the next row's own padding.
+                  { margin: 0, padding: `2px ${CALM_INSET} 4px` }
+                : {
+                    marginTop: 2,
+                    marginBottom: 8,
+                    marginLeft: GROUP_INDENT,
+                    paddingRight: 10,
+                  }
+              }
             >
               {groupConfig.subtitle}
             </ReqoreP>
@@ -4396,13 +5305,113 @@ const FormEngineImpl = ({
       );
     };
 
+    /** The "N more fields" control: a quiet last row of the body it folds. */
+    const renderMoreRow = (boxKey: TFormEngineBoxKey, count: number, open: boolean) => (
+      <button
+        type='button'
+        className='readfirst-row readfirst-more-row options-readfirst-more'
+        aria-expanded={open}
+        onClick={() =>
+          setExpandedMoreBoxes((prev) =>
+            prev.includes(boxKey) ? prev.filter((k) => k !== boxKey) : [...prev, boxKey]
+          )
+        }
+      >
+        <ReqoreP size='small' effect={{ opacity: 0.8 }}>
+          {open ? feWords.showFewer : feWords.moreFields(count, boxKey === 'optional')}
+        </ReqoreP>
+        <ReqoreIcon
+          icon='ArrowDownSLine'
+          size='small'
+          className='readfirst-more-chevron'
+          effect={{ opacity: 0.8 }}
+        />
+      </button>
+    );
+
+    const groupBodyProps = {
+      $calm: calm,
+      $hairline: cHairline,
+      $divider: cDivider,
+      $hover: cHover,
+      // The keyboard's ring in the one ring color every control shares; amber said a good row was at fault
+      $focus: getFocusRingColor(theme),
+      // Calm: the text color's wash, as a hovered row has; amber would say the group is wrong (a satisfied one
+      // stayed amber under the pointer)
+      $groupHighlight: calm ? cHover : `${cWarning}1f`,
+      $success: cSuccess,
+      $rowBg: cRowBg,
+      $lineColor: cGroupLine,
+      $moreBorder: cMoreBorder,
+    };
+
+    /* Calm, nested in a row (a list item, a hash field's sub-form): the item is
+       already the card, so its fields sit in it directly instead of in status
+       boxes, which drew a card inside the card. In schema order, so a row does
+       not move to another box under the caret as it is filled; a row that lacks
+       a value still says so where the value would be. The fields nobody has
+       added fold behind one quiet last row, the same control a capped box ends
+       with — and when nothing else is listed they ARE the form, so they show. */
+    const renderNestedRows = () => {
+      // Fields with no named group are one list here. The engine files them under
+      // two synthetic keys (the required ones and the rest), which the boxes
+      // never showed; in one list that split put a set Description above an
+      // empty Method Name. Named groups keep their sub-labels and their order.
+      const UNLABELLED = '';
+      const keyOf = (groupName: string) => (groupHeading(groupName) ? groupName : UNLABELLED);
+      const nestedKeys = uniq(groupKeys.map(keyOf));
+      const listedByGroup: Record<string, TRowEntry[]> = {};
+      const addableByGroup: Record<string, TRowEntry[]> = {};
+      /* A field nobody touched whose value is its default is said once, on the line under the form ("Language: Qore ·
+         Change", `DefaultsNote`), as the boxes say it: listed here too, a plain form drew it twice. */
+      const onTheDefaultsLine = new Set(defaultEntries.map(({ name }) => name));
+      groupKeys.forEach((groupName) => {
+        grouped[groupName].forEach((entry) => {
+          if (onTheDefaultsLine.has(entry.name)) return;
+          const target = entry.hidden ? addableByGroup : listedByGroup;
+          (target[keyOf(groupName)] ||= []).push(entry);
+        });
+      });
+      // In the schema's order, not the order the values arrived in.
+      const schemaOrder = Object.keys(options || {});
+      const bySchema = (a: TRowEntry, b: TRowEntry) =>
+        schemaOrder.indexOf(a.name) - schemaOrder.indexOf(b.name);
+      forEach(listedByGroup, (rows) => rows.sort(bySchema));
+      forEach(addableByGroup, (rows) => rows.sort(bySchema));
+      const renderNestedGroup = (key: string, rows: TRowEntry[], half: string) =>
+        key === UNLABELLED ?
+          <React.Fragment key={`${half}-fields`}>{renderGroupRows(rows)}</React.Fragment>
+        : renderGroupBlock(key, rows, `${half}-${key}`);
+      const listedGroups = nestedKeys.filter((key) => listedByGroup[key]?.length);
+      const addableGroups = nestedKeys.filter((key) => addableByGroup[key]?.length);
+      const addableCount = addableGroups.reduce(
+        (total, key) => total + addableByGroup[key].length,
+        0
+      );
+      const folds = listedGroups.length > 0;
+      const addableOpen = !folds || expandedMoreBoxes.includes('optional');
+      return (
+        <StyledGroupBody
+          {...groupBodyProps}
+          className={`readfirst-nested-list ${compactNarrowClass}`.trim()}
+        >
+          {listedGroups.map((key) => renderNestedGroup(key, listedByGroup[key], 'listed'))}
+          {folds && addableCount ? renderMoreRow('optional', addableCount, addableOpen) : null}
+          {addableOpen ?
+            addableGroups.map((key) => renderNestedGroup(key, addableByGroup[key], 'addable'))
+          : null}
+        </StyledGroupBody>
+      );
+    };
+
     return (
-      <OptionsContext.Provider value={{ schema: options, value: availableOptions }}>
+      <OptionsContext.Provider value={optionsContextValue}>
         <CompactRowContext.Provider value={compactRowContextValue}>
           <ReqoreErrorBoundary>
             {showHelpForOption && (
               <OptionsHelpDialog
                 onClose={() => setShowHelpForOption(undefined)}
+                includeSupplementalNotes={stackedEditors}
                 option={options[showHelpForOption]}
               />
             )}
@@ -4426,22 +5435,31 @@ const FormEngineImpl = ({
                   // transparent inside the parent's card.
                   $headerBg={compactNested ? 'transparent' : headerBg}
                   $nested={compactNested}
-                  // Keeps the wrapper from clipping, which is what a pinned box
-                  // header inside it needs — see StyledCompactPanel.
-                  $stickyBoxes={compactStickyBoxHeaders && !compactNested}
-                  // A narrow header the consumer dressed stacks its toolbar
-                  // under the label and actions (see StyledCompactPanel).
-                  $stackHeader={
-                    compactNarrow &&
-                    !!(
-                      compactPanelProps?.label ||
-                      compactPanelProps?.icon ||
-                      compactPanelProps?.actions?.length
-                    )
+                  $calm={calm}
+                  // Keeps the wrapper from clipping, which is what anything pinned inside it
+                  // needs: a box header, a card heading, or a host editor's own band — see
+                  // StyledCompactPanel.
+                  $stickyBoxes={compactStickyBoxHeaders || stickyCardHeaders}
+                  $letPin={!compactNested}
+                  // A narrow header the consumer dressed stacks its toolbar under
+                  // the label and actions; one dressed with actions alone keeps
+                  // them on the toolbar's line (see StyledCompactPanel).
+                  $headerShape={
+                    !compactNarrow ? undefined
+                    : compactPanelProps?.label || compactPanelProps?.icon ? 'stack'
+                    : compactPanelProps?.actions?.length ? 'toolbarLine'
+                    : undefined
                   }
                   flat
-                  raised
+                  // Calm: no surface and no lift at all. A theme that gives
+                  // panels a surface of their own (Reqore's `theme.panel`) would
+                  // otherwise paint this wrapper as a card around the section
+                  // cards inside it. Transparent and un-raised, Reqore also drops
+                  // the wrapper's horizontal padding, so the readiness line, the
+                  // search and the sections share one left edge with the host.
+                  raised={!calm}
                   minimal
+                  transparent={calm || undefined}
                   // No panel background: the form sits transparently on whatever
                   // hosts it (page, drawer, or — for an arg_schema field — the
                   // parent's edit card) instead of stacking its own dark surface.
@@ -4503,7 +5521,7 @@ const FormEngineImpl = ({
                     ...compactPanelProps?.contentStyle,
                   }}
                 >
-                  {/* the hidden fields that hold a value: kept, and said (qorus#646) */}
+                  {/* the hidden fields that hold a value: kept, and said */}
                   <HiddenFieldsNote fields={hiddenFieldsWithValues} />
                   {size(groupKeys) === 0 || (readOnly && !bucketCount('set')) ?
                     <ReqoreMessage flat opaque={false} size='small'>
@@ -4519,34 +5537,66 @@ const FormEngineImpl = ({
                       the reader's record withheld, and a page scrolls. */}
                   {readOnly ?
                     bucketCount('set') ?
-                      <div className='options-readfirst-read' style={{ padding: '4px 4px 6px' }}>
+                      <div
+                        className='options-readfirst-read'
+                        style={{ padding: calm ? 0 : '4px 4px 6px' }}
+                      >
                         <StyledGroupBody
-                          $divider={cDivider}
-                          $hover={cHover}
-                          $focus={cWarning}
-                          $success={cSuccess}
-                          $rowBg={cRowBg}
-                          $lineColor={cGroupLine}
-                          $moreBorder={cMoreBorder}
-                          className={compactNarrow ? 'readfirst-narrow' : undefined}
+                          {...groupBodyProps}
+                          className={`readfirst-read-list ${compactNarrowClass}`.trim()}
                         >
                           {bucketGroups.set.map((groupName) => renderBoxGroup('set', groupName))}
                         </StyledGroupBody>
                       </div>
                     : null
+                  : calmPlain ? renderNestedRows()
                   : STATUS_BOXES.map((box) => {
                       const groupsInBox = bucketGroups[box.key];
                       const count = bucketCount(box.key);
                       if (!count) return null;
+                      /* A row being edited is on show in the box it is in: neither the preselected split
+                         nor a cap folds it away (it moves only into an open box - `boxIsClosed`), nor one the
+                         person is at work in (`rowHold`). */
+                      const isOpenRow = (entry: TRowEntry) =>
+                        expandedOptions.includes(entry.name) || heldRows.held.includes(entry.name);
                       const hasPreselectedRows = boxHasPreselectedRows(box.key);
+                      // a box holding the field a host asked to open opens for it (`focusFieldRequest`)
+                      const holdsRequestedField =
+                        !!requestedField &&
+                        groupsInBox.some((groupName) =>
+                          (buckets[box.key][groupName] || []).some(
+                            (entry) => entry.name === requestedField
+                          )
+                        );
+                      // and for a row that stays open (`alwaysExpandedOptions`): folded, its editor and the
+                      // message it carries are never seen
+                      const holdsAlwaysOpenField =
+                        !!alwaysExpandedOptions.length &&
+                        groupsInBox.some((groupName) =>
+                          (buckets[box.key][groupName] || []).some((entry) =>
+                            alwaysExpandedOptions.includes(entry.name)
+                          )
+                        );
                       const wouldCollapse =
                         compactCollapsedGroups.includes(box.key) &&
                         !query &&
-                        !(box.key === 'optional' && onlyOptionalRows && !collapsedGroupsRequested);
+                        !holdsRequestedField &&
+                        !holdsAlwaysOpenField &&
+                        !(
+                          box.key === 'optional' &&
+                          ((onlyOptionalRows && !collapsedGroupsRequested) || optionalKeptOpen.current)
+                        );
                       // Only a box that was opened SOLELY to reveal a preselected
                       // row splits its body; a box that renders open anyway shows
                       // all of its groups as before.
                       const splitForPreselected = wouldCollapse && hasPreselectedRows;
+                      const opensCollapsed = wouldCollapse && !hasPreselectedRows;
+                      // Its rows are drawn while it is open: as the form opens it, or as the reader just
+                      // did (the reveal below needs them in the box it scrolls to), or as its content says
+                      drawingRows = openBoxes.drawsRows(
+                        box.key,
+                        !opensCollapsed || openedStatusBox === box.key
+                      );
 
                       // Which rows this box shows, and which fold away, decided at
                       // ROW level because `maxFieldsShown` counts fields — a
@@ -4556,15 +5606,31 @@ const FormEngineImpl = ({
                       const orderedRows: TRowEntry[] = groupsInBox.flatMap(
                         (groupName) => buckets[box.key][groupName] || []
                       );
+                      // The number in the box's header counts the rows in it that belong
+                      // there by what they hold now, as the line and the host count them: a
+                      // row the person is at work in waits in the box it was in, and is
+                      // counted where it goes (`stableBucketOf`).
+                      const headerCount =
+                        readOnly ? count : (
+                          orderedRows.filter(
+                            (entry) => getOptionBucket(entry.name, entry.hidden) === box.key
+                          ).length
+                        );
                       // Optional's own rule first: a box opened solely to reveal
                       // preselected rows offers those, not an arbitrary first-N.
                       const candidateRows =
-                        splitForPreselected ? orderedRows.filter(isPreselectedRow) : orderedRows;
-                      // …then the cap applies to whatever that left.
+                        splitForPreselected ?
+                          orderedRows.filter((entry) => isPreselectedRow(entry) || isOpenRow(entry))
+                        : orderedRows;
+                      // …then the cap applies to whatever that left - but for a row being edited.
                       const capped =
                         maxFieldsShown !== undefined && candidateRows.length > maxFieldsShown;
                       const shownRows =
-                        capped ? candidateRows.slice(0, maxFieldsShown) : candidateRows;
+                        capped ?
+                          candidateRows.filter(
+                            (entry, index) => index < maxFieldsShown! || isOpenRow(entry)
+                          )
+                        : candidateRows;
                       const shownRowSet = new Set(shownRows.map((entry) => entry.name));
                       // Everything the box holds that is not on show. Once the
                       // reader asks for more they get the whole box — withholding
@@ -4588,24 +5654,32 @@ const FormEngineImpl = ({
                       );
                       const moreOpen = Boolean(query) || expandedMoreBoxes.includes(box.key);
                       const accent =
-                        box.key === 'attention' ? cWarning
+                        box.key === 'attention' && readFirstAttentionFaultCount ? cWarning
                         : box.key === 'set' ? cSuccess
                         : cMuted;
                       // The muted "Optional" box reads as a quieter, recessed
                       // surface — a touch darker than the page rather than the
                       // faint grey tint the accent would give.
+                      // Calm: every box is the same panel — no recessed one.
                       const boxBg =
-                        box.key === 'optional' ?
+                        box.key === 'optional' && !calm ?
                           changeDarkness(getMainBackgroundColor(theme), 0.06)
                         : undefined;
                       return (
                         <StyledStatusBox
                           $accent={accent}
                           $bg={boxBg}
+                          $calm={calm}
                           // Only a box that PINS needs an opaque header (see
                           // StyledStatusBox); passing it unconditionally would
-                          // repaint every form's boxes for nothing.
-                          $surface={stickyBoxHeaders ? getMainBackgroundColor(theme) : undefined}
+                          // repaint every form's boxes for nothing. A calm box
+                          // pins on its own panel surface.
+                          $surface={
+                            stickyBoxHeaders ?
+                              calm ? cPanel
+                              : getMainBackgroundColor(theme)
+                            : undefined
+                          }
                           key={box.key}
                           ref={(node: HTMLDivElement | null) => {
                             statusBoxRefs.current[box.key] = node;
@@ -4615,7 +5689,11 @@ const FormEngineImpl = ({
                           onCollapseChange={(collapsed) =>
                             setOpenedStatusBox(collapsed ? undefined : box.key)
                           }
-                          flat
+                          // Calm: an ordinary panel — Reqore paints the theme's
+                          // panel surface and its hairline edge. The header stays
+                          // minimal (no surface or rule of its own); the first
+                          // row's hairline is the line under it.
+                          flat={!calm}
                           minimal
                           /* The header stays on screen while its own box is
                              being read — see `compactStickyBoxHeaders`. Sticky
@@ -4623,6 +5701,9 @@ const FormEngineImpl = ({
                              leaves with its box and only one is ever pinned. */
                           stickyHeader={stickyBoxHeaders}
                           stickyHeaderOffset={stickyBoxHeaders ? boxStickyOffset : undefined}
+                          // A box whose own header stays put still lets what is inside it pin: a card's
+                          // heading, or a host editor's own band (the IDE's open test case).
+                          $letPin={!stickyBoxHeaders}
                           collapseButtonProps={{ flat: true, minimal: true, size: 'small' }}
                           collapsible
                           // Which boxes start closed is the consumer's call
@@ -4651,39 +5732,96 @@ const FormEngineImpl = ({
                           // the box reveals the preselected fields without also
                           // dumping every not-yet-added optional field on the
                           // author.
-                          isCollapsed={wouldCollapse && !hasPreselectedRows}
+                          isCollapsed={opensCollapsed}
                           label={
-                            <StyledGroupHeader>
-                              <ReqoreP effect={{ weight: 'bold' }} size='normal'>
-                                {box.label}
-                              </ReqoreP>
-                              <ReqoreTag
-                                size='small'
-                                minimal
-                                compact
-                                intent={box.intent}
-                                label={String(count)}
-                              />
-                            </StyledGroupHeader>
+                            calm ?
+                              // One status dot and a word — and only where a
+                              // person is needed. The count is a quiet number.
+                              <StyledGroupHeader $calm>
+                                {/* the box of fields a person must fill in carries its amber dot from the start,
+                                    as its rows' amber words do; its heading says "To fill in" until one is left
+                                    empty ("Needs attention") */}
+                                {box.key === 'attention' ?
+                                  <StyledStatusDot
+                                    className='options-readfirst-group-dot'
+                                    $color={cWarning}
+                                    aria-hidden
+                                  />
+                                : null}
+                                <ReqoreP effect={{ weight: 'bold' }} size='normal'>
+                                  {box.label}
+                                </ReqoreP>
+                                {headerCount ?
+                                  <ReqoreSpan
+                                    className='options-readfirst-group-count'
+                                    size='small'
+                                    effect={{ opacity: 0.65 }}
+                                  >
+                                    {headerCount}
+                                  </ReqoreSpan>
+                                : null}
+                              </StyledGroupHeader>
+                            : <StyledGroupHeader>
+                                <ReqoreP effect={{ weight: 'bold' }} size='normal'>
+                                  {box.label}
+                                </ReqoreP>
+                                {headerCount ?
+                                  <ReqoreTag
+                                    size='small'
+                                    minimal
+                                    compact
+                                    intent={box.intent}
+                                    label={String(headerCount)}
+                                  />
+                                : null}
+                              </StyledGroupHeader>
                           }
-                          icon={box.icon}
+                          icon={calm ? undefined : box.icon}
+                          /* ONE left edge: the title and the rows start where Reqore puts them.
+                             Reqore pads the title bar and the padded content by the same amount
+                             at their sides - its size's padding, or as much as clears the
+                             corner (#715) - and the rows add nothing to it: a calm body draws
+                             its rows full-bleed and takes their inset back (`$boxCorners`);
+                             a classic row's text sits its own padding into its pill, and the
+                             icon that starts the title moves in by as much. Neither knows what
+                             Reqore pads by: a title padded for the corner and rows padded by a
+                             number of their own were two edges (22px and 17px under a 14px
+                             corner). */
+                          iconProps={calm ? undefined : { style: { marginLeft: COMPACT_ROW_PAD_X } }}
                           className='options-readfirst-group'
-                          padded={false}
-                          contentStyle={{ padding: '4px 4px 6px' }}
+                          contentStyle={
+                            calm ?
+                              {
+                                paddingTop: 0,
+                                paddingBottom: 0,
+                                // the rows' bands and hairlines reach the box's edges, its
+                                // corners too, and no further
+                                overflow: 'clip',
+                                borderBottomLeftRadius: 'inherit',
+                                borderBottomRightRadius: 'inherit',
+                              }
+                            : {
+                                paddingTop: 4,
+                                paddingBottom: 6,
+                                /* Reqore's body is `overflow: auto`, a scrollport that never scrolls here and
+                                   that anything pinned inside it would pin to instead of the page. `clip`
+                                   keeps the horizontal guard (see the form's body), `flow-root` the
+                                   formatting context the `auto` gave. */
+                                overflowY: 'visible',
+                                overflowX: 'clip',
+                                display: 'flow-root',
+                              }
+                          }
                         >
                           {/* ONE group body per box: every field block (and the
                             thin schema sub-labels) is a direct flex child, so the
                             inter-field gap is identical everywhere — including
                             across schema-group boundaries. */}
+                          <OpenBoxMark box={box.key} onShown={openBoxes.onShown} />
                           <StyledGroupBody
-                            $divider={cDivider}
-                            $hover={cHover}
-                            $focus={cWarning}
-                            $success={cSuccess}
-                            $rowBg={cRowBg}
-                            $lineColor={cGroupLine}
-                            $moreBorder={cMoreBorder}
-                            className={compactNarrow ? 'readfirst-narrow' : undefined}
+                            {...groupBodyProps}
+                            $boxCorners
+                            className={compactNarrowClass || undefined}
                           >
                             {shownGroups.map((groupName) =>
                               renderBoxGroup(box.key, groupName, shownRowSet)
@@ -4691,34 +5829,9 @@ const FormEngineImpl = ({
                             {/* The control lives INSIDE the group body, as the last
                               row, so it inherits the rows' grid, padding and
                               hover and lines up with them. Outside it was a bare
-                              line of text in the box's corner, which is what the
-                              build #154 review rejected. */}
-                            {deferredCount ?
-                              <button
-                                type='button'
-                                className='readfirst-row readfirst-more-row options-readfirst-more'
-                                aria-expanded={moreOpen}
-                                onClick={() =>
-                                  setExpandedMoreBoxes((prev) =>
-                                    prev.includes(box.key) ?
-                                      prev.filter((k) => k !== box.key)
-                                    : [...prev, box.key]
-                                  )
-                                }
-                              >
-                                <ReqoreP size='small' effect={{ opacity: 0.8 }}>
-                                  {moreOpen ?
-                                    feWords.showFewer
-                                  : feWords.moreFields(deferredCount, box.key === 'optional')}
-                                </ReqoreP>
-                                <ReqoreIcon
-                                  icon='ArrowDownSLine'
-                                  size='small'
-                                  className='readfirst-more-chevron'
-                                  effect={{ opacity: 0.8 }}
-                                />
-                              </button>
-                            : null}
+                              line of text in the box's corner, which is what a
+                              Qlip review rejected. */}
+                            {deferredCount ? renderMoreRow(box.key, deferredCount, moreOpen) : null}
                             {/* A search forces the fold open for the same reason
                               the boxes open: an unmounted row cannot be found. */}
                             {deferredCount && moreOpen ?
@@ -4731,7 +5844,35 @@ const FormEngineImpl = ({
                       );
                     })
                   }
+                  {/* the defaults nobody set, under the boxes */}
+                  <DefaultsNote
+                    fields={sortBy(defaultEntries, ({ name }) =>
+                      Object.keys(options || {}).indexOf(name)
+                    ).map(({ name }) => ({
+                      name,
+                      label: (options?.[name]?.display_name as string | undefined) || name,
+                      value:
+                        hostValuePreview(name, availableOptions?.[name] as IQorusFormField, options?.[name], formatValue) ??
+                        ((options?.[name]?.default_value_display_name as string | undefined) ||
+                        formatOptionValue(
+                          availableOptions?.[name] as IQorusFormField,
+                          options?.[name]
+                        )),
+                      choice: !!(options?.[name]?.allowed_values as unknown[] | undefined)?.length,
+                      description: options?.[name]?.default_value_desc as string | undefined,
+                      // a yes/no field is said as a statement ("Enabled"), not "Uses Yes for Enabled?"
+                      yesNo: defaultYesNo(
+                        availableOptions?.[name] as IQorusFormField | undefined,
+                        options?.[name]
+                      ),
+                    }))}
+                    color={cMuted}
+                    onChange={readOnly ? undefined : changeDefault}
+                  />
                 </StyledCompactPanel>
+                {/* The rows, each drawn once into its own node; the boxes above show them (`rowPlaces`). After the
+                    boxes, so the places they draw are in the page when the rows' own effects run. */}
+                <RowStage rows={Array.from(stagedRows.values())} />
 
                 {/* Batched commit: the Save/Discard bar docks bottom-right, floating
                 over the rows while anything is staged — the product's draft
@@ -4850,7 +5991,7 @@ const FormEngineImpl = ({
   }
 
   return (
-    <OptionsContext.Provider value={{ schema: options, value: availableOptions }}>
+    <OptionsContext.Provider value={optionsContextValue}>
       <ReqoreErrorBoundary>
         {showHelpForOption && (
           <OptionsHelpDialog
@@ -4860,7 +6001,9 @@ const FormEngineImpl = ({
         )}
         {recordRequiresSearchOptions && !readOnly ?
           <>
-            <ReqoreMessage intent='info'>{feWords.searchOptionsRequired}</ReqoreMessage>
+            <ReqoreMessage intent={calmNoteIntent('info', calm)}>
+              {feWords.searchOptionsRequired}
+            </ReqoreMessage>
             <ReqoreVerticalSpacer height={10} />
           </>
         : null}
@@ -4902,7 +6045,7 @@ const FormEngineImpl = ({
                   <ReqoreVerticalSpacer height={10} />
                 </>
               : null}
-              {/* the hidden fields that hold a value: kept, and said (qorus#646) */}
+              {/* the hidden fields that hold a value: kept, and said */}
               <HiddenFieldsNote fields={hiddenFieldsWithValues} />
               {children}
               {size(filteredOptions) >= 1 && !readOnly ?
@@ -4943,14 +6086,16 @@ const FormEngineImpl = ({
                     }
                   : undefined,
                 onClick:
-                  options[optionName]?.desc ? () => handleOptionLabelClick(optionName) : undefined,
+                  fieldHasLongDescription(options[optionName]) ?
+                    () => handleOptionLabelClick(optionName)
+                  : undefined,
               },
               showLabelTooltip: !!options[optionName]?.short_desc,
               customLabelTooltip: {
                 delay: 300,
                 content: (
                   <Description
-                    longDescription={`${options[optionName]?.short_desc}${options[optionName]?.desc ? feWords.clickToLearnMore : ''}`}
+                    longDescription={`${options[optionName]?.short_desc}${fieldHasLongDescription(options[optionName]) ? feWords.clickToLearnMore : ''}`}
                     margin='none'
                   />
                 ),
@@ -4964,7 +6109,8 @@ const FormEngineImpl = ({
               descriptionEffect: {
                 textSize: '11px',
                 opacity: optionDescOpacity,
-                underline: options[optionName]?.desc ? 'underline dotted #878787' : undefined,
+                underline:
+                  fieldHasLongDescription(options[optionName]) ? 'underline dotted #878787' : undefined,
               },
               customTheme: {
                 main: 'main:darken:1',
@@ -5126,20 +6272,42 @@ const FormEngineImpl = ({
  * hand is how one of them gets missed.
  */
 export const FormEngine = (props: IFormEngineProps) => {
-  // what the host knows of references beyond the catalogue, for every chip the form draws (qorus#646)
+  // The form's own `appearance` wins; without one it follows the form (or the
+  // host's provider) it sits in, so a nested sub-form never changes look
+  // halfway down its parent.
+  const inheritedFormatter = useFormValueLabel();
+  const formatValue = props.formatValue ?? inheritedFormatter;
+  const inherited = useFormAppearance();
+  const appearance = props.appearance ?? inherited;
+  // where a read row's reveal sits: the form's own, else the form's it sits in
+  const inheritedRevealPlacement = useReadRevealPlacement();
+  const readRevealPlacement = props.readRevealPlacement ?? inheritedRevealPlacement;
+  // what the host knows of references beyond the catalogue, for every chip the form draws
   const referenceNames = useMemo(
     () => props.templateReferences ?? NO_REFERENCE_NAMES,
     [props.templateReferences]
   );
+  // The edits this form's fields still hold back: part of the host's scope when the host made one, so the
+  // host's submit sends them (`flushPendingEdits`), and what the form's own Save sends.
+  const formEdits = usePendingEdits();
+
   return (
-    <MarkdownRendererContext.Provider value={props.markdownRenderer}>
-      {/* and the server's words for each type, which a reference's hover says (qorus#646) */}
-      <TypeSentenceFormProvider>
-        <TemplateReferenceNamesProvider value={referenceNames}>
-          <FormEngineImpl {...props} />
-        </TemplateReferenceNamesProvider>
-      </TypeSentenceFormProvider>
-    </MarkdownRendererContext.Provider>
+    <PendingEditsContext.Provider value={formEdits}>
+      <MarkdownRendererContext.Provider value={props.markdownRenderer}>
+        <FormAppearanceProvider value={appearance}>
+          <ReadRevealPlacementProvider value={readRevealPlacement}>
+            {/* and the server's words for each type, which a reference's hover says */}
+            <TypeSentenceFormProvider>
+              <TemplateReferenceNamesProvider value={referenceNames}>
+                <FormValueLabelContext.Provider value={formatValue}>
+                  <FormEngineImpl {...props} formatValue={formatValue} />
+                </FormValueLabelContext.Provider>
+              </TemplateReferenceNamesProvider>
+            </TypeSentenceFormProvider>
+          </ReadRevealPlacementProvider>
+        </FormAppearanceProvider>
+      </MarkdownRendererContext.Provider>
+    </PendingEditsContext.Provider>
   );
 };
 

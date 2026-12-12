@@ -35,6 +35,8 @@ export type TEmittedValuesEquals<T> = (a: T, b: T) => boolean;
  * - `record(value)` as it reports a value to its parent;
  * - `isEcho(incoming)` once, where an incoming `value` is committed (an effect on it): `true` - the parent
  *   catching up - leaves what is being typed alone; `false` is a change from outside, to take;
+ * - `inFlight` after `isEcho`, for a field whose own copy is updated through the parent: an echo with emits still
+ *   in flight is of a value replaced since, and is not copied; the echo of the latest emit is;
  * - `includes(incoming)` where a render needs the same answer without acknowledging anything;
  * - `settled(current)` for what the parent will hold once every emit has come back: an edit is a change only
  *   when it differs from that.
@@ -62,10 +64,19 @@ export class EmittedValues<T> {
    * flight, `current` - the value the parent holds now. An edit is a change only when it differs from this.
    * Compared with `current` alone, an edit back to the parent's old value, made while the emit before it was in
    * flight, looked like no change and was never sent; the echo of that emit then left the parent holding the
-   * edit that had been undone (qorus#646).
+   * edit that had been undone.
    */
   settled(current: T): T {
     return this.pending.length ? this.pending[this.pending.length - 1] : current;
+  }
+
+  /**
+   * Whether an emit is still in flight. Read after `isEcho` said `true`, it tells an echo of the latest emit (the
+   * parent has caught up: nothing left) from the echo of an older one, which the field has replaced since: a copy
+   * of what the parent holds now is then out of date, and taking it would undo what was sent after it.
+   */
+  get inFlight(): boolean {
+    return this.pending.length > 0;
   }
 
   /**

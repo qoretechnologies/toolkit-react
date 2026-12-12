@@ -1,5 +1,6 @@
 export * from './fields/Field';
 export * from './fields/allowed-values/AllowedValues';
+export * from './fields/allowed-values/savedValues';
 export * from './fields/array/ArrayAuto';
 export * from './fields/array/ArrayAutoField';
 export * from './fields/auto/AutoFormField';
@@ -24,15 +25,27 @@ export { EmittedValues, useEmittedValues } from './fields/emittedValues';
 export type { TEmittedValuesEquals } from './fields/emittedValues';
 // The edit a debounced field has not reported yet, kept for whoever closes its editor: a read-first row's Done
 // sends it, Cancel and Escape drop it. A host's own field (the Qorus IDE's rich text) takes part as reqraft's do.
-export { usePendingEdit } from './fields/pendingEdit';
-export type { IPendingEdit } from './fields/pendingEdit';
+// A host that submits a form makes a scope around it and flushes it before it reads the value
+// (`usePendingEdits`, `PendingEditsContext`, `flushPendingEdits`), so no field loses its last edit to a submit.
+export {
+  flushPendingEdits,
+  PendingEditsContext,
+  usePendingEdit,
+  usePendingEdits,
+} from './fields/pendingEdit';
+export type { IPendingEdit, IPendingEdits } from './fields/pendingEdit';
 export * from './fields/select/Select';
 export * from './fields/select/SelectCollection';
+// what a select that takes a value of its own offers for the typed text, for an app's own creatable selects too
+export * from './fields/select/typedValueOffer';
+// what makes a text box a secret's box, for an app's own secret fields too
+export * from './fields/string/secretInput';
 export * from './fields/string/String';
 export * from './fields/template/ExampleValueModal';
 export * from './fields/template/TemplateField';
 export * from './fields/template/referenceNames';
 export * from './engine/FormEngine';
+export * from './engine/formAppearance';
 export * from './engine/FormFieldsSkeleton';
 export * from './engine/optionActions';
 export * from './engine/rendererTypes';
@@ -67,4 +80,5 @@ export { ExpressionBuilder } from './expressions/builder';
 export type { IExpressionBuilderProps } from './expressions/builder';
 export * from './fields/rich-text/useTemplateTags';
 export * from './fields/template/TemplateBrowser';
+export * from './fields/template/DynamicValueButton';
 export * from './fields/template/TemplatePicker';

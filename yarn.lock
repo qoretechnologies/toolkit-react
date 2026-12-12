@@ -1234,10 +1234,10 @@
   resolved "https://registry.yarnpkg.com/@qoretechnologies/qlip/-/qlip-0.1.3-beta.20261030134407.tgz#5d65ef1f70da68b57fe997f9beb3fbaff14e2a5d"
   integrity sha512-Bu0xtv6pb9DB67BkXPVHILrmhj8zHvKZNBA08z16hpDToakuQUMLF7nrwiQ7OaQul4mtwxSlSTS834HCln39+g==
 
-"@qoretechnologies/reqore@^0.78.22":
-  version "0.78.22"
-  resolved "https://registry.yarnpkg.com/@qoretechnologies/reqore/-/reqore-0.78.22.tgz#4931d40ea54c3a30636202a7b478d719fc7bc689"
-  integrity sha512-K8bxXGO3i8ZsQNhhMAefrp5oTZABlxAdwcjZj6KC+KaIttQo0Spr6+WjXX+Cpl05vuXpJsAr6LDJCxalpJZ0YQ==
+"@qoretechnologies/reqore@0.79.0-pr.715.g3122b66":
+  version "0.79.0-pr.715.g3122b66"
+  resolved "https://registry.yarnpkg.com/@qoretechnologies/reqore/-/reqore-0.79.0-pr.715.g3122b66.tgz#7e9bd519057a4da887aa800940028940d76bd421"
+  integrity sha512-CCCgoRMzIaOTrMomqiNcYZby27G3ejzz8SKc/kFN6XlZS47UowVy8S2KuIknTPqZMFB6buIYi60GI0+1uDwRFA==
   dependencies:
     "@emotion/is-prop-valid" "^1.2.1"
     "@internationalized/date" "^3.5.3"

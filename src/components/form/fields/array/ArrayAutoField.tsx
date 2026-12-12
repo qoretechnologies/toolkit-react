@@ -1,3 +1,4 @@
+import { useFormValueLabel } from '../../engine/valueLabel';
 import {
   ReqoreButton,
   ReqoreControlGroup,
@@ -15,6 +16,8 @@ import { useDebounce } from 'react-use';
 import { useEmittedValues } from '../emittedValues';
 import { usePendingEdit } from '../pendingEdit';
 import { validateFieldWithResult } from '../../../../helpers/validations';
+import { useReqraftLabels } from '../../../../helpers/reqraftLabels';
+import { useDestructiveButtonProps } from '../../../../hooks/useDestructiveButtonProps';
 
 export interface IArrayAutoFieldProps {
   name: string;
@@ -28,6 +31,11 @@ export interface IArrayAutoFieldProps {
   allowed_values?: unknown[];
   allowed_values_creatable?: boolean;
   onChange: (name: string, value: unknown[] | undefined) => void;
+  /**
+   * How long the list waits after its last edit before it is passed on (ms). `0` passes every edit on at once: a
+   * form submitted the moment an item is picked (a chat question's Answer) must see the item.
+   */
+  debounceMs?: number;
   /** Render function for each item — avoids circular FormField → ArrayAutoField → FormField */
   renderItem: (props: {
     value: unknown;
@@ -71,9 +79,16 @@ export const ArrayAutoField = memo(
     readOnly,
     size: fieldSize,
     renderItem,
+    debounceMs = 300,
   }: IArrayAutoFieldProps) => {
+    const formatValue = useFormValueLabel();
+    const fieldWords = useReqraftLabels().fields;
+    // a destructive control's look, the same wherever reqraft draws one (`useDestructiveButtonProps`)
+    const destructive = useDestructiveButtonProps();
     const confirmAction = useReqoreProperty('confirmAction');
     const [localValue, setLocalValue] = useState(value);
+    // the list as last edited here, for the next edit made before the list renders again
+    const editedValue = useRef(value);
     // Compact mode state: staging value for the input field and optional editing index
     const [inputValue, setInputValue] = useState<unknown>(undefined);
     const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -98,6 +113,7 @@ export const ArrayAutoField = memo(
       }
       // the parent has a value of its own: what was edited before it is no edit to send any more
       pending.release();
+      editedValue.current = value;
       setLocalValue(value);
     }, [JSON.stringify(value)]);
 
@@ -112,32 +128,59 @@ export const ArrayAutoField = memo(
     useDebounce(
       () => {
         pending.release();
-        // only a change is reported: an untouched list, the one it was opened with, says nothing (qorus#646)
+        // only a change is reported: an untouched list, the one it was opened with, says nothing
         if (isEqual(localValue, emitted.settled(value))) {
           return;
         }
         emitted.record(localValue);
         onChange(name, localValue);
       },
-      300,
+      debounceMs,
       [JSON.stringify(localValue)]
     );
 
+    /* Every edit of the list. With no pause asked for (`debounceMs` 0) it is reported at once, in the handler
+       that made it, so a form submitted by the next click sees it and nothing is held back. */
+    // what the handlers below report against and to, as of this render (they keep their identity across renders)
+    const latest = useRef({ value, onChange, name });
+    latest.current = { value, onChange, name };
+    const editList = useCallback(
+      (edit: (prev: unknown[]) => unknown[]) => {
+        const next = edit(editedValue.current || []);
+        editedValue.current = next;
+        setLocalValue(next);
+        if (debounceMs === 0) {
+          pending.release();
+          if (!isEqual(next, emitted.settled(latest.current.value))) {
+            emitted.record(next);
+            latest.current.onChange(latest.current.name, next);
+          }
+        }
+      },
+      [debounceMs, pending, emitted]
+    );
+
     const addItem = useCallback(() => {
-      setLocalValue((prev) => [...(prev || []), defaultValueByType[type] ?? undefined]);
-    }, [type]);
+      editList((prev) => [...prev, defaultValueByType[type] ?? undefined]);
+    }, [type, editList]);
 
-    const removeItem = useCallback((idx: number) => {
-      setLocalValue((prev) => (prev || []).filter((_, i) => i !== idx));
-    }, []);
+    const removeItem = useCallback(
+      (idx: number) => {
+        editList((prev) => prev.filter((_, i) => i !== idx));
+      },
+      [editList]
+    );
 
-    const handleItemChange = useCallback((idx: number, itemValue: unknown) => {
-      setLocalValue((prev) => {
-        const next = [...(prev || [])];
-        next[idx] = itemValue;
-        return next;
-      });
-    }, []);
+    const handleItemChange = useCallback(
+      (idx: number, itemValue: unknown) => {
+        editList((prev) => {
+          const next = [...prev];
+          next[idx] = itemValue;
+          return next;
+        });
+      },
+      [editList]
+    );
 
     const renderValidationMessage = (val: unknown) => {
       if (!type) return null;
@@ -172,18 +215,18 @@ export const ArrayAutoField = memo(
 
       if (editingIndex !== null) {
         // Update existing item
-        setLocalValue((prev) => {
-          const next = [...(prev || [])];
+        editList((prev) => {
+          const next = [...prev];
           next[editingIndex] = inputValue;
           return next;
         });
       } else {
         // Add new item
-        setLocalValue((prev) => [...(prev || []), inputValue]);
+        editList((prev) => [...prev, inputValue]);
       }
 
       resetInput();
-    }, [inputValue, editingIndex, resetInput]);
+    }, [inputValue, editingIndex, resetInput, editList]);
 
     const handleEditTag = useCallback(
       (idx: number) => {
@@ -248,14 +291,14 @@ export const ArrayAutoField = memo(
                       [
                         {
                           icon: 'EditLine',
-                          tooltip: 'Edit',
+                          tooltip: fieldWords.edit,
                           className: 'array-auto-compact-edit',
                           onClick: () => handleEditTag(idx),
                         },
                         {
                           icon: 'DeleteBinLine',
-                          intent: 'danger',
-                          tooltip: 'Remove',
+                          ...destructive,
+                          tooltip: fieldWords.remove,
                           className: 'array-auto-compact-remove',
                           onClick: () => handleRemoveTag(idx),
                         },
@@ -292,7 +335,7 @@ export const ArrayAutoField = memo(
                   icon={isEditing ? 'CheckLine' : 'AddLine'}
                   intent={isEditing ? 'info' : undefined}
                   className='array-auto-compact-confirm'
-                  tooltip={isEditing ? 'Save changes' : 'Add item'}
+                  tooltip={isEditing ? fieldWords.saveChanges : fieldWords.addItem}
                   disabled={!hasInput}
                   onClick={confirmInput}
                   fixed
@@ -301,7 +344,7 @@ export const ArrayAutoField = memo(
                   <ReqoreButton
                     icon='CloseLine'
                     className='array-auto-compact-cancel'
-                    tooltip='Cancel editing'
+                    tooltip={fieldWords.cancelEditing}
                     onClick={resetInput}
                     fixed
                   />
@@ -324,7 +367,7 @@ export const ArrayAutoField = memo(
           // place and `#1` in another.
           const identity =
             val && typeof val === 'object' && !Array.isArray(val)
-              ? recordIdentity(val as Record<string, unknown>, arg_schema)
+              ? recordIdentity(val as Record<string, unknown>, arg_schema, formatValue)
               : undefined;
 
           return (
@@ -353,9 +396,9 @@ export const ArrayAutoField = memo(
               {
                 show: size(localValue) !== 1 && !disabled && !readOnly,
                 icon: 'DeleteBinLine',
-                intent: 'danger',
+                ...destructive,
                 className: 'array-auto-item-remove',
-                tooltip: 'Remove item',
+                tooltip: fieldWords.removeItem,
                 onClick: () => confirmAction({ onConfirm: () => removeItem(idx) }),
                 minimal: true,
               },
@@ -378,16 +421,17 @@ export const ArrayAutoField = memo(
           );
         })}
 
+        {/* The add control is an ordinary button as wide as its words, with one leading +: an
+            action, not a colored bar across the field (a filled indigo bar read as a status). */}
         <ReqoreButton
+          className='array-auto-add'
           onClick={addItem}
           icon='AddLine'
-          rightIcon='AddLine'
-          textAlign='center'
-          customTheme={{ main: '#22273b' }}
+          fixed
           size={fieldSize as any}
           disabled={disabled || readOnly}
         >
-          Add new item {display_name || name ? `for "${display_name || name}"` : null}
+          {fieldWords.addNewItem(display_name || name)}
         </ReqoreButton>
       </ReqoreControlGroup>
     );
