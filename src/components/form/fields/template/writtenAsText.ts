@@ -18,6 +18,7 @@
 // Deleting the text around a template makes it a lone template again, and the value
 // takes the template's type again. Pure: no React, no transport.
 import { IReqoreFormTemplates } from '@qoretechnologies/reqore/dist/components/Textarea';
+import { IQorusAllowedValue } from '@qoretechnologies/ts-toolkit';
 import { isUntypedOptionType } from '../../../../helpers/optionUiTypes';
 import {
   findTemplate,
@@ -42,19 +43,27 @@ const TEXTABLE_SCALARS: Record<string, 'int' | 'number' | 'bool'> = {
   softbool: 'bool',
 };
 
-/** Whether a field of this type is written in the template editor: text, untyped, or a textable scalar. */
+/**
+ * Whether a field of this type is written in one input - a text field taking its values from elsewhere as
+ * chips, offering its own choices from inside it, and detecting expressions - rather than on a control of its own:
+ * text, untyped values, whole numbers, numbers and a yes / no (its Yes and No are its choices, `yesNoChoices`).
+ * Fixed choices (the caller knows them, `TemplateField`), a date and binary data keep their own control, with the
+ * field's insert button beside it.
+ */
 export const isWrittenAsText = (type?: string): boolean =>
   type === 'string' || isUntypedOptionType(type) || (!!type && type in TEXTABLE_SCALARS);
 
+/** Whether a field of this type is a yes / no. */
+export const isYesNoType = (type?: string): boolean => !!type && TEXTABLE_SCALARS[type] === 'bool';
+
 /**
- * Whether a form option of this type is written as text on its Value tab - a text field taking templates as
- * chips and detecting expressions - rather than on its own control: text, untyped values,
- * whole numbers and numbers. A yes / no, a date and fixed choices keep their own control.
+ * A yes / no's choices, in the host's words: picked, each is written in the input as the text it stands for
+ * (`true`, `false`), drawn as its chip (Yes, No), and read back as the yes / no it is (`scalarLiteral`).
  */
-export const isWrittenAsTextOnTheValueTab = (type?: string): boolean =>
-  type === 'string' ||
-  isUntypedOptionType(type) ||
-  (!!type && (TEXTABLE_SCALARS[type] === 'int' || TEXTABLE_SCALARS[type] === 'number'));
+export const yesNoChoices = (yes: string, no: string): IQorusAllowedValue[] => [
+  { display_name: yes, value: { type: 'string', value: 'true' } },
+  { display_name: no, value: { type: 'string', value: 'false' } },
+];
 
 /** The tabs a field's value is entered on (see `valueTabsOf`). */
 export type TValueTab = 'value' | 'expression' | 'visual' | 'template';
@@ -144,7 +153,8 @@ export const expressionSeedOf = (value: unknown): string => {
 
 const INT_LITERAL = /^\s*[-+]?\d+\s*$/;
 const NUMBER_LITERAL = /^\s*[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?\s*$/i;
-const BOOL_LITERAL = /^\s*(true|false)\s*$/i;
+// a yes / no typed out as a word reads as one too
+const BOOL_LITERAL = /^\s*(true|false|yes|no)\s*$/i;
 
 /** The literal `text` writes in a scalar type, or `undefined` when it writes none. */
 export const scalarLiteral = (text: string, type?: string): number | boolean | undefined => {
@@ -155,7 +165,7 @@ export const scalarLiteral = (text: string, type?: string): number | boolean | u
       return NUMBER_LITERAL.test(text) ? Number.parseFloat(text) : undefined;
     case 'bool': {
       const match = BOOL_LITERAL.exec(text);
-      return match ? match[1].toLowerCase() === 'true' : undefined;
+      return match ? ['true', 'yes'].includes(match[1].toLowerCase()) : undefined;
     }
     default:
       return undefined;

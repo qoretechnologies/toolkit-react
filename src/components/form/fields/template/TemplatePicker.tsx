@@ -116,6 +116,8 @@ export interface ITemplatePickerProps {
 const kindIcon = (node: ITemplateNode, isGroup: boolean): IReqoreIconName =>
   isGroup ? 'FolderOpenLine'
   : node.kind === 'field' ? 'Database2Line'
+  // one of the field's own choices, drawn as its chip is
+  : node.kind === 'choice' ? 'ListCheck'
   : 'ExchangeDollarLine';
 
 // a group whose members have come and are none is no group: it opens on nothing
@@ -261,7 +263,8 @@ const isIdentifier = (text: string) => /^[\w$.:-]+$/.test(text);
  */
 export const readableName = (node: ITemplateNode, group: boolean): string | undefined => {
   const said = node.description?.trim();
-  if (group || !said || !isIdentifier(node.label) || said === node.label) return undefined;
+  // a field's own choice is called by its name; what it says is said under it
+  if (group || node.kind === 'choice' || !said || !isIdentifier(node.label) || said === node.label) return undefined;
   const shortName =
     said.length <= 40 && said.split(/\s+/).length <= 5 && !/[.!?:;]$/.test(said) && !/[`*_[\]]/.test(said);
   return shortName ? said : undefined;
@@ -478,8 +481,9 @@ export const TemplatePicker = memo(
       [roots, query, everywhere, level, level?.children]
     );
     const visible = rows.slice(0, shown);
-    // the kind tag on a row only where the rows shown are of more than one kind
-    const mixedKinds = new Set(visible.map((node) => node.kind)).size > 1;
+    /* the kind tag on a row only where the rows shown are of more than one kind; the field's own choices, listed
+       first, are not one: they carry no tag, and the values after them look as they do with no choices */
+    const mixedKinds = new Set(visible.filter((node) => node.kind !== 'choice').map((node) => node.kind)).size > 1;
 
     /* a new level or search starts at its top, or at the value already chosen - in the commit that draws it, before
        the page's keys are heard (below): a passive effect ran after the keys heard on the picker's first commit, and
@@ -978,9 +982,10 @@ export const TemplatePicker = memo(
                     } as any)
                   : undefined
                 }
-                // a template is drawn as what it writes (the code font); a group's name and what it says are words
+                /* a template is drawn as what it writes (the code font); a group's name, a choice and what they say
+                   are words */
                 style={{
-                  ...(group || name ? {} : COMPLETION_ITEM_STYLE),
+                  ...(group || name || node.kind === 'choice' ? {} : COMPLETION_ITEM_STYLE),
                   ...(coarse ? { minHeight: 44 } : {}),
                 }}
               />

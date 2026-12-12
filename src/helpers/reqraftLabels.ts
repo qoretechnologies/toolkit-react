@@ -125,13 +125,14 @@ export interface IValueTabsLabels {
    */
   expressionDraftNotUsed?: string;
   /**
-   * The one button beside a field's own control for anything that is not a plain value: a value from where the
-   * field is (an earlier step's output, the order's data, a config item), or an expression. The field has no
-   * value tabs; its control is the plain value and this button is the rest.
+   * The small insert button at the end of a field (its icon, `{ }`, says it; these are its name and its hover): it
+   * opens the list the field opens when its text is clicked - the field's own choices, the values from where the
+   * field is (an earlier step's output, the order's data, a config item), and an expression written or built.
+   * There is no mode to choose first; a field with a control of its own (fixed choices, a date) has it beside that.
    */
-  useAValue: string;
-  /** The button's tooltip. */
-  useAValueTooltip: string;
+  insertAValue: string;
+  /** The insert button's tooltip. */
+  insertAValueTooltip: string;
   /** The picker's item that opens the expression written as text. */
   writeExpression: string;
   /** The picker's item that opens the expression built visually. */
@@ -597,8 +598,8 @@ export const DEFAULT_REQRAFT_LABELS: IReqraftLabels = {
     undoTooltip: (text) => `Keep "${text}" as a value instead`,
     expressionDraftNotUsed:
       'The expression holds text that does not parse, so the field keeps this value until it does.',
-    useAValue: 'Use a value',
-    useAValueTooltip: 'Use a value from earlier steps or the data, or an expression',
+    insertAValue: 'Insert a value',
+    insertAValueTooltip: 'Insert a value from earlier steps or the data, or write an expression',
     writeExpression: 'Write an expression',
     buildVisually: 'Build it visually',
     usePlainValue: 'Type a plain value',

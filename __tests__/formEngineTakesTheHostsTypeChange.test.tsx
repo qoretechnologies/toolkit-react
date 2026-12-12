@@ -19,8 +19,9 @@ const fetchContext = emptyFetchContext();
  * The Qorus IDE's sheet review: an added field is a whole number holding the record's field `pos`, and is then
  * made true or false. The host hands down the same `pos`, now typed `bool`. Since 9cd612cc the form recognises
  * its own report coming back by its values only, so it took that for its own report and kept the field an
- * `int`: opened, the field showed `pos` as text on its Value tab, where a true or false field shows the field it
- * holds as its chip (as expression text before).
+ * `int`: opened, the field showed `pos` as text on its Value tab, where a true or false field showed the field it
+ * held as its chip (as expression text before). A yes / no is now written in the same one input as a whole number,
+ * so the change is shown here with a date, whose own editor shows a field it holds as its chip.
  */
 const POS = '$data:pos';
 
@@ -58,11 +59,11 @@ const activeTab = (container: HTMLElement) =>
   container.querySelector<HTMLElement>('.value-field')?.getAttribute('data-view');
 
 describe('a field whose type the host changes while its value stays the same', () => {
-  it('opens as the type the host gave it: a true or false field holding a field, as its chip', async () => {
+  it('opens as the type the host gave it: a date holding a field, as its chip', async () => {
     const { container, rerender } = render(form('int'));
     await waitFor(() => expect(row(container)).toBeTruthy());
 
-    rerender(form('bool'));
+    rerender(form('date'));
 
     fireEvent.click(row(container) as HTMLElement);
     await waitFor(() => expect(container.querySelector('.value-field')).toBeTruthy());

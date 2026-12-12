@@ -31,9 +31,11 @@ interface IStoryArgs {
   onWriteExpression: () => void;
   onBuildVisually: () => void;
   onUsePlainValue: () => void;
+  /** Where given, the button opens the field's own list instead of one of its own. */
+  onOpen?: () => void;
 }
 
-/** A text control, and beside it the one way to anything else. */
+/** A text control, and at its end the small insert button: the one way to anything else. */
 const DynamicValueStory = ({ hasValues, takesExpressions, holdsOther, ...handlers }: IStoryArgs) => {
   const [value, setValue] = useState('SUP-1042');
   return (
@@ -86,11 +88,21 @@ export const ValuesAndExpressions: Story = {
     docs: {
       description: {
         story:
-          'Renders a text control with the "Use a value" button beside it, open: the values grouped by where they come from (Order data, Validate order), then "Write an expression" and "Build it visually". Choosing "Write an expression" puts the picker away and hands the choice to the field.',
+          'Renders a text control with the small insert button ({ }) at its end, open: the values grouped by where they come from (Order data, Validate order), then "Write an expression" and "Build it visually". Choosing "Write an expression" puts the picker away and hands the choice to the field.',
       },
     },
   },
   play: async ({ canvasElement, args }) => {
+    // an icon, named in words for a screen reader and on hover
+    const button = await waitFor(() => {
+      const found = canvasElement.querySelector<HTMLElement>('.dynamic-value-button');
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    expect(button.getAttribute('aria-label') ?? button.querySelector('[aria-label]')?.getAttribute('aria-label')).toBe(
+      'Insert a value'
+    );
+    expect(button.textContent?.trim()).toBe('');
     await openIt(canvasElement);
     await waitFor(() => expect(document.querySelector('.reqore-popover-content .template-picker')).toBeTruthy());
     expect(document.querySelector('.dynamic-value-plain')).toBeNull();
@@ -113,6 +125,30 @@ export const ExpressionsOnly: Story = {
   play: async ({ canvasElement }) => {
     await openIt(canvasElement);
     await waitFor(() => expect(document.querySelector('.dynamic-value-plain')).toBeTruthy());
+    expect(document.querySelector('.reqore-popover-content .template-picker')).toBeNull();
+  },
+};
+
+export const OpensTheFieldsOwnList: Story = {
+  args: { onOpen: fn() },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders the button of a field written as text, whose input opens its own list: clicking the button asks the field to open that list, and the button opens nothing of its own.',
+      },
+    },
+    // Interaction-only: `ValuesAndExpressions` ends on the same closed control and button.
+    qlip: { skip: true },
+  },
+  play: async ({ canvasElement, args }) => {
+    const button = await waitFor(() => {
+      const found = canvasElement.querySelector<HTMLElement>('.dynamic-value-button');
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    await userEvent.click(button);
+    await waitFor(() => expect(args.onOpen).toHaveBeenCalled());
     expect(document.querySelector('.reqore-popover-content .template-picker')).toBeNull();
   },
 };

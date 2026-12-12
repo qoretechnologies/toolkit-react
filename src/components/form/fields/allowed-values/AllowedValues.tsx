@@ -34,6 +34,7 @@ import { ChoiceGroupHeading, useSelectedChoiceIntent } from '../ChoiceGroupHeadi
 import type { IReqraftAllowedValue } from '../Field';
 import { useSavedValueChoices } from './savedValues';
 import { useReqraftLabels } from '../../../../helpers/reqraftLabels';
+import { useKeepsItsSize } from '../controlKeepsItsSize';
 
 export interface IFieldAllowedValuesProps extends Pick<
   IReqoreButtonProps,
@@ -126,6 +127,8 @@ export const FieldAllowedValuesCheckGroup = memo(
   }) => {
     const selectedChoiceIntent = useSelectedChoiceIntent();
     const fieldWords = useReqraftLabels().fields;
+    // a group of radios is as wide as its choices: the row's insert button comes right after it
+    useKeepsItsSize();
 
     // an item that cannot be picked is dimmed, as far as its name still reads
     const unavailableOpacity = useReadableOpacity(0.55);

@@ -1698,7 +1698,7 @@ export const FieldMenuStaysInTheToolbar: Story = {
     docs: {
       description: {
         story:
-          "Types 1 + 2 on a compact row whose field also has templates: the field enters its value on its own control, with one \"Use a value\" button beside it, and the expression is offered; used as one, it moves the field to expression text. The row shows ONE More menu — the field publishes its items into the row's ⋮ rather than drawing its own — and that menu sits level with the field's first line, the button's, not part-way down the editor.",
+          "Types 1 + 2 on a compact row whose field also has templates: the field is one input, with the small insert button at its end, and the expression is offered; used as one, it moves the field to expression text. The row shows ONE More menu — the field publishes its items into the row's ⋮ rather than drawing its own — and that menu sits level with the field's first line, the button's, not part-way down the editor.",
       },
     },
   },
@@ -1776,7 +1776,7 @@ export const FieldMenuStaysInTheToolbar: Story = {
     expect(menus).toHaveLength(1);
     const menu = menus[0] as HTMLElement;
 
-    // The toolbar row is the field's first line — its "Use a value" button.
+    // The toolbar row is the field's first line — its insert button.
     const button = canvasElement.querySelector('.dynamic-value-button') as HTMLElement;
     const toolbar = button.getBoundingClientRect();
     const control = menu.getBoundingClientRect();

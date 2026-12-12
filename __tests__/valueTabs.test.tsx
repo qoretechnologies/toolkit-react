@@ -78,7 +78,7 @@ import {
 } from '../src/components/form/fields/template/TemplateField';
 import {
   expressionTextOfValue,
-  isWrittenAsTextOnTheValueTab,
+  isWrittenAsText,
   loneTemplateOf,
   loneValueOf,
 } from '../src/components/form/fields/template/writtenAsText';
@@ -168,8 +168,9 @@ const show = (props: Partial<ITemplateFieldProps> & { initial: unknown; isFuncti
     </ReqoreUIProvider>
   );
 
-/* A form option has no value tabs: its own control is the plain value, and one "Use a value" button beside it
-   offers the rest. The view it is on is said by `data-view`; a view is chosen from the button's menu. */
+/* A form option is one input with no mode to choose first. Its small insert button, at its end, opens the list the
+   input opens: its own choices, its values, and the expression written or built. The view it is on is said by
+   `data-view`; a view is chosen from the list's last rows. */
 const VIEW_ITEM: Record<string, string> = {
   expression: '.dynamic-value-write',
   visual: '.dynamic-value-visual',
@@ -214,12 +215,21 @@ const clickTab = async (container: HTMLElement, view: string) => {
   });
 };
 
+/** The rows of the open list, in order: what each is called. */
+const listRows = () =>
+  [...document.querySelectorAll<HTMLElement>('.template-picker .template-picker-row')].map(
+    (row) => row.getAttribute('data-label') ?? ''
+  );
+/** The open list's row called `label`: one of the field's own choices, or a value. */
+const listRow = (label: string) =>
+  document.querySelector<HTMLElement>(`.template-picker .template-picker-row[data-label="${label}"]`);
+
 beforeEach(() => {
   for (const key of Object.keys(published)) delete published[key];
   lsp.available = true;
 });
 
-describe('what the "Use a value" button of a form option offers', () => {
+describe('what the insert button of a form option offers', () => {
   it('its values, an expression written and built, where it takes templates and expressions', async () => {
     const { container } = show({ type: 'int' as never, initial: 12 });
     await waitFor(() => expect(valueButton(container)).not.toBeNull());
@@ -228,13 +238,12 @@ describe('what the "Use a value" button of a form option offers', () => {
     expect(container.querySelector('.value-tab[data-tab]')).toBeNull();
   });
 
-  it('its values and an expression where it takes expressions and its value has a control of its own', async () => {
-    /* binary data, a date or a yes / no is not written as text, so its own control takes no templates: the button
-       is where its values are, beside the expression */
+  it('its values and an expression where it takes expressions and its value has an editor of its own', async () => {
+    /* binary data or a date is not written as text, so its own editor takes no templates: the button is where its
+       values are, beside the expression */
     for (const [type, initial] of [
       ['binary', 'aGVsbG8='],
       ['date', '2026-10-22T00:00:00Z'],
-      ['bool', true],
     ] as const) {
       const { container, unmount } = show({ type: type as never, initial });
       await waitFor(() => expect(valueButton(container)).not.toBeNull());
@@ -243,7 +252,7 @@ describe('what the "Use a value" button of a form option offers', () => {
     }
   });
 
-  it('its values where it takes templates only and its value has a control of its own', async () => {
+  it('its values where it takes templates only and its value has an editor of its own', async () => {
     const { container } = show({
       type: 'date' as never,
       initial: '2026-10-22T00:00:00Z',
@@ -254,7 +263,7 @@ describe('what the "Use a value" button of a form option offers', () => {
   });
 
   it('its values where it takes templates only and its value is text: the same button on every field type', async () => {
-    // the text opens the same list where its trigger is typed, which only helps who knows to type it
+    // the text opens the same list when it is clicked; the button is the way in a finger can see
     const { container } = show({ type: 'int' as never, initial: 12, allowFunctions: false });
     await waitFor(() =>
       expect(container.querySelector('.value-field .value-tab-text')).not.toBeNull()
@@ -308,14 +317,17 @@ describe('the words of the value button', () => {
       },
       isFunction: true,
       valueTabsLabels: {
-        useAValue: 'Einen Wert verwenden',
+        insertAValue: 'Einen Wert einfügen',
+        insertAValueTooltip: 'Einen Wert aus früheren Schritten einfügen',
         writeExpression: 'Ausdruck schreiben',
         cannotShowExpression: 'Dieser Ausdruck ist kein Wert.',
         replaceWithAValue: 'Durch einen Wert ersetzen',
       },
     });
     await waitFor(() => expect(activeTab(container)).toBe('expression'));
-    expect(valueButton(container)?.textContent).toContain('Einen Wert verwenden');
+    // the button is its icon: its name and its hover are the words
+    expect(valueButton(container)?.getAttribute('aria-label')).toBe('Einen Wert einfügen');
+    expect(valueButton(container)?.textContent?.trim()).toBe('');
     await openValueMenu(container);
     expect(document.querySelector('.dynamic-value-write')?.textContent).toContain('Ausdruck schreiben');
     // English where the host gives none
@@ -373,9 +385,18 @@ describe('a saved value opens on its tab', () => {
     }
   });
 
-  it('a template as its chip for a yes / no, a date or binary data', async () => {
+  it('a template as its chip in the input for a yes / no, as for text', async () => {
+    const { container } = show({ type: 'bool' as never, initial: '$record:{pos}' });
+    await waitFor(() => expect(activeTab(container)).toBe('value'));
+    await waitFor(() =>
+      expect(container.querySelector('.value-tab-text [data-slate-editor]')?.textContent).toContain('pos')
+    );
+    expect(container.querySelector('.reqore-checkbox')).toBeNull();
+  });
+
+  it('a template as its chip for a date or binary data', async () => {
     // they take expressions too: the template is still the Template tab's, not an expression
-    for (const type of ['bool', 'date', 'binary']) {
+    for (const type of ['date', 'binary']) {
       const { container, unmount } = show({ type: type as never, initial: '$record:{pos}' });
       await waitFor(() => expect(activeTab(container)).toBe('template'));
       expect(container.querySelector('[data-testid="dpql-text"]')).toBeNull();
@@ -385,7 +406,7 @@ describe('a saved value opens on its tab', () => {
 
   it('a template as its chip where the option takes templates only', async () => {
     const { container } = show({
-      type: 'bool' as never,
+      type: 'date' as never,
       initial: '$record:{pos}',
       allowFunctions: false,
     });
@@ -439,11 +460,22 @@ describe('a saved value opens on its tab', () => {
     }
   });
 
-  it('a yes / no on its own control', async () => {
-    const { container } = show({ type: 'bool' as never, initial: true });
-    await waitFor(() => expect(activeTab(container)).toBe('value'));
-    await waitFor(() => expect(container.querySelector('.reqore-checkbox')).not.toBeNull());
-    expect(container.querySelector('[data-slate-editor]')).toBeNull();
+  it('a yes / no in the input, as its chip: true is Yes, false is No', async () => {
+    for (const [initial, word] of [
+      [true, 'Yes'],
+      [false, 'No'],
+    ] as const) {
+      const { container, unmount } = show({ type: 'bool' as never, initial });
+      await waitFor(() => expect(activeTab(container)).toBe('value'));
+      await waitFor(() =>
+        expect(
+          container.querySelector('.value-tab-text [data-slate-editor]')?.textContent
+        ).toContain(word)
+      );
+      // no switch: the input is the field
+      expect(container.querySelector('.reqore-checkbox')).toBeNull();
+      unmount();
+    }
   });
 });
 
@@ -592,14 +624,18 @@ describe('one value, three views', () => {
     expect(onChange).not.toHaveBeenCalledWith('value', '$record:{pos}', expect.anything(), false);
   });
 
-  it('a template on a yes / no is replaced when a plain value is asked for: its control cannot show it', async () => {
+  it('a template on a yes / no is replaced by Yes picked from its list: the input holds either', async () => {
     const onChange = vi.fn();
     const { container } = show({ type: 'bool' as never, initial: '$record:{pos}', onChange });
-    await waitFor(() => expect(activeTab(container)).toBe('template'));
-    await clickTab(container, 'value');
-    await waitFor(() => expect(onChange).toHaveBeenCalledWith('value', undefined, 'bool', false));
     await waitFor(() => expect(activeTab(container)).toBe('value'));
-    expect(container.querySelector('.value-tab-cannot-show')).toBeNull();
+    await openValueMenu(container);
+    act(() => {
+      fireEvent.click(listRow('Yes')!);
+    });
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('value', true, 'bool', false));
+    await waitFor(() =>
+      expect(container.querySelector('.value-tab-text [data-slate-editor]')?.textContent).toContain('Yes')
+    );
   });
 
   it('a value picked from the button is the value at once, shown where its kind is', async () => {
@@ -702,18 +738,35 @@ describe('the Expression tab without a language server', () => {
   });
 });
 
-describe('what the Value tab writes as text', () => {
-  /* Text, untyped values, whole numbers and numbers - templates as chips, expressions
-     detected; a yes / no, a date and fixed choices keep their own control. */
-  it('is text, untyped values, whole numbers and numbers - not a yes / no or a date', () => {
+describe('what a form option writes in its one input', () => {
+  /* Text, untyped values, whole numbers, numbers and a yes / no - templates as chips, choices offered from inside
+     it, expressions detected; a date, binary data, a list and a hash keep an editor of their own. */
+  it('is text, untyped values, whole numbers, numbers and a yes / no - not a date, a list or a hash', () => {
     expect(
-      ['string', 'any', 'auto', 'int', 'softint', 'number', 'float'].every((t) =>
-        isWrittenAsTextOnTheValueTab(t)
+      ['string', 'any', 'auto', 'int', 'softint', 'number', 'float', 'bool', 'softbool'].every((t) =>
+        isWrittenAsText(t)
       )
     ).toBe(true);
-    expect(
-      ['bool', 'softbool', 'date', 'hash', 'list'].some((t) => isWrittenAsTextOnTheValueTab(t))
-    ).toBe(false);
+    expect(['date', 'binary', 'hash', 'list'].some((t) => isWrittenAsText(t))).toBe(false);
+  });
+});
+
+describe('a yes / no is one input that offers its Yes and No from inside it', () => {
+  it("a yes / no lists Yes and No first, as words - no kind tag, no code font - before its values", async () => {
+    const { container } = show({ type: 'bool' as never, initial: undefined });
+    await waitFor(() => expect(valueButton(container)).not.toBeNull());
+    await openValueMenu(container);
+    await waitFor(() => expect(listRow('Yes')).not.toBeNull());
+    // its choices, then the values from where the field is
+    expect(listRows()).toEqual(['Yes', 'No', 'pos', 'bezeichnung']);
+    for (const word of ['Yes', 'No']) {
+      // its word and nothing else: no kind tag
+      expect(listRow(word)!.textContent).not.toMatch(/Template|Field|Choice|Context/);
+      expect(listRow(word)!.style.fontFamily).toBe('');
+    }
+    // the values after them carry no kind tag either, as in a list with no choices
+    const pos = listRow('pos')!;
+    expect(pos.textContent).not.toMatch(/Field|Template|Context/);
   });
 });
 

@@ -4,7 +4,7 @@ import { rowTitle } from './contextTitle';
 import { ReqoreMenu, ReqoreMenuDivider, ReqoreMenuItem } from '@qoretechnologies/reqore';
 import { ReqorePopover } from '@qoretechnologies/reqore/dist/components/Popover';
 import { IReqoreTooltip } from '@qoretechnologies/reqore/dist/types/global';
-import React, { memo, useCallback, useMemo } from 'react';
+import React, { memo, ReactNode, useCallback, useMemo } from 'react';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import {
   COMPLETION_ITEM_STYLE,
@@ -467,11 +467,24 @@ export interface ICompletionMenuProps {
   pendingLabel?: string;
   /** The field's templates and fields, for the picker the list becomes where they are browsed (`browse`). */
   templateRoots?: ITemplateNode[];
+  /** One of the field's own choices was picked in the picker: it replaces what the field holds (not written at the
+   *  caret, as a template is). */
+  onPickChoice?: (node: ITemplateNode) => void;
+  /** What the picker offers after its rows (a field's "Write an expression"), given the way to put the picker away. */
+  afterPicker?: (close: () => void) => ReactNode;
 }
 
 /** The completion list at an editor's caret, or the template picker in its place. */
 export const CompletionMenu = memo(
-  ({ autocomplete, id, onSelect, pendingLabel, templateRoots }: ICompletionMenuProps) => (
+  ({
+    autocomplete,
+    id,
+    onSelect,
+    pendingLabel,
+    templateRoots,
+    onPickChoice,
+    afterPicker,
+  }: ICompletionMenuProps) => (
     <>
       {autocomplete.isOpen && autocomplete.browse && templateRoots?.length ?
         <ReqorePopover
@@ -479,19 +492,30 @@ export const CompletionMenu = memo(
           component='span'
           {...placedAgainstTheField(autocomplete)}
           content={
-            <TemplatePicker
-              id={id}
-              roots={templateRoots}
-              levelId={autocomplete.browse.levelId}
-              initialQuery={autocomplete.browse.query}
-              selectedValue={autocomplete.browse.selectedValue}
-              keysFromPage
-              arrowsFromPage={autocomplete.browse.arrows}
-              // until it hears the page's keys, the opener does: what it heard is handed on now
-              onKeysHeard={() => autocomplete.pickerHears(autocomplete.popoverKey)}
-              onPick={autocomplete.pickTemplate}
-              onClose={autocomplete.close}
-            />
+            <>
+              <TemplatePicker
+                id={id}
+                roots={templateRoots}
+                levelId={autocomplete.browse.levelId}
+                initialQuery={autocomplete.browse.query}
+                selectedValue={autocomplete.browse.selectedValue}
+                keysFromPage
+                arrowsFromPage={autocomplete.browse.arrows}
+                // until it hears the page's keys, the opener does: what it heard is handed on now
+                onKeysHeard={() => autocomplete.pickerHears(autocomplete.popoverKey)}
+                onPick={(node, written) => {
+                  // a choice is the field's whole value: it replaces what the field holds
+                  if (node.kind === 'choice' && onPickChoice) {
+                    autocomplete.close();
+                    onPickChoice(node);
+                    return;
+                  }
+                  autocomplete.pickTemplate(node, written);
+                }}
+                onClose={autocomplete.close}
+              />
+              {afterPicker ? afterPicker(autocomplete.close) : null}
+            </>
           }
           openOnMount
           handler='click'

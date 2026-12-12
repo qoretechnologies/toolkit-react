@@ -735,7 +735,7 @@ export const OptionWithAnyType: Story = {
     docs: {
       description: {
         story:
-          "Renders four options typed as any that take templates and no expressions. An untyped value is written as text, which takes templates as chips; beside each is the one \"Use a value\" button every field has, and no tabs. The number 1234 is written as typed; a click in an empty one lists the templates, and a rich-text template picked from the list makes the value rich text, in its own editor. The operator can set a value of a type from the field menu - True or false gives the yes / no control.",
+          "Renders four options typed as any that take templates and no expressions. An untyped value is written as text, which takes templates as chips; at the end of each is the small insert button every field has, and no tabs. The number 1234 is written as typed; a click in an empty one lists the templates, and a rich-text template picked from the list makes the value rich text, in its own editor. The operator can set a value of a type from the field menu - True or false makes it a yes / no, still one input, whose list offers Yes and No first.",
       },
     },
   },
@@ -831,11 +831,17 @@ export const OptionWithAnyType: Story = {
       )
     ).toBe(true);
 
-    // Another's field menu sets a value of a type: True or false gives the yes / no control.
+    // Another's field menu sets a value of a type: True or false makes it a yes / no, still one input.
     // "Set custom value" is its only group, so that section opens itself rather than asking for a click first.
     await userEvent.click(last.querySelector('.template-more') as HTMLElement);
     await _testsClickButton({ label: 'True or false' });
-    await waitFor(() => expect(canvasElement.querySelector('.value-tabs-field .reqore-checkbox')).toBeTruthy());
+    // its list offers its Yes and No first; there is no switch
+    const yesNo = () => fields()[fields().length - 1];
+    await waitFor(async () => {
+      await userEvent.click(yesNo().querySelector('.dynamic-value-button') as HTMLElement);
+      expect(browseRows().slice(0, 2).map((row) => row.getAttribute('data-label'))).toEqual(['Yes', 'No']);
+    });
+    expect(canvasElement.querySelector('.value-tabs-field .reqore-checkbox')).toBeNull();
   },
 };
 
@@ -13283,10 +13289,11 @@ export const YesNoHoldingATemplateRead: Story = {
   },
 };
 
-// --- A value, and "Use a value" -----------------------------------------------------------------------------------
-// A form option's value is entered on its own control, with one "Use a value" button beside it for the rest: its
-// values, an expression written or built, and the way back. Text, numbers and whole numbers are written as text
-// (templates as chips, expressions detected); a yes / no, a date and fixed choices keep their own control.
+// --- Always an input ----------------------------------------------------------------------------------------------
+// A form option is one input, with a small insert button at its end opening the list the input opens: its own
+// choices, its values, an expression written or built, and the way back. Text, numbers, whole numbers and a yes / no
+// are written in the input (templates as chips, a yes / no's Yes and No offered from inside it, expressions
+// detected); fixed choices, a date and binary data keep their own control.
 
 const TEMPLATE_OR_EXPRESSION_OPTIONS = {
   quantity: { type: 'int', display_name: 'Quantity', supports_templates: true, supports_expressions: true, expressions: mockExpressions },
@@ -13376,9 +13383,8 @@ const editOption = async (field: string) => {
   });
 };
 
-/* An option has no value tabs: its own control is the plain value, and its one "Use a value" button offers the
-   rest - its values, an expression written or built, and the way back to the control. The view it is on is its
-   `data-view`. */
+/* An option has no value tabs: it is one input, and its insert button opens the input's list - its choices, its
+   values, an expression written or built, and the way back to the input. The view it is on is its `data-view`. */
 const VIEW_ITEM: Record<string, string> = {
   expression: '.dynamic-value-write',
   visual: '.dynamic-value-visual',
@@ -13437,7 +13443,7 @@ export const ValuePerOptionType: Story = {
     docs: {
       description: {
         story:
-          'Renders a form whose options take templates and expressions, and opens each on its own control: a whole number, a number and text are written as text (templates as chips, expressions detected); a yes / no, a date and fixed choices keep their own control. Beside each is one "Use a value" button, with no tabs: it offers the row\'s values, then Write an expression and Build it visually - the fixed choices, which take no expression, offer their values only.',
+          'Renders a form whose options take templates and expressions, and opens each: a whole number, a number, text and a yes / no are each one input (templates as chips, a yes / no\'s Yes and No offered from inside it, expressions detected); the date and the fixed choices keep their own control (the choices as radios, the button right after them). Beside each is the small insert button, with no tabs: it opens the row\'s values, then Write an expression and Build it visually - the fixed choices, which take no expression, offer their values only.',
       },
     },
   },
@@ -13447,7 +13453,7 @@ export const ValuePerOptionType: Story = {
       ['quantity', true, ['values', 'expression', 'visual']],
       ['price', true, ['values', 'expression', 'visual']],
       ['note', true, ['values', 'expression', 'visual']],
-      ['active', false, ['values', 'expression', 'visual']],
+      ['active', true, ['values', 'expression', 'visual']],
       ['due', false, ['values', 'expression', 'visual']],
       // a value that must be one of the choices takes no expression: its button offers its values
       ['status', false, ['values']],
@@ -13469,6 +13475,14 @@ export const ValuePerOptionType: Story = {
         );
       }
       if (!asText) expect(row.querySelector('input, .reqore-checkbox'), `${field} has its own control`).toBeTruthy();
+      // a yes / no is the one input: no switch
+      if (field === 'active') expect(row.querySelector('.reqore-checkbox'), 'the yes / no has no switch').toBeNull();
+      if (field === 'status') {
+        // its radios keep their size: the button comes right after them, not at the row's far end
+        const valueRow = (row.querySelector<HTMLElement>('.value-tabs-field') as HTMLElement).getBoundingClientRect();
+        const button = (valueButtonOf(row) as HTMLElement).getBoundingClientRect();
+        expect(button.left - valueRow.left, 'the button after the radios').toBeLessThan(valueRow.width * 0.4);
+      }
     }
   },
 };
@@ -13519,7 +13533,7 @@ export const ConditionOptionSaysExpression: Story = {
     docs: {
       description: {
         story:
-          'Renders a form with a condition field (Rule; its host marks it one) holding the expression @pos >= 10, and a yes / no value (Active), and opens each. The condition\'s "Use a value" menu says what it is written as: "Write the condition as an expression" and "Build the condition visually"; Active\'s says "Write an expression" and "Build it visually".',
+          'Renders a form with a condition field (Rule; its host marks it one) holding the expression @pos >= 10, and a yes / no value (Active), and opens each. The end of the condition\'s list says what it is written as: "Write the condition as an expression" and "Build the condition visually"; Active\'s says "Write an expression" and "Build it visually".',
       },
     },
   },
@@ -13545,7 +13559,7 @@ export const ConditionOptionSaysExpressionOnAPhone: Story = {
     docs: {
       description: {
         story:
-          'The same form on a phone (390 px): the condition\'s "Use a value" button stays inside its row, and its menu says "Write the condition as an expression".',
+          'The same form on a phone (390 px): the condition\'s insert button stays inside its row, and its list says "Write the condition as an expression".',
       },
     },
   },
@@ -14057,30 +14071,36 @@ export const TemplatePickedAfterAnAtSign: Story = {
   },
 };
 
-export const SavedTemplateOnAYesNoOpensOnTemplate: Story = {
+export const SavedTemplateOnAYesNoIsItsChipInTheInput: Story = {
   parameters: {
     docs: {
       description: {
         story:
-          'Renders the form and opens "Flag template", a yes / no holding the field pos: a yes / no keeps its own control, which cannot show a template, so it opens on the template, its chip showing pos. "Type a plain value" from its "Use a value" menu replaces the template: the field holds nothing and shows its own control.',
+          'Renders the form and opens "Flag template", a yes / no holding the field pos: it is one input, its chip showing pos. Its insert button lists Yes and No first; picking Yes replaces the template, the form holds true, and the row closes on that answer, reading Yes.',
       },
     },
   },
   render: () => <TemplateOrExpressionForm />,
   play: async () => {
     const row = await editOption('flag_template');
-    expect(optionActiveTab(row)).toBe('template');
-    await waitFor(() => expect(row.querySelector('.template-selector')?.textContent).toContain('pos'));
+    expect(optionActiveTab(row)).toBe('value');
+    await waitFor(() =>
+      expect(row.querySelector('.value-tab-text [data-slate-editor]')?.textContent).toContain('pos')
+    );
     expect(row.querySelector('.expression-field')).toBeNull();
-    await chooseTab(row, 'value');
-    await waitFor(() => expect(heldOption(document.body, 'flag_template')?.value).toBeUndefined());
-    expect(optionRow('flag_template').querySelector('.value-tab-cannot-show')).toBeNull();
+    await openValueMenu(row);
+    await waitFor(() => expect(browseRows().slice(0, 2).map((item) => item.getAttribute('data-label'))).toEqual(['Yes', 'No']));
+    await userEvent.click(browseRows()[0]);
+    await waitFor(() => expect(heldOption(document.body, 'flag_template')).toEqual({ type: 'bool', value: true }));
+    // Yes is an answer: the row closes on it and reads it
+    await waitFor(() => expect(optionRow('flag_template').querySelector('.value-tab-text')).toBeNull());
+    expect(optionRow('flag_template').textContent).toContain('Yes');
   },
 };
 
 // --- A control of its own takes its templates on Template ---------------------------------------
 // Binary data and a date take templates and expressions, but their own control takes no template: a previous state's
-// output was reachable only by writing it as an expression. Their "Use a value" button lists it.
+// output was reachable only by writing it as an expression. The insert button at the end of their editor lists it.
 
 /** Fields of the row a binary and a date option can take. */
 const OWN_CONTROL_ROW_FIELDS = {
@@ -14124,7 +14144,7 @@ const OwnControlTemplateForm = () => {
   );
 };
 
-/** Open an option and pick a field of the row from its "Use a value" button. */
+/** Open an option and pick a field of the row from its insert button. */
 const pickFromTheValueButton = async (canvasElement: HTMLElement, field: string, type: string, pick: string) => {
   const row = await editOption(field);
   await waitFor(() => expect(valueButtonOf(row)).toBeTruthy());
@@ -14145,7 +14165,7 @@ export const BinaryOptionTakesATemplateFromItsButton: Story = {
     docs: {
       description: {
         story:
-          'Renders a form with "File data", binary data that takes templates and expressions, empty. Its own control is a box for Base64, hex or a data: URL that takes no template; its "Use a value" button offers the row\'s fields, then the expression. The field contents is picked there, and the form holds that template, shown as its chip.',
+          'Renders a form with "File data", binary data that takes templates and expressions, empty. Its own control is a box for Base64, hex or a data: URL that takes no template; the insert button at its end offers the row\'s fields, then the expression. The field contents is picked there, and the form holds that template, shown as its chip.',
       },
     },
   },
@@ -14161,7 +14181,7 @@ export const BinaryOptionTakesATemplateFromItsButtonOnAPhone: Story = {
     docs: {
       description: {
         story:
-          'The same form on a phone (390 px): the box and the "Use a value" button stay inside the row. contents is picked from the button, and the form holds that template.',
+          'The same form on a phone (390 px): the box and its insert button stay inside the row. contents is picked from the button, and the form holds that template.',
       },
     },
   },
@@ -14182,7 +14202,7 @@ export const DateOptionTakesATemplateFromItsButton: Story = {
     docs: {
       description: {
         story:
-          'Renders a form with "Due", a date that takes templates and expressions, empty. Its own control is a date picker that takes no template; the row\'s field received is picked from its "Use a value" button, and the form holds that template, shown as its chip.',
+          'Renders a form with "Due", a date that takes templates and expressions, empty. Its own control is a date picker that takes no template; the row\'s field received is picked from its insert button, and the form holds that template, shown as its chip.',
       },
     },
     // Interaction-only: `BinaryOptionTakesATemplateFromItsButton` pictures the same end state on another type.
@@ -14332,7 +14352,7 @@ export const TemplateOnlyOptionIsItsValue: Story = {
     docs: {
       description: {
         story:
-          'Renders the form and opens "Template only", a whole number that takes templates and no expressions, holding pos. Its value is written as text, which takes templates as chips; its "Use a value" button offers the row\'s values and no expression. The text shows pos as its chip, and a click in it lists the row\'s fields, pos and bezeichnung, to pick from.',
+          'Renders the form and opens "Template only", a whole number that takes templates and no expressions, holding pos. Its value is written as text, which takes templates as chips; its insert button offers the row\'s values and no expression. The text shows pos as its chip, and a click in it lists the row\'s fields, pos and bezeichnung, to pick from.',
       },
     },
   },
@@ -14348,7 +14368,7 @@ export const TemplateOnlyOptionIsItsValue: Story = {
       expect(el?.querySelector('.reqore-tag')?.textContent).toContain('pos');
       return el as HTMLElement;
     });
-    // the same "Use a value" button as every field, offering the row's values; no expression
+    // the same insert button as every field, offering the row's values; no expression
     expect(await optionOffer(row)).toEqual(['values']);
     expect(row.querySelector('.expression-field')).toBeNull();
     expect(heldOption(canvasElement, 'template_only')).toEqual({ type: 'int', value: '$record:{pos}' });
@@ -16077,7 +16097,7 @@ export const TemplateBadgeFromTheHost: Story = {
     docs: {
       description: {
         story:
-          'Renders the same form and opens Source, a text option holding the field pos, which takes templates and expressions (its own control and the "Use a value" button), as a server\'s text option does. A click in its text lists the row\'s fields, and each says where it comes from as its host names it - "Row field" (it was said only on a Template tab such an option does not have); the capture leaves the list open.',
+          'Renders the same form and opens Source, a text option holding the field pos, which takes templates and expressions (one input, its insert button at its end), as a server\'s text option does. A click in its text lists the row\'s fields, and each says where it comes from as its host names it - "Row field" (it was said only on a Template tab such an option does not have); the capture leaves the list open.',
       },
     },
   },

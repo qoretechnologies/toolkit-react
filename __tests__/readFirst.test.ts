@@ -254,6 +254,19 @@ describe('shouldAutoCollapseCompactOption', () => {
     expect(shouldAutoCollapseCompactOption(bool, true, false)).toBe(true);
     expect(shouldAutoCollapseCompactOption(fixed, 'api', false)).toBe(true);
   });
+
+  it('keeps the row open while an answer is still being typed', () => {
+    const bool = { type: 'bool', ui_type: 'bool' } as never;
+    const fixed = {
+      type: 'string',
+      ui_type: 'string',
+      allowed_values: [{ value: 'High', display_name: 'High' }],
+    } as never;
+
+    expect(shouldAutoCollapseCompactOption(bool, 'ye')).toBe(false);
+    expect(shouldAutoCollapseCompactOption(fixed, 'Hi')).toBe(false);
+    expect(shouldAutoCollapseCompactOption(fixed, 'High')).toBe(true);
+  });
 });
 
 describe('formatOptionValue', () => {

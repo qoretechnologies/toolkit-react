@@ -37,6 +37,7 @@ import { isEqual, size } from 'lodash';
 import React, { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { IFormAttention } from '../../engine/FormEngine';
 import { useUpdateEffect } from 'react-use';
+import { ControlKeepsItsSizeContext } from '../controlKeepsItsSize';
 import {
   filterTemplatesByType as templatesFilterFunc,
   getTemplateKey,
@@ -82,7 +83,8 @@ import { withTemplateSources } from '../../../smartEditor/templateCompletions';
 import {
   expressionSeedOf,
   isWrittenAsText,
-  isWrittenAsTextOnTheValueTab,
+  isYesNoType,
+  yesNoChoices,
   loneTemplateOf,
   loneValueOf,
   expressionTextOfValue,
@@ -101,7 +103,7 @@ import {
 } from '../../engine/rowMenuContext';
 import { SavedValuesContext } from '../allowed-values/savedValues';
 import { useTemplatesListProps } from './templatesListProps';
-import { DynamicValueButton, dynamicValueOffer } from './DynamicValueButton';
+import { DynamicValueActions, DynamicValueButton, dynamicValueOffer } from './DynamicValueButton';
 import { useDestructiveButtonProps } from '../../../../hooks/useDestructiveButtonProps';
 
 // Re-export template utilities for consumers
@@ -223,11 +225,13 @@ export interface ITemplateFieldProps extends Partial<
    */
   allowTextExpressions?: boolean;
   /**
-   * The form's way of entering a value (the name is older than the look): no tabs - the field's own control is the
-   * plain value, and one "Use a value" button beside it (`DynamicValueButton`) offers the field's templates, grouped
-   * by where they come from, and, where the field takes expressions written as text, "Write an expression" and
-   * "Build it visually". A form's options set it (FormEngine); an expression's operands and other hosts keep the
-   * field as it was.
+   * The form's way of entering a value (the name is older than the look): a text, a number or a yes / no is one
+   * input, straight away. Its own choices (a yes / no's Yes and No) are offered from inside it, then its values from
+   * where it is, grouped by where they come from, each a chip in the text, and, where the field takes expressions
+   * written as text, "Write an expression" and "Build it visually". A small insert button at its end
+   * (`DynamicValueButton`) opens the same list. A field with a control of its own (fixed choices, a date, binary
+   * data) keeps it, with the insert button beside it offering the rest. A form's options set it (FormEngine); an
+   * expression's operands and other hosts keep the field as it was.
    */
   valueTabs?: boolean;
   /** SEAM (reqraft): values the host keeps for reuse - see `ITemplateFieldSavedValues`. */
@@ -238,8 +242,8 @@ export interface ITemplateFieldProps extends Partial<
   valueTabsLabels?: Partial<IValueTabsLabels>;
   /**
    * This field's own words for its way into its templates, where the page's (`setReqraftLabels`) do not fit it: its
-   * "Use template" (the button and the ⋮ item), its "Use a value" button where it takes no expression, and the
-   * picker they open. A test's value field picks
+   * "Use template" (the button and the ⋮ item), the name and hover of its insert button where it takes no
+   * expression, and the picker they open. A test's value field picks
    * from the values a run captured, so it says "Pick a captured value". The page's words where not given (a field's
    * `template_label`).
    */
@@ -310,13 +314,13 @@ export type { IValueTabsLabels };
 /** Why a field that takes templates offers none here: its context's catalogue has none of its type. */
 export const NO_TEMPLATES_ON_OFFER = DEFAULT_REQRAFT_LABELS.templateField.noTemplatesOnOffer;
 
-/** The room a form's value field keeps for its own control beside its "Use a value" button; below it the button goes under it. */
+/** The width a form's value field grows from; it shrinks below it in a narrow row, its insert button kept at its end. */
 export const VALUE_ROW_CONTROL_MIN_WIDTH_PX = 240;
 
-/** The "Use a value" button's box: the height of its line, up to the height of a control of one line. */
+/** The insert button's box: the height of its line, up to the height of a control of one line. */
 const VALUE_BUTTON_LINE_STYLE: React.CSSProperties = { alignSelf: 'stretch', maxHeight: 40 };
 
-/** The control's share of the value row: it grows into the row from its floor, and shrinks to fit a narrow one. */
+/** The input's share of the value row: it grows into the row, and shrinks to fit a narrow one beside its button. */
 const VALUE_ROW_CONTROL_STYLE: React.CSSProperties = {
   flex: `1 1 ${VALUE_ROW_CONTROL_MIN_WIDTH_PX}px`,
   minWidth: 0,
@@ -883,16 +887,17 @@ const TemplateFieldImpl = memo(
     const nullWrittenAsText =
       value === null && typeIsAnyLike && !!allowCustomValues && !hasOnlyAllowedValues;
 
-    /* The views a value is shown in (no tabs: the field's "Use a value" button moves between them): its own control
-       (`value`), a template as its chip (`template`) where that control cannot show one, and an expression as text
-       or built (`expression`, `visual`) where the field takes expressions written as text. See `selectTab`. */
-    const valueTabIsText = isWrittenAsTextOnTheValueTab(type as string) && !hasOnlyAllowedValues;
+    /* The views a value is shown in (no tabs: the last rows of the field's list move between them): the one input
+       (`value`), a template as its chip (`template`) where the field's own control cannot show one (fixed choices,
+       a date, binary data), and an expression as text or built (`expression`, `visual`) where the field takes expressions written
+       as text. See `selectTab`. */
+    const valueTabIsText = isWrittenAsText(type as string) && !hasOnlyAllowedValues;
     const tabsKind: 'full' | 'template' | undefined =
       !valueTabs || !allowTemplates || editorHandlesTemplates || rest.arg_schema ? undefined
       : allowFunctions && allowTextExpressions && !hasOnlyAllowedValues ? 'full'
       : 'template';
-    /* Whether a template is shown as its chip (the `template` view): where the field's own control (binary data, a
-       date, a yes / no) takes no templates. Where the control is text, the text takes the template as a chip. */
+    /* Whether a template is shown as its chip (the `template` view): where the field's own control (fixed choices,
+       binary data, a date) takes no templates. Where the field is the one input, the input takes the template as a chip. */
     const offersTemplateTab = !!tabsKind && !valueTabIsText;
     /** The value is an expression (its AST), as the host says. */
     const valueIsExpression =
@@ -994,6 +999,10 @@ const TemplateFieldImpl = memo(
     const probeDpql = useDpqlProbe();
 
     const effectiveIsFunction = isFunction || internalIsFunction;
+    /** What opens the list of the field's input, for its insert button (`RichTextFormField`'s `openPickerRef`). */
+    const openValuePicker = useRef<(() => void) | null>(null);
+    /** Whether the control drawn on the value view keeps its own size (a group of radios): it says so itself. */
+    const [controlKeepsItsSize, setControlKeepsItsSize] = useState(false);
 
     useWhyDidYouUpdate(`Template field ${name}`, {
       name,
@@ -2225,20 +2234,23 @@ const TemplateFieldImpl = memo(
         ...(templateTooltip ? { templateTooltip } : {}),
         /* A field that takes templates and no expression: its button is its way into its templates, named in the
            field's own words where it has them. */
-        ...(tabsKind === 'template' && templateLabel ? { useAValue: templateLabel } : {}),
-        ...(tabsKind === 'template' && templateTooltip ? { useAValueTooltip: templateTooltip } : {}),
+        ...(tabsKind === 'template' && templateLabel ? { insertAValue: templateLabel } : {}),
+        ...(tabsKind === 'template' && templateTooltip ? { insertAValueTooltip: templateTooltip } : {}),
       };
       /** A type named inside a sentence: the host's own words, or the type catalogue's sentence form (none for no type). */
       const typeInSentence: (type: string | undefined) => string | undefined =
         words.typeName ?? qorusTypes.getTypeSentenceForm;
       // a condition field (its host marks it one): its menu says it is written as an expression
       const conditionField = isConditionOption(rest);
-      /* No value tabs: the field's own control is the plain value, and one button beside it - the same on every
-         field type - offers the rest: a value from where the field is, an expression written or built, and the way
-         back to the control. The tab rules stay behind it: leaving the expression keeps a literal or a lone
-         template and nothing else silently. */
-      /** A control that is as wide as what it offers (a yes / no, fixed choices), not a box to type in. */
-      const controlKeepsItsSize = type === 'bool' || type === 'boolean' || hasOnlyAllowedValues;
+      /* No value tabs and no mode: the field is one input, its own choices and its values offered from inside it,
+         and a small insert button at its end opens the same list - the same on every field type. The tab rules
+         stay behind it: leaving the expression keeps a literal or a lone template and nothing else silently. */
+      /** A yes / no's Yes and No, in the host's words: its choices, drawn as their chips. */
+      const choicesOfYesNo =
+        valueTabIsText && isYesNoType(type as string) ?
+          yesNoChoices(fieldLabels.formEngine.yes, fieldLabels.formEngine.no)
+        : undefined;
+      const hasChoices = !!choicesOfYesNo || (valueTabIsText && !!size(rest.allowed_values));
       const holdsTemplateValue =
         typeof value === 'string' && isValueTemplate(value) && !valueTabIsText;
       const usePlainValue = async () => {
@@ -2269,6 +2281,27 @@ const TemplateFieldImpl = memo(
         takesExpressions: tabsKind === 'full',
         holdsOther: tab !== 'value',
       });
+      /** The value view holds an expression it cannot write as a value: it says so, and draws no input. */
+      const valueCannotBeShown = valueIsExpression && expressionTemplate === undefined;
+      /* The field's input lists something (its choices, its values): its insert button opens that list, a value
+         picked written where the caret is. Otherwise, and where no input is drawn, the button lists what it offers
+         itself: handing it to an input that is not there opened nothing. */
+      const inputOpensTheList =
+        tab === 'value' && valueTabIsText && !valueCannotBeShown && (hasChoices || offer.values);
+      /** The rows after the input's choices and values: an expression written or built. */
+      const inputListEnd =
+        offer.expressions ?
+          (close: () => void) => (
+            <DynamicValueActions
+              offer={{ ...offer, plainValue: false }}
+              words={buttonWords}
+              size={rest.size}
+              close={close}
+              onWriteExpression={() => selectTab('expression')}
+              onBuildVisually={() => selectTab('visual')}
+            />
+          )
+        : undefined;
       const valueButton = (
         <DynamicValueButton
           offer={offer}
@@ -2282,6 +2315,7 @@ const TemplateFieldImpl = memo(
           onWriteExpression={() => selectTab('expression')}
           onBuildVisually={() => selectTab('visual')}
           onUsePlainValue={usePlainValue}
+          onOpen={inputOpensTheList ? () => openValuePicker.current?.() : undefined}
         />
       );
       /* A lone template of another type than the field's is converted when the value is used: said as a
@@ -2321,7 +2355,7 @@ const TemplateFieldImpl = memo(
         </ReqoreMessage>
       );
       const valueBody = () => {
-        if (valueIsExpression && expressionTemplate === undefined) {
+        if (valueCannotBeShown) {
           return cannotShow(conditionField ? words.cannotShowCondition : words.cannotShowExpression);
         }
         if (valueTabIsText) {
@@ -2348,6 +2382,11 @@ const TemplateFieldImpl = memo(
                 allowTemplates
                 onChange={handleTemplateTextChange}
                 {...rest}
+                // a yes / no offers its Yes and No from inside the input, drawn as their chips
+                {...(choicesOfYesNo ? { allowed_values: choicesOfYesNo } : {})}
+                // the field's insert button opens this input's list; its last rows, an expression
+                openPickerRef={openValuePicker}
+                afterPicker={inputListEnd}
                 fixed={false}
                 fluid
                 /* The value takes the row the tabs give it (a small box beside empty room
@@ -2513,31 +2552,29 @@ const TemplateFieldImpl = memo(
               verticalAlign='flex-start'
               horizontalAlign='flex-start'
               className='value-field-row'
-                /* where the control (at least `VALUE_ROW_CONTROL_MIN_WIDTH_PX`) and the button do not fit side by side -
-                 a phone, a narrow card, a host's longer words - the button goes under the control: folded into an
-                 overflow menu it would be the hidden way in it replaces */
-              wrap
+              /* the insert button stays at the input's end, on a phone and in a narrow card too: it is an icon, and the
+                 input shrinks beside it (folded into an overflow menu it would be the hidden way in it replaces) */
               responsive={false}
             >
-              {tab === 'value' && controlKeepsItsSize ?
-                // held at its size: a fluid row stretches its children, the control included
-                <ReqoreControlGroup fixed size={rest.size}>
-                  {valueBody()}
-                </ReqoreControlGroup>
-              : <ReqoreControlGroup
-                  fluid
-                  vertical
-                  size={rest.size}
-                  // grows into the row, and can shrink to its floor: below it the button wraps, never the row's edge
-                  style={VALUE_ROW_CONTROL_STYLE}
-                >
-                  {tab === 'value' ?
-                    valueBody()
-                  : tab === 'template' ?
-                    templateBody()
-                  : expressionBody()}
-                </ReqoreControlGroup>
-              }
+              {/* Every control grows into the row and shrinks beside its button, never past the row's edge: every
+                  field in a form is as wide as the others. A group of radios keeps its own size, held there (a fluid
+                  row stretches its children), and its button comes right after it. One group either way: the
+                  control in it is never drawn again because it said which it is. */}
+              <ReqoreControlGroup
+                fluid={!(tab === 'value' && controlKeepsItsSize)}
+                fixed={tab === 'value' && controlKeepsItsSize}
+                vertical
+                size={rest.size}
+                style={tab === 'value' && controlKeepsItsSize ? undefined : VALUE_ROW_CONTROL_STYLE}
+              >
+                {tab === 'value' ?
+                  <ControlKeepsItsSizeContext.Provider value={setControlKeepsItsSize}>
+                    {valueBody()}
+                  </ControlKeepsItsSizeContext.Provider>
+                : tab === 'template' ?
+                  templateBody()
+                : expressionBody()}
+              </ReqoreControlGroup>
               {/* as tall as the line it is on - a one-line control with a chip in it is a little taller than a button
                  (two controls side by side are one size) - but never taller than a control of one line */}
               <ReqoreControlGroup fixed fill size={rest.size} style={VALUE_BUTTON_LINE_STYLE}>

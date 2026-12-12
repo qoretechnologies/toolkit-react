@@ -27,17 +27,21 @@ export type TTemplateNodeKind =
   | 'field'
   | 'template'
   | 'function'
-  | 'keyword';
+  | 'keyword'
+  /** One of the field's own choices (a yes / no, a fixed value): a word to pick, not a value from elsewhere. */
+  | 'choice';
 
 /** What a row says a node is, in words. A group says nothing: its members do. */
 export const TEMPLATE_NODE_KIND_LABELS: Record<TTemplateNodeKind, string | undefined> = {
   group: undefined,
+  // a choice is the field's own word: no tag says what it is
+  choice: undefined,
   ...DEFAULT_REQRAFT_LABELS.templateTree.kinds,
 };
 
 /** What a row says a node is, in the host's words (`setReqraftLabels`). */
 export const templateNodeKindLabel = (kind: TTemplateNodeKind): string | undefined =>
-  kind === 'group' ? undefined : reqraftLabels().templateTree.kinds[kind];
+  kind === 'group' || kind === 'choice' ? undefined : reqraftLabels().templateTree.kinds[kind];
 
 /** A catalogue row, as far as the tree reads it: a reqore dropdown item with a host's extras. */
 export interface ITemplateCatalogueRow {

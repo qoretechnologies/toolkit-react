@@ -355,6 +355,12 @@ export const isCompactBooleanOption = (schema: TQorusFormFieldSchema | undefined
  * field's condition at `null > null`, with no way to fill in its arguments
  * short of opening the row again for each of them.
  *
+ * And only an ANSWER does: a yes / no is true or false, a fixed choice is one
+ * of the choices. A yes / no is written in an input, so a change can be text
+ * still being typed - "ye" on the way to "yes" - and the row closing on it took
+ * the input away mid-word; a value that is none of the fixed choices is not an
+ * answer either.
+ *
  * @param isExpression the row now holds an expression (`is_expression`)
  */
 export const shouldAutoCollapseCompactOption = (
@@ -364,7 +370,9 @@ export const shouldAutoCollapseCompactOption = (
 ): boolean =>
   !isExpression &&
   !isOptionValueEmpty(value) &&
-  (isCompactBooleanOption(schema) || isFixedCompactAllowedValueOption(schema));
+  (isCompactBooleanOption(schema) ?
+    typeof value === 'boolean'
+  : isFixedCompactAllowedValueOption(schema) && !!findAllowedValueOption(value, schema));
 
 /**
  * Prefer the matching allowed_values entry's display_name (fallback `name`)

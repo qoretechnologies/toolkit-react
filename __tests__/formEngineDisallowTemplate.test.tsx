@@ -42,7 +42,7 @@ const renderForm = (disallowTemplate: boolean) =>
           compact
           name='action'
           allowTemplates
-          // a value to pick: with nothing to offer, the field has no "Use a value" button either way
+          // a value to pick: with nothing to offer, the field has no insert button either way
           stringTemplates={{ items: [{ label: 'Shop of the order', value: '$data:{shop}' }] } as never}
           value={{ connection: { type: 'string', value: 'shop-a' } } as never}
           options={pickOne(disallowTemplate)}
@@ -53,12 +53,12 @@ const renderForm = (disallowTemplate: boolean) =>
     </ReqoreUIProvider>
   );
 
-/** The field's way to a value from where it is: its "Use a value" button (it has no value tabs). */
+/** The field's way to a value from where it is: its insert button (it has no value tabs). */
 const valueButtons = (container: HTMLElement) =>
   [...container.querySelectorAll<HTMLElement>('.dynamic-value-button')];
 
 describe('a field the server disallows templates on', () => {
-  it('offers its "Use a value" button while templates are allowed', async () => {
+  it('offers its insert button while templates are allowed', async () => {
     const { container } = renderForm(false);
     await waitFor(() => expect(valueButtons(container).length).toBeGreaterThan(0));
   });

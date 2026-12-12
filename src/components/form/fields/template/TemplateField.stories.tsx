@@ -2628,16 +2628,19 @@ const PICK_A_CAPTURED_VALUE = {
   templateTooltip: 'Use a value an earlier step of the run captured',
 };
 
-/** The field's "Use a value" button: on a field that takes templates and no expression, its way into them. */
+/** The field's insert button: on a field that takes templates and no expression, its way into them. */
 const theValueButton = () => document.querySelector<HTMLElement>('.dynamic-value-button');
+/** The insert button's name: it is an icon, so its words are its name and its hover. */
+const nameOfButton = (button: HTMLElement | null) =>
+  button?.getAttribute('aria-label') ?? button?.querySelector('[aria-label]')?.getAttribute('aria-label');
 
 const playItsValueButton = async () => {
-  await waitFor(
-    () => expect(theValueButton()?.textContent).toContain(PICK_A_CAPTURED_VALUE.templateLabel),
-    { timeout: 10000 }
-  );
-  expect(theValueButton()?.textContent).not.toContain('Use a value');
-  // no tabs: the field's own control, and the button beside it
+  await waitFor(() => expect(nameOfButton(theValueButton())).toBe(PICK_A_CAPTURED_VALUE.templateLabel), {
+    timeout: 10000,
+  });
+  // an icon: no words drawn beside it
+  expect(theValueButton()?.textContent?.trim()).toBe('');
+  // no tabs: the field's own editor, and the button at its end
   expect(document.querySelector('.value-tab[data-tab]')).toBeNull();
   await userEvent.click(theValueButton()!);
   // the picker it opens is the field's values, and offers no expression: the field takes none
@@ -2645,7 +2648,7 @@ const playItsValueButton = async () => {
   expect(document.querySelector('.dynamic-value-write')).toBeNull();
 };
 
-export const ItsValueButtonSaysWhatItPicks: StoryObj<typeof meta> = {
+export const ItsInsertButtonSaysWhatItPicks: StoryObj<typeof meta> = {
   args: {
     component: auto,
     type: 'date',
@@ -2657,22 +2660,22 @@ export const ItsValueButtonSaysWhatItPicks: StoryObj<typeof meta> = {
     docs: {
       description: {
         story:
-          'Renders a date field that takes templates and no expression, whose way into its templates is in its own words: beside its date control is one button, "Pick a captured value" (not the page-wide "Use a value"). Clicking it opens the field\'s values, with no expression offered.',
+          'Renders a date field that takes templates and no expression, whose way into its templates is in its own words: at the end of its date control is the small insert button ({ }), named "Pick a captured value" (not the page-wide "Insert a value"). Clicking it opens the field\'s values, with no expression offered.',
       },
     },
   },
   play: playItsValueButton,
 };
 
-export const ItsValueButtonSaysWhatItPicksOnAPhone: StoryObj<typeof meta> = {
-  ...ItsValueButtonSaysWhatItPicks,
+export const ItsInsertButtonSaysWhatItPicksOnAPhone: StoryObj<typeof meta> = {
+  ...ItsInsertButtonSaysWhatItPicks,
   ...onAPhone,
   parameters: {
     ...onAPhone.parameters,
     docs: {
       description: {
         story:
-          'The same field on a phone (390 px): the date control and "Pick a captured value" inside the screen, the values open below them.',
+          'The same field on a phone (390 px): the date control and its insert button inside the screen, the values open below them.',
       },
     },
   },
@@ -2693,7 +2696,7 @@ export const ItsUseTemplateSaysWhatItPicks: StoryObj<typeof meta> = {
     docs: {
       description: {
         story:
-          'Renders a number field outside a form (no "Use a value" button) whose "Use template" is in its own words: its menu offers "Pick a captured value", with its own hover.',
+          'Renders a number field outside a form (no insert button) whose "Use template" is in its own words: its menu offers "Pick a captured value", with its own hover.',
       },
     },
   },
@@ -2710,9 +2713,9 @@ export const ItsUseTemplateSaysWhatItPicks: StoryObj<typeof meta> = {
   },
 };
 
-// --- "Use a value": one button beside every field's own control ---------------------------------------------------
+// --- Always an input: every field is one input, with a small insert button at its end --------------------------------
 
-/** A form's value field, as FormEngine draws one: its own control, and the one "Use a value" button. */
+/** A form's value field, as FormEngine draws one: one input, and the small insert button at its end. */
 const aValueField = {
   name: 'value',
   valueTabs: true,
@@ -2726,7 +2729,8 @@ const aValueField = {
   templates: recordTemplates as any,
 };
 
-/** Every field type a form draws, each with its own control and the same button. */
+/** Every field type a form draws: text, a whole number and a yes / no are one input; a date and fixed choices keep
+ *  their own control. Each has the same insert button at its end. */
 const EVERY_FIELD_TYPE = [
   { name: 'note', label: 'Text', type: 'string', value: 'SUP-1042' },
   { name: 'quantity', label: 'Whole number', type: 'int', value: 12 },
@@ -2779,47 +2783,122 @@ const openTheValueMenu = async (button: HTMLElement) => {
 const valueViewOf = (canvasElement: HTMLElement) =>
   canvasElement.querySelector('.value-field')?.getAttribute('data-view');
 
+/** The input of a field written as text, in the story's field `field`. */
+const inputIn = (field: string) =>
+  document.querySelector<HTMLElement>(`[data-field="${field}"] .value-tab-text [data-slate-editor]`);
+
 const playEveryFieldType = async () => {
   for (const { name } of EVERY_FIELD_TYPE) {
     await waitFor(() => expect(valueButtonIn(name), `${name}'s button`).toBeTruthy(), { timeout: 10000 });
-    expect(valueButtonIn(name)!.textContent).toContain('Use a value');
+    expect(nameOfButton(valueButtonIn(name)), `${name}'s button`).toBe('Insert a value');
+    expect(valueButtonIn(name)!.textContent?.trim(), `${name}'s button is its icon`).toBe('');
   }
+  // one input each, its value in it: a yes / no as its chip, no switch
+  await waitFor(() => expect(inputIn('active')?.textContent).toContain('Yes'));
+  expect(inputIn('note')?.textContent).toContain('SUP-1042');
+  expect(inputIn('quantity')?.textContent).toContain('12');
+  expect(document.querySelector('[data-field="active"] .reqore-checkbox')).toBeNull();
+  // fixed choices keep their own control
+  expect(inputIn('status')).toBeNull();
   // no tabs on any of them
   expect(document.querySelector('.value-tab[data-tab]')).toBeNull();
+  // every field is as wide as the others, its own control too: their insert buttons line up
+  const buttonsAt = EVERY_FIELD_TYPE.map(({ name }) => valueButtonIn(name)!.getBoundingClientRect().left);
+  expect(Math.max(...buttonsAt) - Math.min(...buttonsAt), `the buttons start at ${buttonsAt.join(', ')}`).toBeLessThanOrEqual(1);
 };
 
-export const UseAValueOnEveryFieldType: StoryObj<typeof meta> = {
+export const AlwaysAnInputOnEveryFieldType: StoryObj<typeof meta> = {
   render: () => <EveryFieldType />,
   parameters: {
     docs: {
       description: {
         story:
-          'Renders a form\'s value field of every type - text, a whole number, a yes / no, a date and fixed choices - each on its own control holding a plain value, with no tabs. Beside each is the same "Use a value" button.',
+          'Renders a form\'s value field of every type, each holding a plain value. Text, a whole number and a yes / no (Yes, as its chip) are each one input; the date and the fixed choices (open) keep their own control. Every field is as wide as the others, the same small insert button ({ }) at the end of each, and there are no tabs.',
       },
     },
   },
   play: playEveryFieldType,
 };
 
-export const UseAValueOnEveryFieldTypeOnAPhone: StoryObj<typeof meta> = {
-  ...UseAValueOnEveryFieldType,
+export const AlwaysAnInputOnEveryFieldTypeOnAPhone: StoryObj<typeof meta> = {
+  ...AlwaysAnInputOnEveryFieldType,
   ...onAPhone,
   parameters: {
     ...onAPhone.parameters,
     docs: {
       description: {
         story:
-          'The same fields on a phone (390 px): each control and its "Use a value" button fit the screen.',
+          'The same fields on a phone (390 px): each input and the insert button at its end fit the screen.',
       },
     },
   },
   play: async () => {
     await playEveryFieldType();
     for (const { name } of EVERY_FIELD_TYPE) {
-      expect(valueButtonIn(name)!.getBoundingClientRect().right, `${name}'s button`).toBeLessThanOrEqual(
-        PHONE_VIEWPORT.width
-      );
+      const button = valueButtonIn(name)!.getBoundingClientRect();
+      expect(button.right, `${name}'s button`).toBeLessThanOrEqual(PHONE_VIEWPORT.width);
+      const input = document.querySelector<HTMLElement>(`[data-field="${name}"] .value-tab-text`);
+      // at the input's end, on its line
+      if (input) expect(button.left, `${name}'s button after its input`).toBeGreaterThanOrEqual(input.getBoundingClientRect().right - 1);
     }
+  },
+};
+
+/** The rows of the open list, in order: what each is called. */
+const listRows = () =>
+  [...document.querySelectorAll<HTMLElement>('.template-picker .template-picker-row')].map(
+    (row) => row.getAttribute('data-label') ?? ''
+  );
+
+const playTheYesNoList = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+  const button = await waitFor(() => {
+    const found = canvasElement.querySelector<HTMLElement>('.dynamic-value-button');
+    expect(found).toBeTruthy();
+    return found!;
+  });
+  await waitFor(() =>
+    expect(canvasElement.querySelector('.value-tab-text [data-slate-editor]')?.textContent).toContain('Yes')
+  );
+  await openTheValueMenu(button);
+  // its Yes and No first, as words; then the values from where the field is; then the expression
+  await waitFor(() => expect(listRows().slice(0, 2)).toEqual(['Yes', 'No']));
+  for (const word of ['Yes', 'No']) {
+    const row = document.querySelector<HTMLElement>(`.template-picker-row[data-label="${word}"]`)!;
+    expect(row.textContent, `${word} says only its word: no kind tag`).not.toMatch(/Template|Field|Choice|Context/);
+  }
+  expect(listRows().length).toBeGreaterThan(2);
+  expect(document.querySelector('.dynamic-value-write')).toBeTruthy();
+};
+
+export const AlwaysAnInputYesNo: StoryObj<typeof meta> = {
+  args: { ...aValueField, type: 'bool', defaultType: 'bool', value: true },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders a yes / no holding true: it is one input showing Yes as its chip. Its insert button opens the input\'s list: Yes and No first, as plain words, then the values the field can use, then "Write an expression" and "Build it visually".',
+      },
+    },
+  },
+  play: playTheYesNoList,
+};
+
+export const AlwaysAnInputYesNoOnAPhone: StoryObj<typeof meta> = {
+  ...AlwaysAnInputYesNo,
+  ...onAPhone,
+  parameters: {
+    ...onAPhone.parameters,
+    docs: {
+      description: {
+        story: 'The same yes / no on a phone (390 px): the input, its button and its open list inside the screen.',
+      },
+    },
+  },
+  play: async (context) => {
+    await playTheYesNoList(context as any);
+    const popover = document.querySelector<HTMLElement>('.reqore-popover-content')!;
+    expect(popover.getBoundingClientRect().right).toBeLessThanOrEqual(PHONE_VIEWPORT.width + 0.5);
+    expect(popover.getBoundingClientRect().left).toBeGreaterThanOrEqual(-0.5);
   },
 };
 
@@ -2841,27 +2920,27 @@ const playTheMenuIsOpen = async ({ canvasElement }: { canvasElement: HTMLElement
   expect(document.querySelector<HTMLInputElement>('input.template-picker-search, .template-picker-search input')?.placeholder).toBe('Search values');
 };
 
-export const UseAValueMenu: StoryObj<typeof meta> = {
+export const AlwaysAnInputList: StoryObj<typeof meta> = {
   args: { ...aValueField, type: 'int', defaultType: 'int', value: 12 },
   parameters: {
     docs: {
       description: {
         story:
-          'Renders a whole number holding 12 and opens its "Use a value" button: the picker lists the values the field can use, each led by its readable name with its technical name after it, searched from one box, and below them "Write an expression" and "Build it visually".',
+          'Renders a whole number holding 12 and opens its insert button: the list the input opens shows the values the field can use, each led by its readable name with its technical name after it, searched from one box, and below them "Write an expression" and "Build it visually".',
       },
     },
   },
   play: playTheMenuIsOpen,
 };
 
-export const UseAValueMenuOnAPhone: StoryObj<typeof meta> = {
-  ...UseAValueMenu,
+export const AlwaysAnInputListOnAPhone: StoryObj<typeof meta> = {
+  ...AlwaysAnInputList,
   ...onAPhone,
   parameters: {
     ...onAPhone.parameters,
     docs: {
       description: {
-        story: 'The same menu on a phone (390 px): the values and the two expression items inside the screen.',
+        story: 'The same list on a phone (390 px): the values and the two expression items inside the screen.',
       },
     },
   },
@@ -2873,13 +2952,13 @@ export const UseAValueMenuOnAPhone: StoryObj<typeof meta> = {
   },
 };
 
-export const UseAValuePicksAValue: StoryObj<typeof meta> = {
+export const AlwaysAnInputPicksAValueIntoADate: StoryObj<typeof meta> = {
   args: { ...aValueField, type: 'date', defaultType: 'date', value: '2026-06-30T12:00:00Z' },
   parameters: {
     docs: {
       description: {
         story:
-          'Renders a date field and picks the row\'s field pos from its "Use a value" button: the field holds the template at once, shown as its chip (a date control cannot show a template), and the menu now also offers "Type a plain value".',
+          'Renders a date field and picks the row\'s field pos from its insert button: the field holds the template at once, shown as its chip (a date control cannot show a template), and the button\'s list now also offers "Type a plain value".',
       },
     },
   },
@@ -2899,16 +2978,16 @@ export const UseAValuePicksAValue: StoryObj<typeof meta> = {
   },
 };
 
-export const UseAValueWritesAnExpressionAndGoesBack: StoryObj<typeof meta> = {
+export const AlwaysAnInputWritesAnExpressionAndGoesBack: StoryObj<typeof meta> = {
   args: { ...aValueField, type: 'int', defaultType: 'int', value: 12 },
   parameters: {
     docs: {
       description: {
         story:
-          'Renders a whole number holding 12, chooses "Write an expression" and then "Build it visually" from its "Use a value" menu: the value is shown as the expression built from it. "Type a plain value" takes the field back to its own control, holding 12.',
+          'Renders a whole number holding 12, chooses "Write an expression" and then "Build it visually" from the end of its list: the value is shown as the expression built from it. "Type a plain value" takes the field back to its input, holding 12.',
       },
     },
-    // Interaction-only: `UseAValueExpression` pictures the field holding an expression.
+    // Interaction-only: `AlwaysAnInputExpression` pictures the field holding an expression.
     qlip: { skip: true },
   },
   play: async ({ canvasElement }) => {
@@ -2945,7 +3024,7 @@ const playTheExpressionMenu = async ({ canvasElement }: { canvasElement: HTMLEle
   await waitFor(() => expect(document.querySelector('.dynamic-value-plain')?.textContent).toContain('Type a plain value'));
 };
 
-export const UseAValueExpression: StoryObj<typeof meta> = {
+export const AlwaysAnInputExpression: StoryObj<typeof meta> = {
   args: {
     ...aValueField,
     type: 'int',
@@ -2963,21 +3042,21 @@ export const UseAValueExpression: StoryObj<typeof meta> = {
     docs: {
       description: {
         story:
-          'Renders a whole number holding the expression pos + 1: it opens as expression text, with its "Use a value" button beside it. The open menu offers the values, "Write an expression", "Build it visually" and "Type a plain value".',
+          'Renders a whole number holding the expression pos + 1: it opens as expression text, with its insert button at its end. The open list offers the values, "Write an expression", "Build it visually" and "Type a plain value".',
       },
     },
   },
   play: playTheExpressionMenu,
 };
 
-export const UseAValueExpressionOnAPhone: StoryObj<typeof meta> = {
-  ...UseAValueExpression,
+export const AlwaysAnInputExpressionOnAPhone: StoryObj<typeof meta> = {
+  ...AlwaysAnInputExpression,
   ...onAPhone,
   parameters: {
     ...onAPhone.parameters,
     docs: {
       description: {
-        story: 'The same expression on a phone (390 px): the text and the "Use a value" button inside the screen.',
+        story: 'The same expression on a phone (390 px): the text and the insert button inside the screen.',
       },
     },
   },
@@ -2988,7 +3067,7 @@ export const UseAValueExpressionOnAPhone: StoryObj<typeof meta> = {
   },
 };
 
-export const UseAValueOnATemplateOnlyField: StoryObj<typeof meta> = {
+export const AlwaysAnInputOnATemplateOnlyDate: StoryObj<typeof meta> = {
   args: {
     ...aValueField,
     type: 'date',
@@ -3001,7 +3080,7 @@ export const UseAValueOnATemplateOnlyField: StoryObj<typeof meta> = {
     docs: {
       description: {
         story:
-          'Renders a date field that takes templates and no expression, holding the field pos: it shows the template as its chip. Its "Use a value" menu offers the values and "Type a plain value", no expression; choosing "Type a plain value" empties it back to its date control.',
+          'Renders a date field that takes templates and no expression, holding the field pos: it shows the template as its chip. Its insert button\'s list offers the values and "Type a plain value", no expression; choosing "Type a plain value" empties it back to its date control.',
       },
     },
   },
@@ -3038,13 +3117,13 @@ const NarrowAndWide = (args: any) => {
   );
 };
 
-export const UseAValueInANarrowBox: StoryObj<typeof meta> = {
+export const AlwaysAnInputInANarrowBox: StoryObj<typeof meta> = {
   render: (args) => <NarrowAndWide {...args} />,
   parameters: {
     docs: {
       description: {
         story:
-          'Renders the same text field holding "SUP-" and the field pos in a 320 px box and a 720 px box. In the narrow box the "Use a value" button goes under the text, and neither leaves the box; in the wide one they sit side by side, the button as tall as the text with its chip.',
+          'Renders the same text field holding "SUP-" and the field pos in a 320 px box and a 720 px box. In both the insert button sits at the end of the input, on its line and as tall as the text with its chip; in the narrow box the input shrinks and neither leaves the box.',
       },
     },
   },
@@ -3061,7 +3140,8 @@ export const UseAValueInANarrowBox: StoryObj<typeof meta> = {
     const narrow = parts(320);
     expect(narrow.button!.right, 'the button inside the narrow box').toBeLessThanOrEqual(narrow.box.right + 0.5);
     expect(narrow.text!.right, 'the text inside the narrow box').toBeLessThanOrEqual(narrow.box.right + 0.5);
-    expect(narrow.button!.top, 'the button under the text').toBeGreaterThanOrEqual(narrow.text!.bottom - 1);
+    expect(Math.abs(narrow.button!.top - narrow.text!.top), 'at the end of the input in the narrow box').toBeLessThan(8);
+    expect(narrow.button!.left, 'after the input').toBeGreaterThanOrEqual(narrow.text!.right - 1);
     const wide = parts(720);
     expect(Math.abs(wide.button!.top - wide.text!.top), 'side by side in the wide box').toBeLessThan(8);
     // beside a text with a chip in it (a little taller than a button), one height: two controls side by side are one size
