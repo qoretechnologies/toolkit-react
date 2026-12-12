@@ -1684,6 +1684,8 @@ export interface IFormEngineProps extends Omit<IReqoreCollectionProps, 'onChange
 const STRECHABLE_TYPES = new Set<TQorusType>(['tool-catalog' as TQorusType]);
 /** How faded reqore draws a panel's title icon. */
 const PANEL_TITLE_ICON_ALPHA = 0.7;
+/** How many told changes a form remembers (`toldChanges`): far more than can wait in React's queue at once. */
+const TOLD_CHANGES_KEPT = 500;
 /** No rows: one array, so a form with none hands its rows the same one every render. */
 const NO_OPTION_NAMES: string[] = [];
 
@@ -2597,7 +2599,13 @@ const FormEngineImpl = ({
      React runs a pending updater during the next render, so a host's setState called there came from this form's
      render ("Cannot update a component while rendering a different component"), and the host's update landed out of
      order. The updater only records what the change is to tell, under the change's own number, so a second run of
-     the same updater (StrictMode) replaces it rather than adding to it; it is told after the commit that holds it. */
+     the same updater (StrictMode) replaces it rather than adding to it; it is told after the commit that holds it.
+
+     And it is told ONCE. React runs an updater again for as long as its update waits in the queue behind one of a
+     lower priority (a context listener's update is one), on every render until that one is done - and the row the
+     change closed is closed in this effect, so each telling made another render, which ran the updater again: a pick
+     that closed its row closed it again and told the host again, until React gave up ("Maximum update depth
+     exceeded"; a datasource picked in a drawer whose list arrived late). */
   const changeReports = useRef(
     new Map<
       number,
@@ -2605,13 +2613,22 @@ const FormEngineImpl = ({
     >()
   );
   const changeCount = useRef(0);
+  /** The changes already told, by number (the last few hundred: an updater runs again only while it waits). */
+  const toldChanges = useRef(new Set<number>());
   useLayoutEffect(() => {
     if (!changeReports.current.size) {
       return;
     }
-    const reports = Array.from(changeReports.current.values());
+    const reports = Array.from(changeReports.current.entries());
     changeReports.current.clear();
-    for (const { optionName, val, fields, changesDependents, closesRow } of reports) {
+    for (const [change, { optionName, val, fields, changesDependents, closesRow }] of reports) {
+      if (toldChanges.current.has(change)) {
+        continue;
+      }
+      toldChanges.current.add(change);
+      if (toldChanges.current.size > TOLD_CHANGES_KEPT) {
+        toldChanges.current.delete(toldChanges.current.values().next().value as number);
+      }
       if (changesDependents) {
         onDependableOptionChange?.(optionName, val, fields, options);
       }
@@ -2619,7 +2636,10 @@ const FormEngineImpl = ({
       if (closesRow) {
         // a pick that closes the row is leaving it, as Done is (`rowHold`)
         rowClosed(optionName);
-        setExpandedOptions((prev) => prev.filter((name) => name !== optionName));
+        // a row already closed is left as it is: a new list is a render for nothing
+        setExpandedOptions((prev) =>
+          prev.includes(optionName) ? prev.filter((name) => name !== optionName) : prev
+        );
       }
     }
   });
