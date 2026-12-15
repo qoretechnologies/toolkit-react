@@ -193,8 +193,9 @@ export const DEFAULT_EXPRESSION_LABELS: IExpressionLabels = {
   selectOperation: 'Select operation',
   wrap: 'Wrap',
   wrapTooltip: 'Put this expression inside another one',
-  unwrap: 'Remove',
-  unwrapTooltip: 'Remove this expression and keep what is inside it',
+  // the inverse of Wrap, beside it: Remove would read as the delete next to it, which takes the inside too
+  unwrap: 'Unwrap',
+  unwrapTooltip: 'Take this expression away and keep what is inside it',
   removeExpressionTooltip: 'Remove this expression and everything inside it',
   explain: 'Explain',
   explainTooltip: 'Show explanation of this expression',
