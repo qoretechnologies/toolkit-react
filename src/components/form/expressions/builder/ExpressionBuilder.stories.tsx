@@ -1716,6 +1716,8 @@ export const ExpressionCanBeUnwrapped: Story = {
     await sleep(500);
     // The card's actions are ReQore *floating* actions, so they are portalled out
     // of the canvas — this one lookup stays document-scoped on purpose.
+    // It is named apart from the delete beside it, which takes the inside away too.
+    await waitFor(() => expect(document.querySelector('.expression-unwrap')?.textContent).toContain('Unwrap'));
     await clickSelector('.expression-unwrap');
 
     await waitFor(() => expect(expressionCount(args.canvasElement)).toBe(1), { timeout: 10000 });
