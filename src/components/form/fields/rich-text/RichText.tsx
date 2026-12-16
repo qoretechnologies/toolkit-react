@@ -8,12 +8,26 @@ import { IReqoreFormTemplates } from '@qoretechnologies/reqore/dist/components/T
 import { IReqoreTagProps } from '@qoretechnologies/reqore/dist/components/Tag';
 import { IQorusAllowedValue } from '@qoretechnologies/ts-toolkit';
 import { isEqual } from 'lodash';
-import { FocusEvent, KeyboardEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  FocusEvent,
+  KeyboardEvent,
+  memo,
+  MutableRefObject,
+  ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useDebounce } from 'react-use';
-import { Editor, Path } from 'slate';
+import { Editor, Path, Transforms } from 'slate';
 import { ReactEditor } from 'slate-react';
 import { caretBoxAt } from '../../../smartEditor/caretBox';
+import { RowOpenPickerContext } from '../../engine/rowOpenPicker';
 import { useEmittedValues } from '../emittedValues';
+import { LongStringFormField } from '../long-string/LongString';
 import { usePendingEdit } from '../pendingEdit';
 import { descriptionTooltip, useDescriptionTooltips } from '../../../../helpers/descriptionTooltip';
 import { useTypeLabel, useTypeSentenceForm } from '../../typeSentenceForm';
@@ -41,10 +55,9 @@ import {
   templateTooltip,
   TTemplateMeta,
 } from '../../../../helpers/templates';
-import { TEMPLATE_BROWSE_LIST_PROPS } from './useTemplateTags';
+import { useTemplateBrowseListProps } from './useTemplateTags';
 import { CompletionMenu } from '../../../smartEditor/CompletionMenu';
 import { defaultSlateConverter } from '../../../smartEditor/helpers';
-import { NO_VALUE_DESCRIPTION } from '../../../../helpers/noDescription';
 import {
   hostSaysOf,
   referenceStanding,
@@ -59,6 +72,7 @@ import {
   unlistedContextMessage,
 } from '../../../smartEditor/templateCompletions';
 import {
+  ITemplateNode,
   openLoneGroup,
   referenceNamesNothing,
   templateNodeFor,
@@ -76,7 +90,7 @@ import { useTabCameIn } from '../../../smartEditor/useTabCameIn';
 
 /** What opens the field's template list as it is typed: a template begins with `$`. */
 /* A `$` asks for templates; a `:` or `.` in a reference being written goes on to what is in its context, state or
-   record (qorus#646): asked anywhere else, nothing is offered (`offerTemplates`). */
+   record: asked anywhere else, nothing is offered (`offerTemplates`). */
 const TEMPLATE_TRIGGERS = new Set(['$', ':', '.']);
 
 /* What the list says where a context is written that nothing is listed in. One function for the editor's life:
@@ -108,7 +122,7 @@ export interface IRichTextFormFieldProps extends Omit<
   allowTemplates?: boolean;
   templates?: IReqoreFormTemplates;
   /**
-   * The field's template catalogue, as Qorus gives it for the field's context (qorus#646: REST
+   * The field's template catalogue, as Qorus gives it for the field's context (REST
    * `getTemplateCatalogue`): the template contexts the field can use, each with its keys and whether it can be used
    * whole. Offered as the "Template contexts" group of `templates`, in the picker and as it is typed.
    */
@@ -129,6 +143,13 @@ export interface IRichTextFormFieldProps extends Omit<
   valueFormat?: 'richtext' | 'text';
   /** With `valueFormat: 'text'`: the value holds one line, so Enter adds none. */
   singleLine?: boolean;
+  /**
+   * The value is a secret (the field schema's `sensitive`). One line of text is then typed into a masked box with a
+   * button that shows it and hides it again (`LongStringFormField`'s), not into this editor: a chip would show a
+   * reference, and every character typed would be read on a shared screen. A template reference is still typed
+   * as text there.
+   */
+  sensitive?: boolean;
   /**
    * The choices the field offers, when it offers any. A value that IS one of
    * them — the whole string, as picked from the field's suggestions, or a
@@ -165,6 +186,17 @@ export interface IRichTextFormFieldProps extends Omit<
    * offered whole ("Use") as well as opened in the template picker. See `ITemplateTreeOptions.wholeRecords`.
    */
   wholeRecords?: boolean;
+  /**
+   * What the list the field opens offers after its rows: a form field's "Write an expression" and "Build it
+   * visually", given the way to put the list away. The field's own choices come first, its values after them,
+   * and these last.
+   */
+  afterPicker?: (close: () => void) => ReactNode;
+  /**
+   * Set to what opens the field's list at the end of its text, for a control beside the field to open it (a form
+   * field's insert button): the same list a click in the text opens. Null while nothing can be listed.
+   */
+  openPickerRef?: MutableRefObject<(() => void) | null>;
 }
 
 /**
@@ -219,7 +251,7 @@ const chipValuesOf = (nodes?: ReadonlyArray<{ children?: ReadonlyArray<Record<st
     )
   );
 
-export const RichTextFormField = memo(({
+const RichTextEditorField = memo(({
   value,
   onChange,
   allowTemplates,
@@ -232,6 +264,11 @@ export const RichTextFormField = memo(({
   allowed_values,
   choiceChip,
   wholeRecords,
+  afterPicker,
+  openPickerRef,
+  // drawn by the masked box (`RichTextFormField` below), never by the editor; kept off its DOM
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  sensitive: _sensitive,
   ...rest
 }: IRichTextFormFieldProps) => {
   const isText = valueFormat === 'text';
@@ -292,7 +329,7 @@ export const RichTextFormField = memo(({
   const emitted = useEmittedValues<unknown>(isEqual);
 
   /* The edit the debounce below has yet to send. The field can go away before it fires - a value's tab
-     switched, a row closed, right after a pick - and the edit went with it (qorus#646): a read-first row's
+     switched, a row closed, right after a pick - and the edit went with it: a read-first row's
      Done sends it before the row closes, Cancel and Escape drop it, and any other way out sends it (see
      `usePendingEdit`). */
   type TEdit = string | IReqoreRichTextEditorProps['value'];
@@ -348,7 +385,7 @@ export const RichTextFormField = memo(({
      (`templateToken`), or — for a reference neither grammar matches, a DPQL `@create` say — the catalogue
      that NAMES it. Both can arrive AFTER the first render: the catalogue is fetched, and the effect above
      rebuilds the document only when the stored string changes. So a preset reference the catalogue had not
-     yet named stayed raw text until the author re-picked it (qorus#646). Re-chip the string in hand when
+     yet named stayed raw text until the author re-picked it. Re-chip the string in hand when
      what recognises its references changes — text mode only, and only when a chip is actually gained or
      lost, so a document being edited is left exactly as it is while nothing new is recognised. A choice
      chip is the choices' to draw (see above), so a document that is one is left alone. */
@@ -493,7 +530,7 @@ export const RichTextFormField = memo(({
     (rest as { disabled?: boolean }).disabled
   );
 
-  /* The field's templates, in one picker (qorus#646, David's decisions): browsed as they nest - a click, a tap or
+  /* The field's templates, in one picker: browsed as they nest - a click, a tap or
      Tab into the text opens it at the caret, a click on a chip opens it at the chip's group to replace it - and
      reached by what is typed after a `$`, in the rows the same popover shows then (a group's row opens the picker
      at its members). */
@@ -521,16 +558,57 @@ export const RichTextFormField = memo(({
       : [],
     [allowTemplates, readOnly, templates, templateCatalogue, wholeRecords, treeWords]
   );
+  /* The field's own choices (a yes / no, fixed values) lead the list it opens, each a row of its own, in the words
+     it is picked by; picked, one replaces what the field holds (`pickChoice`). Its values from elsewhere follow,
+     each written into the text where the caret is. */
+  const choiceRoots = useMemo<ITemplateNode[]>(
+    () =>
+      readOnly || !allowed_values?.length ?
+        []
+      : allowed_values.map((choice, index) => {
+          const value = choiceValue(choice);
+          const label = String(choice.display_name ?? value);
+          const said = choice.short_desc ?? choice.desc;
+          // a choice drawn by its picture (a language's logo) keeps it in its row
+          const image = (choice as { image?: string }).image;
+          return {
+            id: `choice-${index}`,
+            label,
+            value,
+            kind: 'choice' as const,
+            description: said && said !== label ? said : undefined,
+            ...(image ? { row: { metadata: { image } } } : {}),
+            trail: [],
+            trailIds: [],
+          };
+        }),
+    [
+      readOnly,
+      JSON.stringify(
+        allowed_values?.map((choice) => [
+          choice.value,
+          choice.display_name,
+          choice.short_desc,
+          choice.desc,
+          (choice as { image?: string }).image,
+        ])
+      ),
+    ]
+  );
   const pickerRoots = useMemo(
-    () => openLoneGroup(withTemplateContexts(templateRootsKept, wholeRecords)),
-    [templateRootsKept, wholeRecords, treeWords]
+    () =>
+      choiceRoots.length ?
+        // beside the choices a lone group of values stays a group: its members would push the choices away
+        [...choiceRoots, ...withTemplateContexts(templateRootsKept, wholeRecords)]
+      : openLoneGroup(withTemplateContexts(templateRootsKept, wholeRecords)),
+    [choiceRoots, templateRootsKept, wholeRecords, treeWords]
   );
   const completionMenuId = useMemo(() => `completion-menu-text-${++textCompletionMenuCounter}`, []);
   // a template's type named in its row by the catalogue the surrounding form has, never its code
   const typeLabel = useTypeLabel();
   /* The text as the field reads it: its whole references chips (`templateTextToNodes`), for a reference typed out
      to be drawn as its chip when the field is left, or Enter or Tab takes it - as a picked one is, and as the DPQL
-     editor draws one (qorus#646, David: `$static:order.id` stayed text). One that names nothing the field is given
+     editor draws one (`$static:order.id` stayed text). One that names nothing the field is given
      stays text. */
   const typedConverter = useMemo<ISlateConverter>(
     () => ({
@@ -550,7 +628,7 @@ export const RichTextFormField = memo(({
       if (!typed) return [];
       const rows = templateSearchItems(templateRoots, typed, typeLabel, wholeRecords);
       /* a context written that nothing is listed in: the list says what to write next above Browse all
-         templates, which puts a working reference in its place (`noteAt`; qorus#646, David's review) */
+         templates, which puts a working reference in its place (`noteAt`) */
       return [...rows, browseAllTemplatesItem()];
     },
     [templateRoots, typeLabel, wholeRecords]
@@ -587,7 +665,8 @@ export const RichTextFormField = memo(({
   const browseAtPageCaret = useCallback(
     (target: EventTarget | null) => {
       const editor = editorRef.current;
-      if (!templateRoots.length || readOnly || !editor) return;
+      // a field with nothing but its own choices opens them too
+      if (!pickerRoots.length || readOnly || !editor) return;
       try {
         const root = ReactEditor.toDOMNode(editor, editor);
         if (!(target instanceof Node) || !root.contains(target)) return;
@@ -602,8 +681,8 @@ export const RichTextFormField = memo(({
         // in an empty text the arrows have nowhere else to go: they move through the picker
         const empty = !defaultSlateConverter.fromSlateNodes(editor.children as any).trim();
         /* A reference being written at the caret is completed where it is: what is listed of it, what to write
-           next and Browse all templates, to put a working one in its place - not the picker's top (qorus#646,
-           David's review: a click at the end of `$dynamic:` showed the picker's top silently). */
+           next and Browse all templates, to put a working one in its place - not the picker's top (a click
+           at the end of `$dynamic:` showed the picker's top silently). */
         // what is typed in the text the caret is in: a chip before it is a value, not a reference being written
         const leaf = Editor.leaf(editor as unknown as Editor, caret.anchor)[0] as { text?: string };
         const textBefore = (leaf.text ?? '').slice(0, caret.anchor.offset);
@@ -611,18 +690,25 @@ export const RichTextFormField = memo(({
           openAtCaret(editor as any, caret.anchor, { left: at.left, bottom: at.bottom, top: at.top });
           return;
         }
-        openBrowse(editor as any, { rect: { left: at.left, bottom: at.bottom, top: at.top }, caret: caret.anchor, arrows: empty });
+        // a field holding one of its choices opens its list at that choice
+        const held = choiceValueOfNodes(editor.children);
+        openBrowse(editor as any, {
+          rect: { left: at.left, bottom: at.bottom, top: at.top },
+          caret: caret.anchor,
+          arrows: empty,
+          ...(held !== undefined ? { selectedValue: String(held) } : {}),
+        });
       } catch {
         // the editor is not drawn, or the page's caret is not in it: nothing opens
       }
     },
-    [templateRoots, readOnly, openBrowse, openAtCaret]
+    [pickerRoots, readOnly, openBrowse, openAtCaret]
   );
 
   /* A click on a template chip the catalogue lists opens the picker at the chip's group, its row the keyboard's,
      and the pick takes its place; a second click puts it away. */
   /* A text emptied where the author is writing (cleared, or its last character deleted) offers what an empty text
-     offers: the picker at its top, as a click in it opens it (Foxhoundn on qlip #425; David: the picker offers
+     offers: the picker at its top, as a click in it opens it (the picker offers
      every completion in every state). */
   const writtenRef = useRef<string>();
   // the value the text is drawn with (`formattedValue`, below)
@@ -645,7 +731,7 @@ export const RichTextFormField = memo(({
     }
     writtenRef.current = text;
     const editor = editorRef.current;
-    if (!before?.trim() || text.trim() || !templateRoots.length || readOnly || !editor) return;
+    if (!before?.trim() || text.trim() || !pickerRoots.length || readOnly || !editor) return;
     try {
       if (!ReactEditor.isFocused(editor)) return;
       const start = Editor.start(editor as unknown as Editor, []);
@@ -704,6 +790,8 @@ export const RichTextFormField = memo(({
       if (tag.metadata?.allowedValue) {
         return {
           icon: 'ListCheck',
+          // a choice drawn by its picture (a language's logo) is drawn by it here too
+          ...(tag.metadata?.image ? { leftIconProps: { image: tag.metadata.image } } : {}),
           label: tag.label ?? tagValue,
           tooltip: tag.metadata?.description,
           /* The editor hands the document's own node here, so the chip is
@@ -724,7 +812,7 @@ export const RichTextFormField = memo(({
           // a reference nothing names says so; one the host knows wears its name (`referenceStanding`)
           const standing = referenceStanding(naming, tagValue, referenceNames);
           const unlisted =
-            standing.unlisted ? unlistedReferenceChipProps(referenceNames) : undefined;
+            standing.unlisted ? unlistedReferenceChipProps(referenceNames, standing) : undefined;
           return {
             icon: 'ExchangeDollarLine',
             leftIconProps: { image: metadata?.image },
@@ -741,7 +829,14 @@ export const RichTextFormField = memo(({
             // The same chip the read summary (`TemplateText`) and the read-only tag draw.
             ...REFERENCE_CHIP_PROPS,
             ...getTemplateTagStyle(metadata),
-            ...(unlisted ? { intent: unlisted.intent, className: unlisted.className } : {}),
+            ...(unlisted ?
+              {
+                intent: unlisted.intent,
+                rightIcon: unlisted.rightIcon,
+                rightIconProps: unlisted.rightIconProps,
+                className: unlisted.className,
+              }
+            : {}),
             // a click opens the picker at its group, to replace it
             ...templateChipClick(tag),
           };
@@ -766,12 +861,15 @@ export const RichTextFormField = memo(({
              field's help and in the picker row for an unlabelled value. */
           /* Drawn, as the picker row draws the same string (`descriptionTooltip`):
              left raw, it printed the punctuation the row does not. */
-            // what the value is, or why nothing says so (qorus#646)
+            // what the value is, or why nothing says so
             tooltip:
               listed ?
                 // its whole path heads the card, as every view's hover of a listed template says it
                 templateTooltip(naming, tagValue, descriptions, getTypeSentenceForm)
-              : descriptionTooltip(descriptionByValue[tagValue] || NO_VALUE_DESCRIPTION, descriptions),
+              : descriptionTooltip(
+                  descriptionByValue[tagValue] || treeWords.noValueDescription,
+                  descriptions
+                ),
             // The same chip the read summary and the read-only tag draw.
             ...REFERENCE_CHIP_PROPS,
             ...getTemplateTagStyle(tag.metadata),
@@ -792,6 +890,8 @@ export const RichTextFormField = memo(({
         chipBehavior.click,
         openChoiceChip,
         templateChipClick,
+        // what a hover says is in the host's words: drawn again in others
+        treeWords,
       ]
     );
 
@@ -848,11 +948,100 @@ export const RichTextFormField = memo(({
   drawnRef.current = formattedValue;
 
 
+  /* One of the field's own choices picked in its list: the field holds that choice, drawn as its chip, whatever it
+     held before (a choice is a whole value, not a word written into the text). */
+  /* A choice picked is the answer, and it is sent at once, as a select sends its pick: not after the pause that
+     waits for typing to stop. A form that closes a row on its answer closes it on the pick (a read-first row's
+     yes / no and fixed choices), and the fields that depend on it are asked for at once. */
+  const pickChoice = useCallback(
+    (node: ITemplateNode) => {
+      const choice = allowed_values?.find((one) => choiceValue(one) === node.value);
+      if (!choice) return;
+      const nodes = choiceToNodes(choice);
+      const next = (isText ? choiceValue(choice) : emittedFormOf(nodes)) as TEdit;
+      if (isText) lastTextRef.current = choiceValue(choice);
+      setLocalValue(nodes);
+      pendingEdit.release();
+      emitted.record(next);
+      onChange?.(next);
+    },
+    [choiceKey, isText, onChange]
+  );
+
+  /* The list a click in the text opens, opened at the end of the text, the caret put there for a value picked to
+     go in: what a control beside the field (a form field's insert button) and a row opened into the field open. */
+  const openTheListAtTheEnd = useCallback(() => {
+    const openNow = (waited: number) => {
+      const editor = editorRef.current;
+      if (!editor) return;
+      /* An editor still applying edits (a row just opened, its value drawn) is not focused at once: slate-react puts
+         the focus off to a timer, which outlived a row closed right after - a pick closes it - and threw on an editor
+         no longer on the page. Its edits are applied before the task ends, so the list opens once they are. */
+      if (editor.operations.length && waited < 3) {
+        void Promise.resolve().then(() => openNow(waited + 1));
+        return;
+      }
+      try {
+        const end = Editor.end(editor as unknown as Editor, []);
+        ReactEditor.focus(editor as unknown as ReactEditor);
+        Transforms.select(editor as unknown as Editor, end);
+        // a field holding one of its choices opens its list at that choice
+        const held = choiceValueOfNodes(editor.children);
+        openBrowse(editor as any, {
+          rect: caretBoxAt(editor, end),
+          caret: end,
+          arrows: true,
+          ...(held !== undefined ? { selectedValue: String(held) } : {}),
+        });
+      } catch {
+        // the editor is not drawn: nothing opens
+      }
+    };
+    openNow(0);
+  }, [openBrowse]);
+
+  /* ArrowDown opens the list of a field with choices, as it opens a select's (the field says it has one,
+     `aria-haspopup`): in a one-line field, where the key moves nothing, and in a longer text with Alt, where ArrowDown
+     moves the caret down a line. Once the list is open its keys are its own. */
+  const handleKeysWithList = useCallback(
+    (event: KeyboardEvent<HTMLTextAreaElement>): void => {
+      if (
+        event.key === 'ArrowDown' &&
+        choiceRoots.length &&
+        !readOnly &&
+        (singleLine || event.altKey) &&
+        !autocompleteRef.current.isOpen
+      ) {
+        event.preventDefault();
+        openTheListAtTheEnd();
+        return;
+      }
+      handleKeyDown(event);
+    },
+    [choiceRoots.length, readOnly, singleLine, openTheListAtTheEnd, handleKeyDown]
+  );
+  useEffect(() => {
+    if (!openPickerRef) return undefined;
+    openPickerRef.current = pickerRoots.length && !readOnly ? openTheListAtTheEnd : null;
+    return () => {
+      openPickerRef.current = null;
+    };
+  }, [openPickerRef, pickerRoots, readOnly, openTheListAtTheEnd]);
+  /* A compact row the author opened into a field with choices asks it to show them (`RowOpenPickerContext`), as it
+     asks a select: the row opened, so the list is open, not a closed input reprinting the value the row had shown. A
+     rising edge: closing the list again does not fight it. */
+  const rowAsksForTheChoices = useContext(RowOpenPickerContext);
+  useEffect(() => {
+    if (rowAsksForTheChoices && choiceRoots.length && !readOnly) openTheListAtTheEnd();
+  }, [rowAsksForTheChoices]);
+
   /* Everything the caller passed, minus its own `tags` — see the prop's doc
      above: on a form field that name means the chips to show, while the
      editor's `tags` is the template catalogue this component computes. */
   const editorProps = { ...rest };
   delete (editorProps as { tags?: unknown }).tags;
+  // the template list's color in the look in force: neutral in the calm one
+  const browseListProps = useTemplateBrowseListProps();
 
   return (
     <>
@@ -882,17 +1071,20 @@ export const RichTextFormField = memo(({
       {...(editorProps as Omit<typeof editorProps, 'tags'>)}
       tagsListProps={{
         useTargetWidth: true,
-        ...TEMPLATE_BROWSE_LIST_PROPS,
+        ...browseListProps,
         ...(rest.tagsListProps || {}),
       }}
       getTagProps={handleGetTagProps}
       // what is typed after a `$` is completed in the list at the caret: a screen reader is told it completes
       aria-autocomplete='list'
+      /* a field with choices is a picker too: it says it has a list, so a row opened into it opens the list
+         (`isClosedPickerTrigger`), and a screen reader knows there is one to open */
+      aria-haspopup={choiceRoots.length && !readOnly ? 'listbox' : undefined}
       aria-expanded={autocomplete.isOpen}
       aria-controls={completionMenuId}
       panelProps={{ fluid: true, ...rest.panelProps, style: { minWidth: '150px', ...rest.panelProps?.style } }}
       readOnly={readOnly}
-      onKeyDown={handleKeyDown}
+      onKeyDown={handleKeysWithList}
       onBlur={handleBlur}
       /* A form field carries no document toolbar. Styling was already off, so
          the bar held only undo and redo — drawn by Reqore as a panel as wide as
@@ -906,8 +1098,59 @@ export const RichTextFormField = memo(({
       id={completionMenuId}
       // the picker offers what typing offers: the template contexts too, each taken whole or gone into
       templateRoots={pickerRoots}
+      onPickChoice={pickChoice}
+      afterPicker={afterPicker}
       onSelect={(item) => editorRef.current && autocomplete.onItemSelect(item, editorRef.current as any)}
     />
     </>
   );
+});
+
+/** What the masked box of a secret takes from the props the rich-text field was given. */
+const secretBoxProps = ({
+  id,
+  className,
+  placeholder,
+  intent,
+  disabled,
+  readOnly,
+  size,
+  autoFocus,
+  onFocus,
+  onBlur,
+  ...rest
+}: IRichTextFormFieldProps) => ({
+  id,
+  className,
+  placeholder,
+  intent,
+  disabled,
+  readOnly,
+  size,
+  autoFocus,
+  onFocus,
+  onBlur,
+  'aria-label': (rest as { 'aria-label'?: string })['aria-label'],
+});
+
+/**
+ * A form field's text, with each template reference in it drawn as a chip — or, for a secret of one line, the
+ * masked box every secret is typed into (`sensitive`).
+ */
+export const RichTextFormField = memo((props: IRichTextFormFieldProps) => {
+  const { sensitive, valueFormat, singleLine, value, onChange } = props;
+  if (sensitive && valueFormat === 'text' && singleLine) {
+    return (
+      <LongStringFormField
+        {...(secretBoxProps(props) as Record<string, unknown>)}
+        type='string'
+        sensitive
+        // every key is passed on at once, as this editor does: a form submitted by Enter sees the last one
+        debounceMs={0}
+        value={typeof value === 'string' ? value : ''}
+        onChange={(next) => onChange?.(next)}
+      />
+    );
+  }
+  return <RichTextEditorField {...props} />;
 });

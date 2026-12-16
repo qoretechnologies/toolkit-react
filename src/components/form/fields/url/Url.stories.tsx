@@ -95,3 +95,24 @@ export const KeepsSeparatorInsideAddress: Story = {
     ).toBeInTheDocument();
   },
 };
+
+export const NamedProtocolPicker: Story = {
+  args: { selectorProps: { placeholder: 'Choose a scheme', hideItemCount: true } },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The protocol picker names the choice and hides its count. Picking a scheme and typing an address produces the complete URL.',
+      },
+    },
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const picker = canvas.getByRole('button', { name: 'Choose a scheme' });
+    await expect(picker.querySelector('.reqore-button-badge')).toBeNull();
+    await userEvent.click(picker);
+    await userEvent.click(await within(document.body).findByText('https', { exact: true }));
+    await userEvent.type(canvas.getByLabelText('URL address'), 'example.org');
+    await waitFor(() => expect(args.onChange).toHaveBeenLastCalledWith('https://example.org'));
+  },
+};

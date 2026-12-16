@@ -1,5 +1,5 @@
 /**
- * Ticket attachment bytes go out the way every other reqraft request does (qorus#1796).
+ * Ticket attachment bytes go out the way every other reqraft request does.
  *
  * The SaaS control plane reads a customer's session from its cookie. The helper used to
  * `fetch` the bytes itself with headers only, so a request to the plane from another site

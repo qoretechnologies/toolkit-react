@@ -200,6 +200,25 @@ import { ReqraftColorValue } from '@qoretechnologies/reqraft';
 
 `describeColorValue(value)` is the reader on its own: `{ kind: 'color', text, css }`, `{ kind: 'invalid', shown }` or `{ kind: 'empty' }`.
 
+### `ReqraftQorusLogo`
+
+The Qorus logo, one drawing for every product that shows it. Its images are inside the component, so a product serves no files.
+
+```tsx
+import { ReqraftQorusLogo } from '@qoretechnologies/reqraft';
+
+<ReqraftQorusLogo />                                 // the Qorus.Cloud lockup
+<ReqraftQorusLogo variant='wordmark' />              // the Qorus wordmark, for an instance of one's own
+<ReqraftQorusLogo variant='wordmark' compact />      // the symbol alone
+<ReqraftQorusLogo compactOnPhone size={28} />        // a header: the symbol alone on a phone
+<ReqraftQorusLogo keepDomain />                      // a dialog: "Qorus.Cloud" on a phone too
+```
+
+- **Variants:** `cloud` (default; the Q symbol, "Qorus" and a dimmed ".Cloud") and `wordmark`. `compact` draws the variant's own symbol alone; `compactOnPhone` does so on a phone only.
+- **Phones:** the lockup leaves out ".Cloud" on a phone, unless `keepDomain` keeps it where the whole name has the room (a dialog). What a phone is comes from Reqore's breakpoint (`usePhoneViewport`), never from a width of the logo's own.
+- **Size:** `size` is the height in px (default 26); the words scale with it.
+- **Accessible:** one image named for the product ("Qorus.Cloud", "Qorus"). The names are the `qorusLogo` part of the Reqraft labels, and `labels` replaces them for one logo.
+
 ## Tracking, consent and A/B testing
 
 First-party analytics with a consent gate and client-side A/B testing, for any Qore web app. The core is plain TypeScript with no DOM, the browser layer attaches the listeners, and the React bindings sit on top. Everything product-specific comes in through config; the server keeps each product's data separate by `property`.

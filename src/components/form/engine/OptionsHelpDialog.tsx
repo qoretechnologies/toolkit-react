@@ -6,22 +6,31 @@ import { optionTypeSentence } from '../../../helpers/qorusTypeCatalogue';
 import { Description } from '../../Description';
 import { AllowedValuesHelp } from '../../Description/AllowedValuesHelp';
 import { useTypeName, useTypeSentenceForm } from '../typeSentenceForm';
+import { isSupplementalFieldNote, type IConditionalFieldMessage } from './OptionFieldMessages';
 
 export interface IOptionsHelpDialogProps extends IReqoreModalProps {
   option: TQorusFormFieldSchema;
+  includeSupplementalNotes?: boolean;
 }
 
-export const OptionsHelpDialog = ({ option, onClose }: IOptionsHelpDialogProps) => {
+export const OptionsHelpDialog = ({
+  option,
+  onClose,
+  includeSupplementalNotes,
+}: IOptionsHelpDialogProps) => {
   const feWords = useReqraftLabels().formEngine;
   const typeName = useTypeName();
   const typeSentenceForm = useTypeSentenceForm();
   if (!option) {
     return null;
   }
-  /* What the option takes, beside its description (qorus#646, David's review): the type is said here and in the
-     name's hover, not by default beside the name. Its short description stands in for a description it lacks. */
+  /* What the option takes, beside its description: the type is said here and in the name's hover, not by
+     default beside the name. Its short description stands in for a description it lacks. */
   const takes = optionTypeSentence(option, typeName, typeSentenceForm);
   const description = option.desc || option.short_desc;
+  const notes = includeSupplementalNotes && option.short_desc
+    ? ((option.messages || []) as IConditionalFieldMessage[]).filter(isSupplementalFieldNote)
+    : [];
 
   return (
     <ReqoreModal
@@ -42,11 +51,14 @@ export const OptionsHelpDialog = ({ option, onClose }: IOptionsHelpDialogProps) 
       : null}
       {description ?
         <Description longDescription={description} longDescriptionOnly />
-      : /* why there is none, never a blank (qorus#646) */
+      : /* why there is none, never a blank */
         <ReqoreP className='options-help-no-description' size='small'>
           {feWords.noDescription}
         </ReqoreP>
       }
+      {notes.map((note, index) => (
+        <Description key={index} longDescription={note.content} longDescriptionOnly />
+      ))}
       {/* the values it takes, as help shows allowed values: the exact values, by name, described */}
       <AllowedValuesHelp
         values={(option.allowed_values as unknown[] | undefined) ?? []}

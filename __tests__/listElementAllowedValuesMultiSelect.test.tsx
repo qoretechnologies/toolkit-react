@@ -28,6 +28,7 @@ vi.mock('@qoretechnologies/reqore', async (importOriginal) => {
   };
 });
 
+const { MultiSelectFormField } = await import('../src/components/form/fields/multi-select/MultiSelectFormField');
 const { AutoFormField } = await import('../src/components/form/fields/auto/AutoFormField');
 
 const role = (name: string, desc: string) => ({
@@ -117,4 +118,23 @@ describe('a list chosen from more than three allowed values', () => {
     expect(await findByText('operator')).toBeTruthy();
     expect(multiSelectProps).toBeUndefined();
   });
+});
+
+it('labels catalogued and extra selections while preserving the original values on edit', async () => {
+  const saved = { name: 'd17' };
+  const west = { region: 'W' };
+  const onChange = vi.fn();
+  render(
+    <ReqoreUIProvider>
+      <MultiSelectFormField items={[{ value: 7 }, { value: 8 }, { display_name: 'West', value: { type: 'hash', value: west } }] as never}
+        value={[saved, 7]} onChange={onChange}
+        formatItemLabel={(item) => item === saved ? 'Delivery' : item === 7 ? 'North' : undefined}
+      />
+    </ReqoreUIProvider>
+  );
+  await waitFor(() => expect(multiSelectProps?.items).toBeTruthy());
+  expect(multiSelectProps.items.map(({ label }: { label: string }) => label)).toEqual(['North', '8', 'West', 'Delivery']);
+  expect(multiSelectProps.value).toEqual(['d17', 7]);
+  multiSelectProps.onValueChange(['d17', 7, 8, multiSelectProps.items[2].value]);
+  expect(onChange).toHaveBeenCalledWith([saved, 7, 8, west]);
 });

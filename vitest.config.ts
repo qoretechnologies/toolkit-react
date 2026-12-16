@@ -40,6 +40,19 @@ const qlip = qlipVitestPlugin({
 });
 
 /**
+ * Where a story run's browser server listens: from `VITEST_BROWSER_PORT` (63315 by default), one port per
+ * project - the desktop's, then the phone's. Fixed (`strictPort`), so two story runs on one machine, each given
+ * ports of its own, never load each other's server: a second run on the default port loaded the first one's and
+ * failed to import its modules. A port already taken fails the run at once, naming it, instead of drifting onto
+ * the next one.
+ */
+const STORY_BROWSER_PORT_BASE = Number(process.env.VITEST_BROWSER_PORT) || 63315;
+const storyBrowserApi = (phone: boolean) => ({
+  port: STORY_BROWSER_PORT_BASE + (phone ? 1 : 0),
+  strictPort: true,
+});
+
+/**
  * The browser a story project runs in: a desktop with a mouse, or - `phone` - the phone the stories tagged
  * `touch` run on (`src/stories/touchScreen.ts`). A new object for each project: Vitest names a project's
  * browser instances on the objects themselves.
@@ -49,10 +62,11 @@ const qlip = qlipVitestPlugin({
  * off. Turning Chromium's touch emulation off over the DevTools protocol (how a touch story used to borrow
  * a desktop page) leaves the page with the hover and pointer the machine reports, not the mouse Playwright
  * launched it with (`--blink-settings=primaryHoverType=2,…`), and a Linux CI runner reports none: every
- * later story in the page found `(hover: none)` (qorus#646).
+ * later story in the page found `(hover: none)`.
  */
 const storyBrowser = (phone = false) => ({
   enabled: true,
+  api: storyBrowserApi(phone),
   provider: playwright({
     contextOptions: {
       // Every capture host renders dates as CI does: in UTC and in US English. A story's date

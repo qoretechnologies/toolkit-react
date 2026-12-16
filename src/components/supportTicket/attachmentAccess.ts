@@ -1,3 +1,5 @@
+import { reqraftLabels } from '../../helpers/reqraftLabels';
+
 /*
  * Authed attachment byte-fetching, shared by every ticket surface.
  *
@@ -17,7 +19,7 @@
  * browser's credentials (`credentials: 'include'`), and past the app's
  * `requestGuard`. A `fetch` of this helper's own sent no credentials, so a
  * request to another site carried no session cookie, and a control plane that
- * reads the session from that cookie answered 401 (qorus#1796).
+ * reads the session from that cookie answered 401.
  */
 
 import { queryRaw } from '../../utils/fetch';
@@ -58,9 +60,6 @@ export interface ITicketAttachmentAccess {
   download: (ticketId: string, attachmentId: string, filename: string) => Promise<void>;
 }
 
-const DEFAULT_DOWNLOAD_FAILURE = 'Could not download the attachment';
-const DEFAULT_LOAD_FAILURE = 'Could not load the attachment';
-
 /**
  * Save a blob to disk under `filename`, via a temporary anchor.
  *
@@ -90,7 +89,7 @@ export const createTicketAttachmentAccess = ({
   const fetchBlob = async (
     ticketId: string,
     attachmentId: string,
-    failure: string = DEFAULT_LOAD_FAILURE
+    failure: string = reqraftLabels().supportTicket.attachmentLoadFailed
   ): Promise<Blob> => {
     const { ok, code, blob } = await queryRaw({
       // the app's own address for the bytes, used as given
@@ -117,8 +116,11 @@ export const createTicketAttachmentAccess = ({
   return {
     fetchBlob,
     fetchBlobUrl: async (ticketId, attachmentId) =>
-      URL.createObjectURL(await fetchBlob(ticketId, attachmentId, DEFAULT_LOAD_FAILURE)),
+      URL.createObjectURL(await fetchBlob(ticketId, attachmentId)),
     download: async (ticketId, attachmentId, filename) =>
-      saveBlobAs(await fetchBlob(ticketId, attachmentId, DEFAULT_DOWNLOAD_FAILURE), filename),
+      saveBlobAs(
+        await fetchBlob(ticketId, attachmentId, reqraftLabels().supportTicket.attachmentDownloadFailed),
+        filename
+      ),
   };
 };

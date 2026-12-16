@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 /**
  * Unit tests for src/components/form/engine/readFirst.ts — the pure helpers
  * behind the FormEngine `compact` (read-first) mode.
@@ -14,6 +15,7 @@ import {
   formatDataProviderValue,
   formatFileValue,
   formatOptionValue,
+  hostValuePreview,
   getDataProviderPreview,
   getAllowedValueIcon,
   getAllowedValueImage,
@@ -251,6 +253,19 @@ describe('shouldAutoCollapseCompactOption', () => {
     // a value still completes the row
     expect(shouldAutoCollapseCompactOption(bool, true, false)).toBe(true);
     expect(shouldAutoCollapseCompactOption(fixed, 'api', false)).toBe(true);
+  });
+
+  it('keeps the row open while an answer is still being typed', () => {
+    const bool = { type: 'bool', ui_type: 'bool' } as never;
+    const fixed = {
+      type: 'string',
+      ui_type: 'string',
+      allowed_values: [{ value: 'High', display_name: 'High' }],
+    } as never;
+
+    expect(shouldAutoCollapseCompactOption(bool, 'ye')).toBe(false);
+    expect(shouldAutoCollapseCompactOption(fixed, 'Hi')).toBe(false);
+    expect(shouldAutoCollapseCompactOption(fixed, 'High')).toBe(true);
   });
 });
 
@@ -494,7 +509,7 @@ describe('colorToCss', () => {
     expect(colorToCss({ r: 255, g: 0, b: 0, a: 0.5 })).toBe('rgba(255, 0, 0, 0.5)');
   });
 
-  // painted as reqraft's one hex reader reads it (qorus#646)
+  // painted as reqraft's one hex reader reads it
   it('paints hex forms as the hex reader reads them', () => {
     expect(colorToCss({ hex: '#abcdef' })).toBe('rgba(171, 205, 239, 1)');
     expect(colorToCss('#abcdef')).toBe('rgba(171, 205, 239, 1)');
@@ -726,7 +741,7 @@ describe('getReadFirstCompletion', () => {
   });
 
   it('reports 0% for an empty form', () => {
-    expect(getReadFirstCompletion({})).toEqual({ total: 0, set: 0, done: 0, pct: 0 });
+    expect(getReadFirstCompletion({})).toEqual({ total: 0, set: 0, done: 0, pct: 0, shown: 0 });
   });
 
   it('rounds the percentage', () => {
@@ -839,6 +854,21 @@ describe('getReadFirstStatus', () => {
 
   it("marks an empty, non-required, non-warned field 'optional'", () => {
     expect(status({ empty: true })).toBe('optional');
+  });
+
+  it("marks an empty required field nobody has been to 'pending', still in the first box", () => {
+    // A new form is not already wrong: the field is to fill in, not a fault.
+    expect(status({ empty: true, required: true, visited: false })).toBe('pending');
+    expect(getReadFirstBucket('pending')).toBe('attention');
+  });
+
+  it("keeps a warned or invalid field a fault, visited or not", () => {
+    expect(status({ empty: true, warned: true, visited: false })).toBe('todo');
+    expect(status({ empty: false, invalid: true, visited: false })).toBe('invalid');
+  });
+
+  it("marks an empty required field 'todo' once it has been visited", () => {
+    expect(status({ empty: true, required: true, visited: true })).toBe('todo');
   });
 });
 
@@ -993,10 +1023,21 @@ describe('getReadFirstCompletion with a needs-attention verdict', () => {
 
   it('counts a set-but-flagged field as set, and not as done', () => {
     const result = getReadFirstCompletion(OPTIONS, (name) => name === 'cases');
-    expect(result.total).toBe(3);
+    // `notes` is empty and nothing asks for it: not part of what is left to do
+    expect(result.total).toBe(2);
     expect(result.set).toBe(2);
     expect(result.done).toBe(1);
-    expect(result.pct).toBe(33);
+    expect(result.pct).toBe(50);
+  });
+
+  it('leaves an empty optional field out, so nothing outstanding reads 100%', () => {
+    const result = getReadFirstCompletion(OPTIONS, () => false);
+    expect(result).toEqual({ total: 2, set: 2, done: 2, pct: 100, shown: 3 });
+  });
+
+  it('keeps an empty field the verdict asks for', () => {
+    const result = getReadFirstCompletion(OPTIONS, (name) => name === 'notes');
+    expect(result).toEqual({ total: 3, set: 2, done: 2, pct: 67, shown: 3 });
   });
 
   /* The bar draws the amber run from `done%` onward and makes it `attention%`
@@ -1014,5 +1055,29 @@ describe('getReadFirstCompletion with a needs-attention verdict', () => {
   it('falls back to counting values when no verdict is supplied', () => {
     const result = getReadFirstCompletion(OPTIONS);
     expect(result.done).toBe(result.set);
+  });
+});
+
+describe('host value labels', () => {
+  const formatValue = (name: string, value: unknown) =>
+    name !== 'team' ? undefined : value === 'hidden' ? '' : value === 'a7' ? 'Field service' : undefined;
+  const preview = (value: unknown, name = 'team') =>
+    hostValuePreview(name, { value } as never, undefined, formatValue);
+
+  it('uses the host label for each stored item and preserves the usual label of other items', () => {
+    expect(preview(['a7', { name: 'West' }, 'hidden'])).toBe('Field service, West');
+    expect(preview(['hidden'])).toBe('');
+    expect(preview('a7')).toBe('Field service');
+    expect(preview('a7', 'part')).toBeUndefined();
+    expect(preview(['other'])).toBeUndefined();
+  });
+
+  it('does not pass sensitive values to a host formatter', () => {
+    const formatter = vi.fn(() => 'label');
+    expect(hostValuePreview('team', { value: 'a7' } as never, { sensitive: true } as never, formatter)).toBeUndefined();
+    expect(hostValuePreview('settings', { value: [{ token: 'private' }] } as never, {
+      type: 'list', arg_schema: { token: { sensitive: true } },
+    } as never, formatter)).toBeUndefined();
+    expect(formatter).not.toHaveBeenCalled();
   });
 });

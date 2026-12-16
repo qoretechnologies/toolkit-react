@@ -8,7 +8,7 @@ import {
 import { getLuminance, mix, rgba } from 'polished';
 
 /**
- * Colors that stand out from what they are drawn on (WCAG 2.1 AA, qorus#646): 4.5:1 for text, 3:1 for icons and
+ * Colors that stand out from what they are drawn on (WCAG 2.1 AA): 4.5:1 for text, 3:1 for icons and
  * large text. Reqore has these from qoretechnologies/reqore#708 on (`getReadableAccentColorOn`, `getReadableAlpha`);
  * until reqraft builds on that release, the read-first form picks its own colors with these.
  */
@@ -134,6 +134,14 @@ export const getThemeSurfaces = (theme: IReqoreTheme): string[] => {
 };
 
 /**
+ * The color a link is drawn in: the theme's `info`, in the shade of it that reads as text on what reqraft's
+ * components are drawn on (`getThemeSurfaces`). A theme's `info` can be a dark blue, which on a dark surface left a
+ * link in a help text barely readable. Every markdown view draws its links in it.
+ */
+export const getReadableLinkColor = (theme: IReqoreTheme): string =>
+  getReadableShade(theme.intents?.info ?? getReadableColor(theme), getThemeSurfaces(theme));
+
+/**
  * How faded the theme's text can be drawn (`opacity`, a softer note) and still read on what it is drawn on in
  * the theme (`getThemeSurfaces`): `opacity`, or as little more as it takes. An icon needs 3:1 (`READABLE_ICON`).
  */
@@ -143,3 +151,13 @@ export const getReadableTextOpacity = (
   minContrast: number = READABLE_TEXT
 ): number =>
   getReadableOpacity(getReadableColor(theme), getThemeSurfaces(theme), opacity, minContrast);
+
+/**
+ * The keyboard's focus ring, in the one color every control draws it in (instruction-files decision
+ * 030): the readable text color at 0.7, at least 3:1 on a dark theme and a light one. Never an
+ * intent: amber says "needs a look", and a focused row that holds a good value drew it (admin portal).
+ * Reqore exports this as `getFocusRingColor` from reqore#715 on; this is its formula until reqraft
+ * builds on that release. TODO(reqore): import Reqore's `getFocusRingColor` instead.
+ */
+export const getFocusRingColor = (theme: IReqoreTheme): string =>
+  rgba(getReadableColor(theme, undefined, undefined, true, theme.originalMain), 0.7);

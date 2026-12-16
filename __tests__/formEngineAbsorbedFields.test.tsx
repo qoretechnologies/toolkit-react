@@ -49,11 +49,11 @@ const VALUE = {
   other: { type: 'string', value: 'x' },
 } as never;
 
-const renderForm = (options: IOptionsSchema = OPTIONS, value: never = VALUE) =>
+const renderForm = (options: IOptionsSchema = OPTIONS, value: never = VALUE, expandRequiredFields = false) =>
   render(
     <ReqoreUIProvider>
       <FetchContext.Provider value={fetchContext}>
-        <FormEngine compact name='iface' value={value} options={options} onChange={vi.fn()} />
+        <FormEngine compact expandRequiredFields={expandRequiredFields} name='iface' value={value} options={options} onChange={vi.fn()} />
       </FetchContext.Provider>
     </ReqoreUIProvider>
   );
@@ -122,5 +122,41 @@ describe('a field that absorbs a sibling', () => {
 
     await waitFor(() => expect(rowFor(container, 'source')).toBeTruthy());
     expect(rowFor(container, 'language')).toBeTruthy();
+  });
+
+  it('opens the host of an empty required field when the form opens its required editors', async () => {
+    const { container } = renderForm({
+      ...OPTIONS,
+      language: { ...OPTIONS.language, required: true },
+    }, {
+      ...(VALUE as Record<string, unknown>),
+      language: { type: 'string', value: '' },
+    } as never, true);
+
+    await waitFor(() => expect(
+      container.querySelector('[data-field="source"] .options-readfirst-absorbed')?.textContent
+    ).toContain('Language'));
+  });
+
+  it('shows an absorbed default in the row that holds it, and nowhere else', async () => {
+    // The language holds its default; it has no row of its own, so the code field's row says it, as it says any
+    // language the code is in (a code field's closed row carries the language it absorbs).
+    const withDefault: IOptionsSchema = {
+      ...OPTIONS,
+      language: { ...OPTIONS.language, default_value: 'qore' } as IOptionsSchema[string],
+      source: { ...OPTIONS.source, ui_type: 'code-editor' } as IOptionsSchema[string],
+    };
+    const { container } = renderForm(withDefault, {
+      ...(VALUE as Record<string, unknown>),
+      language: { type: 'string', value: 'qore' },
+    } as never);
+
+    await waitFor(() =>
+      expect(
+        rowFor(container, 'source')?.querySelector('.options-readfirst-absorbed-tag')?.textContent
+      ).toContain('Qore')
+    );
+    expect(rowFor(container, 'language')).toBeNull();
+    expect(container.querySelector('[data-field-default]')).toBeNull();
   });
 });

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { guardUnhandledRejections } from '../src/stories/unhandledRejectionGuard';
 
 /**
- * A story fails on a promise rejection it leaves unhandled (qorus#1544).
+ * A story fails on a promise rejection it leaves unhandled.
  *
  * The story setup's listener, there to swallow the empty rejections React Query's cancellations raise, also
  * stopped Vitest from failing on any other one: with a listener on the page, it only logs them. A story whose

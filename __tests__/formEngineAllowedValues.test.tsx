@@ -57,7 +57,7 @@ describe('FormEngine fixed allowed-value fields', () => {
     );
 
     expect((await screen.findAllByText('Please select')).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('4').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('4 items').length).toBeGreaterThan(0);
   });
 
   it('keeps compact booleans unset until chosen and auto-collapses either choice', async () => {

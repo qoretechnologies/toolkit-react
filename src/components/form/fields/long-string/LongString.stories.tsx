@@ -121,3 +121,68 @@ export const Disabled: Story = {
     await expect(textarea).toHaveValue('Cannot edit this');
   },
 };
+
+/**
+ * `debounceMs={0}` passes every change on at once. A form submitted by Enter (a Qonsole
+ * question) reads the value the moment the key goes down; with the usual wait it would
+ * submit the text as it was before the last few keys.
+ */
+export const PassedOnAtOnce: Story = {
+  args: {
+    debounceMs: 0,
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders the LongString field with no wait before a change is passed on, so each key reaches the form immediately — what a form submitted by Enter needs.',
+      },
+    },
+  },
+  async play({ canvasElement, args }) {
+    const canvas = within(canvasElement);
+    const textarea = canvas.getByLabelText('LongString');
+
+    await userEvent.type(textarea, 'abc');
+    // no waitFor: the last key is already with the form
+    await expect(args.onChange).toHaveBeenLastCalledWith('abc');
+  },
+};
+
+export const SecretOfOneLine: Story = {
+  args: {
+    type: 'string',
+    sensitive: true,
+    value: 'not-a-real-secret',
+    'aria-label': 'API secret',
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders a one-line secret (`sensitive`) as a masked box with a button that shows it. Pressing the button shows the value; pressing it again hides it.',
+      },
+    },
+  },
+  async play({ canvasElement, step }) {
+    const canvas = within(canvasElement);
+    const input = canvas.getByLabelText('API secret') as HTMLInputElement;
+    const toggle = () =>
+      canvasElement.querySelector<HTMLButtonElement>('.reqore-input-password-toggle') as HTMLButtonElement;
+
+    await step('The value is masked, with a button to show it', async () => {
+      await expect(input.tagName).toBe('INPUT');
+      await expect(input).toHaveAttribute('type', 'password');
+      await expect(input).toHaveValue('not-a-real-secret');
+      await expect(toggle()).toHaveAttribute('aria-label', 'Show the value');
+    });
+
+    await step('Show the value, then hide it again', async () => {
+      await userEvent.click(toggle());
+      await waitFor(() => expect(input).toHaveAttribute('type', 'text'));
+      await expect(toggle()).toHaveAttribute('aria-label', 'Hide the value');
+      await userEvent.click(toggle());
+      await waitFor(() => expect(input).toHaveAttribute('type', 'password'));
+    });
+  },
+};

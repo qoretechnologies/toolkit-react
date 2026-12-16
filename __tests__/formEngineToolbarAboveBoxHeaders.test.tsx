@@ -14,6 +14,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { FormEngine } from '../src/components/form/engine/FormEngine';
 import { FetchContext } from '../src/contexts/FetchContext';
 import { emptyFetchContext } from './support/fetchContext';
+import { measurePanelsAsALongForm } from './support/tallPanels';
+
+// both pin only in a form long enough to scroll; see `measurePanelsAsALongForm`
+measurePanelsAsALongForm();
 
 const options = {
   title: { type: 'string', display_name: 'Title', required: true },
@@ -53,9 +57,12 @@ describe('pinned toolbar and status-box headers', () => {
       box.querySelector(':scope > .reqore-panel-title')
     );
     expect(headers.length).toBeGreaterThan(1);
-    for (const header of headers) {
-      expect(header).toBeTruthy();
-      expect(zIndex(toolbar)).toBeGreaterThan(zIndex(header));
-    }
+    // each is stacked once Reqore has measured its panel and pinned it, after the first render
+    await waitFor(() => {
+      for (const header of headers) {
+        expect(header).toBeTruthy();
+        expect(zIndex(toolbar)).toBeGreaterThan(zIndex(header));
+      }
+    });
   });
 });
