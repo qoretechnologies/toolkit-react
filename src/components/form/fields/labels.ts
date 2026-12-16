@@ -36,6 +36,8 @@ export interface IFieldLabels {
   /** A list's controls. */
   edit: string;
   remove: string;
+  /** What an object field's Remove takes away, in its tooltip: every value the field holds. */
+  removeAllValues: string;
   saveChanges: string;
   addItem: string;
   cancelEditing: string;
@@ -124,6 +126,7 @@ export const DEFAULT_FIELD_LABELS: IFieldLabels = {
   clickOrDropFiles: 'Click or drop files here to upload',
   edit: 'Edit',
   remove: 'Remove',
+  removeAllValues: 'Remove all the values',
   saveChanges: 'Save changes',
   addItem: 'Add item',
   cancelEditing: 'Cancel editing',

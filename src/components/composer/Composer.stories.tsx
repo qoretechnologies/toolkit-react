@@ -137,7 +137,7 @@ export const StagedFileRenamedAndRemoved: Story = {
     docs: {
       description: {
         story:
-          'Renders the plain composer with two staged log files. The first is renamed from its pencil button and the second removed from its remove button; Send hands over the one file under its new name.',
+          'Renders the plain composer with two staged log files. The first is renamed from its chip\'s pencil and the second removed from its chip\'s ✕; Send hands over the one file under its new name.',
       },
     },
     // Interaction-only: the composer draws its staged files with AttachmentChips, whose `WithImages` pictures a

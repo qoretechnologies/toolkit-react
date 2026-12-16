@@ -6,8 +6,9 @@ import { AttachmentChips } from './AttachmentChips';
 
 /**
  * Staged files for a ticket composer. An image is a small thumbnail card with its name, and opens the
- * shared `ImageLightbox` on click; other files are chips with a paperclip. The pencil renames a file inline
- * (a File name is read-only, so the host swaps in a renamed copy); the ✕ removes it.
+ * shared `ImageLightbox` on click; other files are chips with a paperclip. A card's ⋯ (its top-right corner) holds
+ * Rename and Remove; a chip's pencil and ✕ are the chip's own actions. Renaming is inline (a File name is read-only,
+ * so the host swaps in a renamed copy).
  */
 const meta = {
   component: AttachmentChips,
@@ -37,6 +38,21 @@ const tagNamed = (root: HTMLElement, name: string): HTMLElement | null =>
   Array.from(root.querySelectorAll<HTMLElement>('.reqore-tag')).find(
     (tag) => tag.querySelector('.reqore-tag-content')?.textContent === name
   ) ?? null;
+/** A staged picture's ⋯ in its card's corner. */
+const cardMenuOf = (root: HTMLElement, name: string): HTMLElement => {
+  const menu = tagNamed(root, name)
+    ?.closest<HTMLElement>('.attachment-image-card')
+    ?.querySelector<HTMLElement>('.attachment-image-card-menu');
+  if (!menu) {
+    throw new Error(`no menu on the card of ${name}`);
+  }
+  return menu;
+};
+/** Opens a staged picture's ⋯ and picks an entry of it. */
+const pickFromCardMenu = async (root: HTMLElement, name: string, entry: string) => {
+  await userEvent.click(cardMenuOf(root, name));
+  await userEvent.click(await within(document.body).findByText(entry));
+};
 /** Where a click on the staged file's name lands. */
 const nameOf = (root: HTMLElement, name: string): HTMLElement => {
   const tag = tagNamed(root, name);
@@ -71,7 +87,7 @@ export const WithImages: Story = {
     docs: {
       description: {
         story:
-          'Renders two staged screenshots as thumbnail cards and a log as a chip, each with its rename and remove buttons (under a card\'s name, beside a chip), where clicking a screenshot opens the shared lightbox while the log stays a plain chip.',
+          'Renders two staged screenshots as thumbnail cards, each with a ⋯ in its top-right corner, and a log as a chip whose pencil and ✕ are the chip\'s own; clicking a screenshot opens the shared lightbox.',
       },
     },
   },
@@ -150,24 +166,14 @@ export const Rename: Story = {
     docs: {
       description: {
         story:
-          'Renders the staged chips and renames an auto-named screenshot inline — the pencil opens an input, Enter commits, and the chip shows the new name.',
+          'Renders the staged files and renames an auto-named screenshot inline: Rename in its card\'s ⋯ opens an input, Enter commits, and the card shows the new name.',
       },
     },
   },
   render: () => <Harness />,
   play: async ({ canvasElement }) => {
-    const chip = tagNamed(canvasElement, 'screenshot-2026-07-26-17-41-44.png');
-    if (!chip) {
-      throw new Error('chip not found');
-    }
-    // click the rename pencil, the card's own button beside its ✕
-    const renameAction = chip
-      .closest<HTMLElement>('.attachment-image-card')
-      ?.querySelector<HTMLElement>('.attachment-file-rename');
-    if (!renameAction) {
-      throw new Error('rename action not rendered');
-    }
-    await userEvent.click(renameAction);
+    // Rename, from the card's ⋯
+    await pickFromCardMenu(canvasElement, 'screenshot-2026-07-26-17-41-44.png', 'Rename');
 
     // the inline input appears, pre-filled with the current name
     const input = await waitFor(() => {
@@ -192,7 +198,7 @@ export const AnImageIsAThumbnailCard: Story = {
     docs: {
       description: {
         story:
-          'A staged screenshot and a PDF: the image is a small card with its picture, its name under it and, under the name, a rename and a remove button sharing the card\'s width, so it reads as the screenshot it is; the PDF stays a chip with a paperclip and the same two buttons beside it. The buttons are big enough for a finger.',
+          'A staged screenshot and a PDF: the image is a small card with its picture and its name under it, and a ⋯ in the picture\'s top-right corner holding Rename and Remove; the PDF is a chip with a paperclip whose pencil and ✕ are the chip\'s own actions.',
       },
     },
   },
@@ -218,31 +224,42 @@ export const AnImageIsAThumbnailCard: Story = {
       return element!;
     });
     await expect(picture.getBoundingClientRect().height, 'a thumbnail, not an icon').toBeGreaterThan(60);
-    // its name is under the picture
+    // its name is under the picture, and is the last thing in the card: no row of buttons under it
     const name = card.querySelector<HTMLElement>('.reqore-tag-label')!;
     await expect(name.textContent).toBe('mapper-error-in-order-sync.png');
     await expect(name.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       picture.getBoundingClientRect().bottom - 1
     );
+    await expect(card.getBoundingClientRect().bottom - name.closest('.reqore-tag')!.getBoundingClientRect().bottom)
+      .toBeLessThan(4);
+    await expect(card.querySelectorAll('.reqore-button'), 'the ⋯ is the card\'s only button').toHaveLength(1);
     // a long name keeps one line, cut in the middle, so its extension stays
     const tag = name.closest<HTMLElement>('.reqore-tag')!;
     await expect(tag.getBoundingClientRect().height, 'the name keeps one line').toBeLessThan(32);
-    // the PDF stays a chip, outside any card
+    // the ⋯ sits in the picture's top-right corner
+    const menu = card.querySelector<HTMLElement>('.attachment-image-card-menu')!;
+    const menuBox = menu.getBoundingClientRect();
+    const pictureBox = picture.getBoundingClientRect();
+    await expect(pictureBox.right - menuBox.right, 'at the picture\'s right edge').toBeLessThan(12);
+    await expect(menuBox.top - pictureBox.top, 'at the picture\'s top edge').toBeLessThan(12);
+    await expect(menu.getAttribute('aria-label')).toBe('More actions for “mapper-error-in-order-sync.png”');
+    // it holds Rename and Remove
+    await userEvent.click(menu);
+    await expect(await within(document.body).findByText('Rename')).toBeInTheDocument();
+    await expect(within(document.body).getByText('Remove')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(within(document.body).queryByText('Remove')).toBeNull());
+    // the PDF is a chip, outside any card, whose rename and remove are the chip's own actions
     const pdf = canvas.getByText('order-sync-runbook.pdf');
     await expect(pdf.closest('.attachment-image-card'), 'a PDF is not a card').toBeNull();
-    await expect(pdf.closest('.reqore-tag')).toBeTruthy();
-    // renaming and removing are buttons a finger can press, not a tag's small icons: the card's pair shares its
-    // width, and the chip's pair is the same size
-    const cardButtons = [...card.querySelectorAll<HTMLElement>('.attachment-file-actions .reqore-button')];
-    await expect(cardButtons, 'the card has its rename and remove').toHaveLength(2);
-    const chipButtons = [
-      ...pdf.closest('.attachment-file-chip')!.querySelectorAll<HTMLElement>('.attachment-file-actions .reqore-button'),
-    ];
-    await expect(chipButtons, 'the chip has its rename and remove').toHaveLength(2);
-    for (const button of [...cardButtons, ...chipButtons]) {
-      await expect(button.getBoundingClientRect().height, 'a button a finger can press').toBeGreaterThanOrEqual(36);
-    }
-    const pair = cardButtons.reduce((width, button) => width + button.getBoundingClientRect().width, 0);
-    await expect(pair, 'the pair spans the card').toBeGreaterThan(card.getBoundingClientRect().width * 0.8);
+    const chip = pdf.closest<HTMLElement>('.reqore-tag')!;
+    await expect(chip).toBeTruthy();
+    const actions = [...chip.querySelectorAll<HTMLElement>('.reqore-tag-action')];
+    await expect(actions.map((action) => action.getAttribute('aria-label'))).toEqual([
+      'Rename “order-sync-runbook.pdf”',
+      'Remove “order-sync-runbook.pdf”',
+    ]);
+    await expect(canvasElement.querySelectorAll('.attachment-file-chip .reqore-button'), 'no buttons beside a chip')
+      .toHaveLength(0);
   },
 };

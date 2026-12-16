@@ -19,7 +19,7 @@ import {
   useReqoreProperty,
 } from '@qoretechnologies/reqore';
 import { isEqual, map, size } from 'lodash';
-import { FocusEvent, useEffect, useState } from 'react';
+import { FocusEvent, ReactNode, useEffect, useState } from 'react';
 import { useDebounce } from 'react-use';
 import { useEmittedValues } from '../emittedValues';
 import { usePendingEdit } from '../pendingEdit';
@@ -70,6 +70,11 @@ export interface IArrayAutoProps {
    * destructured: it rides `...rest` into each item, which reports the same way.
    */
   debounceMs?: number;
+  /**
+   * Controls drawn on the add button's row, after it: one row for the list's own actions (an object field's Remove),
+   * not a row each. Taken out of `rest`, so it never reaches the items.
+   */
+  besideAdd?: ReactNode;
   [key: string]: any;
 }
 
@@ -79,6 +84,7 @@ export const ArrayAuto = ({
   value = [],
   default_value,
   display_name,
+  besideAdd,
   ...rest
 }: IArrayAutoProps): any => {
   const formatValue = useFormValueLabel();
@@ -226,6 +232,19 @@ export const ArrayAuto = ({
     return null;
   };
 
+  const addButton = (
+    <ReqoreButton
+      className='array-auto-add'
+      onClick={addValue}
+      icon='AddLine'
+      fixed
+      size={rest.size}
+      disabled={rest.disabled || rest.readOnly}
+    >
+      {fieldWords.addNewItem(display_name || name)}
+    </ReqoreButton>
+  );
+
   // Render list of auto fields
   return (
     <ReqoreControlGroup vertical fluid>
@@ -312,17 +331,14 @@ export const ArrayAuto = ({
         );
       })}
       {/* The add control is an ordinary button as wide as its words, with one leading +: an
-          action, not a colored bar across the field (a filled indigo bar read as a status). */}
-      <ReqoreButton
-        className='array-auto-add'
-        onClick={addValue}
-        icon='AddLine'
-        fixed
-        size={rest.size}
-        disabled={rest.disabled || rest.readOnly}
-      >
-        {fieldWords.addNewItem(display_name || name)}
-      </ReqoreButton>
+          action, not a colored bar across the field (a filled indigo bar read as a status). What the
+          field puts beside it (`besideAdd`) shares its row. */}
+      {besideAdd ?
+        <ReqoreControlGroup className='array-auto-add-row' gapSize='small' fluid={false} wrap>
+          {addButton}
+          {besideAdd}
+        </ReqoreControlGroup>
+      : addButton}
     </ReqoreControlGroup>
   );
 };

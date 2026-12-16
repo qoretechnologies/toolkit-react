@@ -638,21 +638,6 @@ export const getExpressionAst = (option?: {
     (option?.value as { value?: IExpressionValue }).value
   : undefined;
 
-/**
- * A yes/no field's value, for the note under a form that says it holds its default (`DefaultsNote`): true or false
- * for a field whose type is a yes/no and whose value is one, undefined for anything else (a template or an
- * expression in a yes/no field is summarised as itself).
- */
-export const defaultYesNo = (
-  option?: IQorusFormField,
-  schema?: TQorusFormFieldSchema
-): boolean | undefined => {
-  const type = getValueType(option, schema);
-  return (type === 'bool' || type === 'boolean') && typeof option?.value === 'boolean' ?
-      option.value
-    : undefined;
-};
-
 /** A record may carry sensitive subfields even when the record itself is public. */
 export const containsSensitiveField = (field?: TQorusFormFieldSchema): boolean => {
   if (field?.sensitive) return true;

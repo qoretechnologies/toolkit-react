@@ -1,6 +1,6 @@
 // Copyright 2026 Qore Technologies, s.r.o.
 import { ReqoreUIProvider } from '@qoretechnologies/reqore';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { AttachmentChips } from '../src/components/supportTicket/AttachmentChips';
 
@@ -50,45 +50,63 @@ describe('a staged file', () => {
     expect(pdf.closest('.reqore-tag')).toBeTruthy();
   });
 
-  it('removes the file it is, by its place among the files the host gave', () => {
+  it('is removed by its chip\'s own ✕, by its place among the files the host gave', () => {
     const onRemove = vi.fn();
     const { container } = render(
       <ReqoreUIProvider>
-        <AttachmentChips files={[PDF, IMAGE]} onRemove={onRemove} />
+        <AttachmentChips files={[IMAGE, PDF]} onRemove={onRemove} />
       </ReqoreUIProvider>
     );
 
-    const remove = container.querySelector<HTMLElement>('.attachment-image-card .attachment-file-remove');
-    expect(remove, 'the card can be removed').toBeTruthy();
-    remove!.click();
+    const remove = container.querySelector<HTMLElement>('.attachment-file-chip .attachment-file-remove');
+    expect(remove, 'the chip can be removed').toBeTruthy();
+    fireEvent.click(remove!);
     expect(onRemove).toHaveBeenCalledWith(1);
   });
 
-  it('names the file each of its buttons acts on, for a screen reader', () => {
+  it('takes its chip\'s actions from the keyboard too', () => {
+    const onRemove = vi.fn();
+    const { container } = render(
+      <ReqoreUIProvider>
+        <AttachmentChips files={[PDF]} onRemove={onRemove} />
+      </ReqoreUIProvider>
+    );
+
+    const remove = container.querySelector<HTMLElement>('.attachment-file-chip .attachment-file-remove')!;
+    expect(remove.getAttribute('role')).toBe('button');
+    expect(remove.tabIndex).toBe(0);
+    fireEvent.keyDown(remove, { key: 'Enter' });
+    expect(onRemove).toHaveBeenCalledWith(0);
+  });
+
+  it('names the file each of its controls acts on, for a screen reader', () => {
     const { container } = render(
       <ReqoreUIProvider>
         <AttachmentChips files={[PDF, IMAGE]} onRemove={vi.fn()} onRename={vi.fn()} />
       </ReqoreUIProvider>
     );
 
-    const labels = [...container.querySelectorAll('.attachment-file-actions .reqore-button')].map((button) =>
-      button.getAttribute('aria-label')
+    // a picture's rename and remove are in its card's ⋯, named for the file
+    const menu = container.querySelector('.attachment-image-card .attachment-image-card-menu');
+    expect(menu?.getAttribute('aria-label')).toBe(`More actions for “${IMAGE.name}”`);
+    // a chip's are its own actions
+    const labels = [...container.querySelectorAll('.attachment-file-chip .reqore-tag-action')].map((action) =>
+      action.getAttribute('aria-label')
     );
-    expect(labels).toEqual([
-      `Rename “${IMAGE.name}”`,
-      `Remove “${IMAGE.name}”`,
-      `Rename “${PDF.name}”`,
-      `Remove “${PDF.name}”`,
-    ]);
+    expect(labels).toEqual([`Rename “${PDF.name}”`, `Remove “${PDF.name}”`]);
+    // and nothing else is a button beside them
+    expect(container.querySelectorAll('.attachment-file-chip .reqore-button')).toHaveLength(0);
+    expect(container.querySelectorAll('.attachment-image-card .reqore-button')).toHaveLength(1);
   });
 
-  it('offers no buttons where the files cannot be changed', () => {
+  it('offers no controls where the files cannot be changed', () => {
     const { container } = render(
       <ReqoreUIProvider>
         <AttachmentChips files={[PDF, IMAGE]} onRemove={vi.fn()} onRename={vi.fn()} disabled />
       </ReqoreUIProvider>
     );
 
-    expect(container.querySelector('.attachment-file-actions')).toBeNull();
+    expect(container.querySelector('.attachment-image-card-menu')).toBeNull();
+    expect(container.querySelector('.reqore-tag-action')).toBeNull();
   });
 });

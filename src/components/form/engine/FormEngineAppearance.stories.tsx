@@ -864,20 +864,18 @@ export const CalmPlainFormSaysADefaultOnce: Story = {
   parameters: {
     docs: {
       description: {
-        story: `A plain calm form (\`compactPlainUpTo={4}\`) of three fields, one a yes / no still at its default: Name and Description are rows, and the yes / no is said once, on the line under them ("Enabled · Change"), not also as a row.`,
+        story: `A plain calm form (\`compactPlainUpTo={4}\`) of three fields, one a yes / no still at its default: all three are rows, the yes / no showing its value like any field, said once and nowhere else.`,
       },
     },
   },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(row('desc')).toBeTruthy(), { timeout: 10000 });
     expectPlainForm();
-    await waitFor(() =>
-      expect(canvasElement.querySelector('[data-field-default="enabled"]')).toBeTruthy()
-    );
-    expect(row('enabled'), 'the default is not also a row').toBeFalsy();
+    await waitFor(() => expect(row('enabled'), 'the default is a row like any field').toBeTruthy());
+    expect(canvasElement.querySelector('[data-field-default]'), 'and nothing else says it').toBeNull();
     expect(
       [...canvasElement.querySelectorAll('[data-field]')].map((el) => el.getAttribute('data-field'))
-    ).toEqual(['display_name', 'desc']);
+    ).toEqual(['display_name', 'desc', 'enabled']);
   },
 };
 

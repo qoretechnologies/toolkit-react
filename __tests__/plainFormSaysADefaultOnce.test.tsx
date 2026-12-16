@@ -6,11 +6,11 @@ import { FormEngine } from '../src/components/form/engine/FormEngine';
 import { FetchContext } from '../src/contexts/FetchContext';
 import { emptyFetchContext } from './support/fetchContext';
 /*
- * A calm form drawn plainly (`compactPlainUpTo`) says a field still at its default once: on the line under the
- * form ("Boolean option · Change", `DefaultsNote`), not also as a row. It drew both.
+ * A calm form drawn plainly (`compactPlainUpTo`) draws a field still at its default once, as a row like any other
+ * field, and says it nowhere else.
  */
 describe('a plain calm form', () => {
-  it('a defaulted boolean is the default line, not a row', async () => {
+  it('a defaulted boolean is a row, and only a row', async () => {
     const { container } = render(
       <ReqoreUIProvider><FetchContext.Provider value={emptyFetchContext()}>
         <FormEngine compact appearance='calm' compactPlainUpTo={4} name='opts' onChange={vi.fn()} formatValue={() => undefined}
@@ -23,14 +23,11 @@ describe('a plain calm form', () => {
       </FetchContext.Provider></ReqoreUIProvider>
     );
     await waitFor(() => expect(container.textContent).toContain('123'));
-    const rows = [...container.querySelectorAll('[data-field]')].map((e) => e.getAttribute('data-field'));
-    const defaults = [...container.querySelectorAll('[data-field-default]')].map((e) => e.getAttribute('data-field-default'));
     await waitFor(() =>
       expect({
         rows: [...container.querySelectorAll('[data-field]')].map((e) => e.getAttribute('data-field')),
         defaults: [...container.querySelectorAll('[data-field-default]')].map((e) => e.getAttribute('data-field-default')),
-      }).toEqual({ rows: ['basicOption', 'optionWithValue'], defaults: ['booleanOption'] })
+      }).toEqual({ rows: ['basicOption', 'optionWithValue', 'booleanOption'], defaults: [] })
     );
-    expect({ rows, defaults }).toEqual({ rows: ['basicOption', 'optionWithValue'], defaults: ['booleanOption'] });
   });
 });

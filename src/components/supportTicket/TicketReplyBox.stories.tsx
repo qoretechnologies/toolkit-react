@@ -326,7 +326,7 @@ export const WithScreenshotAndReferences: Story = {
     docs: {
       description: {
         story:
-          'Renders a composed reply carrying a staged screenshot, drawn as a thumbnail card with its name and its rename and remove buttons under the picture, and interface references above the input.',
+          'Renders a composed reply carrying a staged screenshot, drawn as a thumbnail card with its name under the picture and a ⋯ in its corner holding Rename and Remove, and interface references above the input.',
       },
     },
   },
@@ -357,7 +357,7 @@ export const WithScreenshotAndReferences: Story = {
     const card = canvasElement.querySelector<HTMLElement>('.composer-attachments .attachment-image-card');
     await expect(card).not.toBeNull();
     await waitFor(() => expect(card!.querySelector('img')).not.toBeNull());
-    await expect(card!.querySelectorAll('.attachment-file-actions button')).toHaveLength(2);
+    await expect(card!.querySelectorAll('.attachment-image-card-menu')).toHaveLength(1);
     await expect(canvas.getByText('sftp-partner')).toBeInTheDocument();
   },
 };

@@ -1,15 +1,14 @@
 // Copyright 2026 Qore Technologies, s.r.o.
 /**
- * A default nobody set reads as a default, not as "Set".
+ * A field holding its default is a field of the form like any other.
  *
- * On a new workflow the only thing "Set" was "Language: Qore", which a person who does not write code never chose.
- * A field the person has not touched whose value is its default is said under the form, "Language: Qore · Change"; it
- * is still the form's value, and counted as filled in.
+ * A field the person has not touched whose value is its default is a row in the form, showing its value, in the box
+ * its value puts it in; nothing about it is said on a line of its own. It is the form's value, and counted as one.
  */
 import { IQorusFormSchema } from '@qoretechnologies/ts-toolkit';
 import { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, fn, userEvent, waitFor } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
 import { FormEngine, IFormEngineProps, IOptions } from './FormEngine';
 
 const NEW_WORKFLOW: IQorusFormSchema = {
@@ -58,68 +57,29 @@ const meta: Meta<typeof FormEngine> = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const note = (name: string) =>
-  document.querySelector<HTMLElement>(`.form-default-note[data-field-default="${name}"]`);
+const row = (name: string) => document.querySelector<HTMLElement>(`.readfirst-row[data-field="${name}"]`);
 
-export const ADefaultNobodySetReadsAsADefault: Story = {
-  parameters: {
-    docs: {
-      description: {
-        story:
-          'A new workflow: Name still to fill in, Language holding its default (Qore) and Timeout its default (30), neither touched. Nothing is listed as "Set": under the form it says "Language: Qore · Change" and "Timeout: 30 · Change": the line for a choice names its field too.',
-      },
-    },
-  },
-  play: async () => {
-    await waitFor(() => expect(note('lang')?.textContent).toContain('Language: Qore'));
-    expect(note('timeout')?.textContent).toContain('Timeout: 30');
-    // not a row, and no "Set" box for them
-    expect(document.querySelector('.readfirst-row[data-field="lang"]')).toBeNull();
-    expect(
-      [...document.querySelectorAll('.options-readfirst-group > .reqore-panel-title')].some((title) =>
-        /^\s*Set\b/.test(title.textContent ?? '')
-      )
-    ).toBe(false);
-  },
+/** Each of `names` is a row of the form, and nothing is said of a default on a line of its own. */
+const expectDefaultsAreRows = async (names: string[]) => {
+  for (const name of names) {
+    await waitFor(() => expect(row(name), `${name} is a row of the form`).toBeTruthy());
+  }
+  await expect(document.querySelector('.form-default-notes, [data-field-default]')).toBeNull();
 };
 
-export const ChangeOpensTheDefaultAsAField: Story = {
+export const ADefaultIsAFieldOfTheForm: Story = {
   parameters: {
-    // Interaction-only: the opened field is the ordinary row every form draws.
-    qlip: { skip: true },
     docs: {
       description: {
         story:
-          '"Change" on Language opens it as an ordinary row in "Set", to be changed; its line under the form goes.',
+          'A new workflow: Name still to fill in, Language holding its default (Qore) and Timeout its default (30), neither touched. Language and Timeout are rows of the form like any field, showing their values.',
       },
     },
   },
   play: async () => {
-    await waitFor(() => expect(note('lang')).toBeTruthy());
-
-    await userEvent.click(note('lang')!.querySelector('.form-default-change')!);
-
-    await waitFor(() => expect(document.querySelector('[data-field="lang"]')).toBeTruthy());
-    expect(note('lang')).toBeNull();
-    expect(note('timeout')).toBeTruthy();
-  },
-};
-
-export const ADefaultIsSaidOnAFormThatIsOnlyRead: Story = {
-  args: { readOnly: true, value: { lang: { type: 'string', value: 'qore' } } as unknown as IOptions },
-  parameters: {
-    // Interaction-only: it draws the same line as the story above, without its button.
-    qlip: { skip: true },
-    docs: {
-      description: {
-        story:
-          'The same form, only read: "Language: Qore", with nothing to change it by.',
-      },
-    },
-  },
-  play: async () => {
-    await waitFor(() => expect(note('lang')?.textContent).toContain('Language: Qore'));
-    expect(note('lang')!.querySelector('.form-default-change')).toBeNull();
+    await expectDefaultsAreRows(['lang', 'timeout']);
+    await waitFor(() => expect(row('lang')?.textContent).toContain('Qore'));
+    await expect(row('timeout')?.textContent).toContain('30');
   },
 };
 
@@ -129,7 +89,7 @@ const CONNECTION: IQorusFormSchema = {
   monitor: { type: 'bool', display_name: 'Monitored?', default_value: false } as never,
 };
 
-export const AYesNoDefaultIsAStatement: Story = {
+export const AYesNoDefaultIsAFieldOfTheForm: Story = {
   args: {
     options: CONNECTION,
     value: {
@@ -142,14 +102,13 @@ export const AYesNoDefaultIsAStatement: Story = {
     docs: {
       description: {
         story:
-          'A connection whose two yes/no fields hold their defaults, untouched: under the form they read as statements, "Enabled · Change" and "Not monitored · Change", never "Uses Yes for Enabled?".',
+          'A connection whose two yes/no fields hold their defaults, untouched: Enabled? and Monitored? are rows of the form like Name, each showing its value.',
       },
     },
   },
   play: async () => {
-    await waitFor(() => expect(note('enabled')?.textContent).toMatch(/^Enabled/));
-    expect(note('enabled')?.textContent).not.toMatch(/Uses|Yes|\?/);
-    expect(note('monitor')?.textContent).toMatch(/^Not monitored/);
-    expect(note('monitor')?.textContent).not.toMatch(/Uses|No\b|\?/);
+    await expectDefaultsAreRows(['name', 'enabled', 'monitor']);
+    await expect(row('enabled')?.textContent).toContain('Enabled?');
+    await expect(row('monitor')?.textContent).toContain('Monitored?');
   },
 };

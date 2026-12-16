@@ -382,7 +382,7 @@ export const ViaFormEngineMenuOpensItsOnlyGroup: Story = {
     docs: {
       description: {
         story:
-          'The untyped field\'s ⋮ holds nothing but the "Set custom value" section, so that section is already open: the data types are one click from the menu, not two. Where a menu holds more than one group the sections stay shut, because there the click is the choice.',
+          'The untyped field\'s ⋮ holds nothing but the "Set custom value" section, so that section is already open: the data types are one click from the menu, not two. Every type is one line, the same height; where its description says more than its name it is the entry\'s tooltip. Where a menu holds more than one group the sections stay shut, because there the click is the choice.',
       },
     },
   },
@@ -425,12 +425,26 @@ export const ViaFormEngineMenuOpensItsOnlyGroup: Story = {
       () => expect(document.body.textContent).toContain('Set custom value'),
       { timeout: 10000 }
     );
-    // ...and the rows are there to click, with no header click in between: each type with the description the
-    // server's catalogue gives it (key-value pairs: "Key-value pairs (hash)").
-    const setOfFields = defaultQorusTypes.find((type) => type.name === 'hash')!.short_desc!;
+    // ...and the rows are there to click, with no header click in between: each type by the name the server's
+    // catalogue gives it (key-value pairs: "Key-value pairs (hash)").
+    const setOfFields = defaultQorusTypes.find((type) => type.name === 'hash')!.display_name!;
     await waitFor(() => expect(document.body.textContent).toContain(setOfFields), {
       timeout: 10000,
     });
+    // every type is one line, of one height: no entry draws a description under its name
+    const entries = await waitFor(() => {
+      const section = [...document.querySelectorAll<HTMLElement>('.reqore-menu-section')].find((element) =>
+        element.textContent?.includes('Set custom value')
+      );
+      const buttons = [...(section?.querySelectorAll<HTMLElement>('.reqore-button') ?? [])].filter(
+        (button) => !button.textContent?.includes('Set custom value')
+      );
+      expect(buttons.length, 'the data types').toBeGreaterThan(3);
+      return buttons;
+    });
+    await expect(entries.filter((entry) => entry.querySelector('.reqore-button-description'))).toHaveLength(0);
+    const heights = new Set(entries.map((entry) => Math.round(entry.getBoundingClientRect().height)));
+    await expect([...heights], 'one height for every type').toHaveLength(1);
   },
 };
 
@@ -532,6 +546,27 @@ export const ConnectionWithAllowedValues: Story = {
   },
 };
 
+/**
+ * An object field's own actions are one row: "Add new item" and, once it holds a value, Remove beside it, the same
+ * size and on the same line.
+ */
+const expectRemoveBesideAdd = async (root: HTMLElement) => {
+  const row = await waitFor(() => {
+    const element = root.querySelector<HTMLElement>('.array-auto-add-row');
+    expect(element, 'the add button has a row of the field\'s actions').toBeTruthy();
+    return element!;
+  });
+  const add = row.querySelector<HTMLElement>('.array-auto-add')!;
+  const remove = row.querySelector<HTMLElement>('.reqraft-object-field-remove')!;
+  await expect(remove, 'Remove is on that row').toBeTruthy();
+  const addBox = add.getBoundingClientRect();
+  const removeBox = remove.getBoundingClientRect();
+  await expect(Math.abs(addBox.top - removeBox.top), 'one line, not two').toBeLessThan(2);
+  await expect(removeBox.left, 'after the add button').toBeGreaterThan(addBox.right - 1);
+  await expect(Math.round(removeBox.height)).toBe(Math.round(addBox.height));
+  return remove;
+};
+
 export const Hash: Story = {
   args: {
     value: jsyaml.dump({ key: 'value' }),
@@ -540,9 +575,14 @@ export const Hash: Story = {
     docs: {
       description: {
         story:
-          'Renders AutoFormField with a YAML-serialized hash value — the type is inferred as hash and the object editor is shown holding the parsed data.',
+          'Renders AutoFormField with a YAML-serialized hash value — the type is inferred as hash and the object editor is shown holding the parsed data. Its Remove sits beside "Add new item", on one line, and its tooltip, shown here, says it removes all the values.',
       },
     },
+  },
+  play: async ({ canvasElement }) => {
+    const remove = await expectRemoveBesideAdd(canvasElement);
+    await userEvent.hover(remove);
+    await expect(await within(document.body).findByText('Remove all the values')).toBeInTheDocument();
   },
 };
 
@@ -811,9 +851,12 @@ export const ListWithCreatableAllowedValues: Story = {
     docs: {
       description: {
         story:
-          'Renders AutoFormField in list mode with two allowed values but with allowed_values_creatable enabled — the operator can pick a canned list or compose a custom one.',
+          'Renders AutoFormField in list mode with two allowed values but with allowed_values_creatable enabled — the operator can pick a canned list or compose a custom one. The list\'s Remove sits beside "Add new item", on one line.',
       },
     },
+  },
+  play: async ({ canvasElement }) => {
+    await expectRemoveBesideAdd(canvasElement);
   },
 };
 

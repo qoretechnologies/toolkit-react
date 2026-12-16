@@ -58,6 +58,7 @@ const TEMPLATES_STILL_LISTED_BY_REQORE: Record<string, string> = {
 /** The Reqore dropdowns that list something else than templates, and what. */
 const DROPDOWNS_THAT_ARE_NOT_TEMPLATE_LISTS: Record<string, string> = {
   'components/ticketReferences/TicketReferences.tsx': "a screenshot's actions",
+  'components/supportTicket/AttachmentChips.tsx': "an attached picture's actions",
   'components/searchFilterBar/SearchFilterBar.tsx': "a filter's values",
   'components/form/expressions/builder/moveToPositionStrip.tsx': "an operand's positions",
   'components/form/expressions/builder/argumentWrapper.tsx': "an operand's positions",

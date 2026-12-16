@@ -1,11 +1,13 @@
 import {
-  ReqoreButton,
   ReqoreControlGroup,
+  ReqoreDropdown,
   ReqoreInput,
   ReqoreTag,
   useReqoreProperty,
   useReqoreTheme,
 } from '@qoretechnologies/reqore';
+import { IReqoreDropdownItem } from '@qoretechnologies/reqore/dist/components/Dropdown/list';
+import { IReqoreTagAction } from '@qoretechnologies/reqore/dist/components/Tag';
 import { getReadableColor } from '@qoretechnologies/reqore/dist/helpers/colors';
 import { rgba } from 'polished';
 import { useEffect, useRef, useState } from 'react';
@@ -19,12 +21,14 @@ import { ImageLightbox } from '../imageLightbox';
  * `ImageLightbox` on click (paging across the staged images, click-to-zoom); every other file is a
  * removable chip with a paperclip and its name. The cards take a row of their own above the chips: a
  * card is several times a chip's height, and mixed in one wrapping row the chips would wrap raggedly
- * around it (as a message's attachments in the thread are laid out). When `onRename` is given, a pencil turns the chip into an
- * inline input so a captured `screenshot-<timestamp>.png` can be given a meaningful name (a
- * File's name is read-only, so the host swaps in a renamed copy).
+ * around it (as a message's attachments in the thread are laid out). When `onRename` is given, renaming turns the
+ * name into an inline input so a captured `screenshot-<timestamp>.png` can be given a meaningful name (a File's name
+ * is read-only, so the host swaps in a renamed copy).
  *
- * Renaming and removing are buttons a finger can press, beside a chip's name and under a card's: a tag's own
- * actions are drawn at the tag's size, about 14px on a staged file's name, too small to hit on a phone.
+ * A card's rename and remove are in a ⋯ menu in its top-right corner, over the picture, so the card is the picture and
+ * its name. A chip's are the chip's own actions, a pencil and a ✕ in the chip. Where the pointer is a finger, the
+ * chip and the ⋯ are drawn a size up, so what a finger presses is about its size (a tag's actions are drawn at the
+ * tag's size).
  *
  * The thumbnail object URLs ARE the full-image URLs the lightbox shows, so they're created
  * once here and revoked when the file set changes or on unmount. Renders nothing when empty.
@@ -43,6 +47,7 @@ const isImageFile = (file: File) => file.type.startsWith('image/');
 
 /** A staged image: the picture over its name, in a small card with the quiet edge every card has. */
 const StyledImageCard = styled.div<{ $edge: string; $wash: string }>`
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 160px;
@@ -50,6 +55,13 @@ const StyledImageCard = styled.div<{ $edge: string; $wash: string }>`
   border-radius: 8px;
   overflow: hidden;
   background: ${({ $wash }) => $wash};
+
+  /* The card's ⋯, in the picture's top-right corner: always shown, as a finger cannot hover. */
+  > .attachment-image-card-menu {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+  }
 `;
 
 const StyledImageCardThumb = styled.button<{ $wash: string; $ring: string }>`
@@ -80,10 +92,10 @@ const StyledImageCardThumb = styled.button<{ $wash: string; $ring: string }>`
 export const AttachmentChips = ({ files, onRemove, onRename, disabled }: IAttachmentChipsProps) => {
   const words = useReqraftLabels().supportTicket;
   const theme = useReqoreTheme();
-  /* The buttons' size: 38px with a mouse, 48px where the pointer is a finger (a touch target is 44px). One size
-     for both, so the two buttons of a file read as one pair. */
+  /* A chip's and a ⋯'s size: small with a mouse, a size up where the pointer is a finger, so what it presses (a
+     chip's actions are drawn at the chip's size) is about a finger's size. */
   const isHoverCapable = useReqoreProperty('isHoverCapable');
-  const buttonSize = isHoverCapable ? 'normal' : 'big';
+  const controlSize = isHoverCapable ? 'small' : 'big';
   const readable = getReadableColor(theme);
   const edge = rgba(readable, 0.12);
   const wash = rgba(readable, 0.04);
@@ -157,53 +169,83 @@ export const AttachmentChips = ({ files, onRemove, onRename, disabled }: IAttach
     />
   );
 
-  /** A file's rename and remove buttons; none where the file cannot be changed. On a card they share its width. */
-  const fileButtons = (index: number, fluid?: boolean) => {
+  /** A chip's own actions, rename and remove, pressed with a pointer or from the keyboard; none where the file
+   *  cannot be changed. */
+  const chipActions = (index: number): IReqoreTagAction[] | undefined => {
+    if (disabled) {
+      return undefined;
+    }
     const name = files[index].name;
-    const canRename = !!onRename && !disabled;
+    const action = (
+      className: string,
+      icon: IReqoreTagAction['icon'],
+      label: string,
+      run: () => void
+    ): IReqoreTagAction => ({
+      className,
+      icon,
+      tooltip: label,
+      role: 'button',
+      tabIndex: 0,
+      'aria-label': label,
+      onClick: (event) => {
+        event.stopPropagation();
+        run();
+      },
+      onKeyDown: (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          event.stopPropagation();
+          run();
+        }
+      },
+    });
 
+    return [
+      ...(onRename ?
+        [action('attachment-file-rename', 'Edit2Line', words.renameFile(name), () => startRename(index))]
+      : []),
+      action('attachment-file-remove', 'CloseLine', words.removeFile(name), () => onRemove(index)),
+    ];
+  };
+
+  /** A card's ⋯ in its top-right corner, holding its rename and remove; none where the file cannot be changed. */
+  const cardMenu = (index: number) => {
     if (disabled) {
       return null;
     }
+    const name = files[index].name;
+    const items: IReqoreDropdownItem[] = [
+      ...(onRename ?
+        [
+          {
+            label: words.rename,
+            icon: 'Edit2Line' as const,
+            className: 'attachment-file-rename',
+            onClick: () => startRename(index),
+          },
+        ]
+      : []),
+      {
+        label: words.remove,
+        icon: 'CloseLine',
+        className: 'attachment-file-remove',
+        onClick: () => onRemove(index),
+      },
+    ];
 
     return (
-      <ReqoreControlGroup
-        className='attachment-file-actions'
-        gapSize='small'
-        fluid={fluid}
-        fixed={!fluid}
-      >
-        {canRename ? (
-          <ReqoreButton
-            className='attachment-file-rename'
-            icon='Edit2Line'
-            size={buttonSize}
-            minimal
-            flat
-            fluid={fluid}
-            tooltip={words.rename}
-            aria-label={words.renameFile(name)}
-            onClick={(event) => {
-              event.stopPropagation();
-              startRename(index);
-            }}
-          />
-        ) : null}
-        <ReqoreButton
-          className='attachment-file-remove'
-          icon='CloseLine'
-          size={buttonSize}
-          minimal
-          flat
-          fluid={fluid}
-          tooltip={words.removeFile(name)}
-          aria-label={words.removeFile(name)}
-          onClick={(event) => {
-            event.stopPropagation();
-            onRemove(index);
-          }}
-        />
-      </ReqoreControlGroup>
+      <ReqoreDropdown
+        className='attachment-image-card-menu'
+        icon='More2Line'
+        tooltip={words.moreActions}
+        aria-label={words.fileActions(name)}
+        size={controlSize}
+        flat
+        fixed
+        useTargetWidth={false}
+        items={items}
+      />
     );
   };
 
@@ -237,21 +279,19 @@ export const AttachmentChips = ({ files, onRemove, onRename, disabled }: IAttach
                 {editingIndex === index ? (
                   renameInput(index, true)
                 ) : (
-                  <>
-                    <ReqoreTag
-                      label={file.name}
-                      size='small'
-                      appearance='text'
-                      // capped, so a long name is cut in the middle and keeps its extension; a tag with a width
-                      // wraps instead. The card's column stretches it to the card's width.
-                      maxWidth='100%'
-                      truncate='middle'
-                      labelAlign='left'
-                      onClick={() => setPreviewIndex(imageIndex)}
-                    />
-                    {fileButtons(index, true)}
-                  </>
+                  <ReqoreTag
+                    label={file.name}
+                    size='small'
+                    appearance='text'
+                    // capped, so a long name is cut in the middle and keeps its extension; a tag with a width
+                    // wraps instead. The card's column stretches it to the card's width.
+                    maxWidth='100%'
+                    truncate='middle'
+                    labelAlign='left'
+                    onClick={() => setPreviewIndex(imageIndex)}
+                  />
                 )}
+                {cardMenu(index)}
               </StyledImageCard>
             ))}
           </ReqoreControlGroup>
@@ -262,15 +302,14 @@ export const AttachmentChips = ({ files, onRemove, onRename, disabled }: IAttach
               editingIndex === index ? (
                 renameInput(index)
               ) : (
-                <ReqoreControlGroup
+                <ReqoreTag
                   key={`${file.name}-${index}`}
                   className='attachment-file-chip'
-                  gapSize='tiny'
-                  verticalAlign='center'
-                >
-                  <ReqoreTag icon='AttachmentLine' label={file.name} size='small' />
-                  {fileButtons(index)}
-                </ReqoreControlGroup>
+                  icon='AttachmentLine'
+                  label={file.name}
+                  size={controlSize}
+                  actions={chipActions(index)}
+                />
               )
             )}
           </ReqoreControlGroup>

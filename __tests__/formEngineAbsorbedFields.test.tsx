@@ -138,30 +138,25 @@ describe('a field that absorbs a sibling', () => {
     ).toContain('Language'));
   });
 
-  it("changes an absorbed default in the row that holds it", async () => {
-    // The language holds its default, so it is said under the form ("Language: Qore · Change"); it has no row of its
-    // own, so Change opens the code field's row, where its control is.
+  it('shows an absorbed default in the row that holds it, and nowhere else', async () => {
+    // The language holds its default; it has no row of its own, so the code field's row says it, as it says any
+    // language the code is in (a code field's closed row carries the language it absorbs).
     const withDefault: IOptionsSchema = {
       ...OPTIONS,
       language: { ...OPTIONS.language, default_value: 'qore' } as IOptionsSchema[string],
+      source: { ...OPTIONS.source, ui_type: 'code-editor' } as IOptionsSchema[string],
     };
     const { container } = renderForm(withDefault, {
       ...(VALUE as Record<string, unknown>),
       language: { type: 'string', value: 'qore' },
     } as never);
 
-    const note = await waitFor(() => {
-      const element = container.querySelector('[data-field-default="language"]');
-      expect(element).toBeTruthy();
-      return element!;
-    });
-    fireEvent.click(note.querySelector('.form-default-change')!);
-
     await waitFor(() =>
-      expect(container.querySelector('.options-readfirst-absorbed')?.textContent).toContain('Language')
+      expect(
+        rowFor(container, 'source')?.querySelector('.options-readfirst-absorbed-tag')?.textContent
+      ).toContain('Qore')
     );
-    expect(
-      container.querySelector('[data-field="source"].readfirst-row-editing, [data-field="source"].options-readfirst-card')
-    ).toBeTruthy();
+    expect(rowFor(container, 'language')).toBeNull();
+    expect(container.querySelector('[data-field-default]')).toBeNull();
   });
 });

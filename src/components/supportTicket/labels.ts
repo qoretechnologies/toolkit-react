@@ -107,6 +107,10 @@ export interface ISupportTicketLabels {
   renameFile: (filename: string) => string;
   /** A staged file's remove button: which file it takes off the message. */
   removeFile: (filename: string) => string;
+  /** The remove in a staged picture's ⋯ menu, beside Rename. */
+  remove: string;
+  /** A staged picture's ⋯ menu, for a screen reader: which file its actions are for. */
+  fileActions: (filename: string) => string;
   clickToPreview: string;
 
   /* ── interface references (`InterfaceReferenceTags`) ── */
@@ -341,6 +345,8 @@ export const DEFAULT_SUPPORT_TICKET_LABELS: ISupportTicketLabels = {
   rename: 'Rename',
   renameFile: (filename) => `Rename “${filename}”`,
   removeFile: (filename) => `Remove “${filename}”`,
+  remove: 'Remove',
+  fileActions: (filename) => `More actions for “${filename}”`,
   clickToPreview: 'Click to preview',
 
   openReference: (kind, name) => `Open ${kind} ${name}`,

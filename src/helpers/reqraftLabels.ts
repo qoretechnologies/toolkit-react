@@ -340,13 +340,11 @@ export interface IFormEngineLabels {
   boxPending: string;
   oneOfRequired: string;
   nothingSet: string;
-  /** A field that holds its default, which nobody set, as a statement about the field: "Default mode: Simulate",
-   *  "Timeout: 30" ("Uses Qore" only where there is no field to name). A yes/no field (`yesNo`, its value) is its
-   *  label or its negation: "Enabled", "Not enabled", never "Uses Yes for Enabled?". */
+  /** @deprecated A field holding its default is an ordinary field of the form now; nothing reads these three. */
   usesDefault: (value: string, label?: string, yesNo?: boolean) => string;
-  /** Opens a field that holds its default, to change it. */
+  /** @deprecated See `usesDefault`. */
   changeDefault: string;
-  /** The same, named for a screen reader: "Change Language". */
+  /** @deprecated See `usesDefault`. */
   changeDefaultLabel: (label: string) => string;
   noFieldsMatch: string;
   showFewer: string;

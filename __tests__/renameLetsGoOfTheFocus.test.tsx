@@ -36,7 +36,8 @@ const watchBlur = (input: HTMLInputElement) => {
   return onPage;
 };
 
-const FILE = new File(['png'], 'screenshot-1.png', { type: 'image/png' });
+// a chip, whose pencil is its own action (a picture's Rename is in its card's ⋯, the same input)
+const FILE = new File(['started 02:00'], 'run-1.log', { type: 'text/plain' });
 
 const renderChips = (onRename = vi.fn()) => {
   const result = render(

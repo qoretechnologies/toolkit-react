@@ -129,4 +129,29 @@ describe('the object field', () => {
     expect(container.querySelectorAll('.array-auto-item')).toHaveLength(2);
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it('puts its Remove on the add button\'s row, and Remove empties the field', async () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <ReqoreUIProvider>
+        <FetchContext.Provider value={emptyFetchContext()}>
+          <Host onChange={onChange} />
+        </FetchContext.Provider>
+      </ReqoreUIProvider>
+    );
+
+    await waitFor(() => expect(container.querySelectorAll('.array-auto-item')).toHaveLength(1));
+    // one row: the add button, then Remove
+    const row = container.querySelector('.array-auto-add-row');
+    expect(row, 'the add button has a row of its own actions').toBeTruthy();
+    const buttons = [...row!.querySelectorAll<HTMLElement>('.reqore-button')];
+    // a button draws its words more than once (copies hidden from a reader, for its animation): read the first
+    const words = (button: HTMLElement) => button.querySelector('.reqore-button-text-content')?.textContent?.trim();
+    expect(buttons.map(words)).toEqual(['Add new item for "Values"', 'Remove']);
+    expect(buttons[1].classList.contains('reqraft-object-field-remove')).toBe(true);
+
+    fireEvent.click(buttons[1]);
+    // a yaml field emptied is an empty document
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(''));
+  });
 });

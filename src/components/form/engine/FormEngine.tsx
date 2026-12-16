@@ -67,7 +67,6 @@ import {
   isPlainObject,
   last,
   omit,
-  sortBy,
   uniq,
 } from 'lodash';
 import map from 'lodash/map';
@@ -143,7 +142,6 @@ import {
   IFormReadinessLabels,
   TCompactSort,
 } from './compactToolbarContext';
-import { DefaultsNote } from './DefaultsNote';
 import { HiddenFieldsNote, IHiddenFieldWithValue } from './HiddenFieldsNote';
 import {
   OptionFieldMessages,
@@ -194,7 +192,6 @@ import {
   isUnsetSchemaHash,
   formatOptionValue,
   hostValuePreview,
-  defaultYesNo,
 } from './readFirst';
 import {
   OpenBoxMark,
@@ -346,7 +343,10 @@ const getAbsorbingHosts = (options: IOptionsSchema | undefined): Record<string, 
   return absorbedBy;
 };
 
-/** Whether the defaults note can describe the value. Expressions and structured values need their editor. */
+/**
+ * Whether a field holds its default as a plain value (text, a number, yes / no, a choice), which the row holding it
+ * says. Expressions and structured values need their editor.
+ */
 const holdsScalarDefault = (schema?: TQorusFormFieldSchema, field?: IQorusFormField): boolean => {
   const fallback = getDefaultValue(schema);
   return !!field &&
@@ -1304,8 +1304,8 @@ export interface IFormEngineProps extends Omit<IReqoreCollectionProps, 'onChange
   focusAttentionRequest?: number;
   /**
    * Open a named field and put the caret in it: each new `seq` brings the field `name` out of wherever it is folded
-   * (a closed Optional or Set box, its "N more fields", the line of defaults under the form, the row of a field that
-   * absorbs it) and opens it, as a click on it would. For a host's own way to a field ("Set the subject" in an
+   * (a closed Optional or Set box, its "N more fields", the row of a field that absorbs it) and opens it, as a click on
+   * it would. For a host's own way to a field ("Set the subject" in an
    * example). Like `focusAttentionRequest`, it takes the caret even from the host's own button.
    */
   focusFieldRequest?: { name: string; seq: number };
@@ -1877,9 +1877,6 @@ const FormEngineImpl = ({
   // fault only then (or after a submit attempt, `revealRequired`): a form nobody has
   // touched is not already wrong.
   const [visitedOptions, setVisitedOptions] = useState<string[]>([]);
-  /* The fields the person chose to change from their default ("Language: Qore · Change"): ordinary rows from then on
-     (`DefaultsNote`). */
-  const [changedDefaults, setChangedDefaults] = useState<string[]>([]);
   const lastExpandedOptions = useRef<string[]>([]);
   useEffect(() => {
     const left = lastExpandedOptions.current.filter((name) => !expandedOptions.includes(name));
@@ -3562,18 +3559,6 @@ const FormEngineImpl = ({
   );
   /* Which field holds each absorbed one (`absorb_fields`): a code field's language has no row of its own. */
   const absorbingHosts = useMemo(() => getAbsorbingHosts(options), [options]);
-  /* "Change" on a default (`DefaultsNote`): the field becomes an ordinary row, opened to be changed. A field another
-     absorbs has no row to open (a code field's language is chosen in the code field's row), so the row that holds it
-     is opened, where its control is. Opening its own name opened nothing, and the line went away. */
-  const changeDefault = useCallback(
-    (optionName: string) => {
-      setChangedDefaults((current) =>
-        current.includes(optionName) ? current : [...current, optionName]
-      );
-      expandOption(absorbingHosts[optionName] ?? optionName);
-    },
-    [expandOption, absorbingHosts]
-  );
   /* The field a host asked to open (`focusFieldRequest`): the box that holds it is opened for it, however the form
      folds that box. */
   const [requestedField, setRequestedField] = useState<string>();
@@ -3641,8 +3626,8 @@ const FormEngineImpl = ({
     for (const name of arrived) {
       openedRequiredNames.current.add(name);
       const host = absorbingHosts[name];
-      // An absorbed field has no row to open. Keep its untouched scalar default in
-      // the defaults note; when it needs an editor, open the row that actually holds it.
+      // An absorbed field has no row to open. One that already holds its default has nothing to fill
+      // in, and the row that holds it says it; when it needs an editor, open the row that holds it.
       const field = (availableOptions as TQorusForm)[name];
       if (host && holdsScalarDefault(options[name], field)) continue;
       rows.add(host ?? name);
@@ -3915,9 +3900,9 @@ const FormEngineImpl = ({
   }, [focusAttentionRequest]);
 
   // A host's way to one field (`focusFieldRequest`): each new request brings the field out of wherever the form
-  // folds it and opens it, as a click on it would. Through "Change" (`changeDefault`), so a field the line of
-  // defaults holds becomes a row and one another field absorbs opens in the row that holds it; the box holding the
-  // row opens for it (`requestedField`). The host's button holds the caret, so it lets go of it here, as for
+  // folds it and opens it, as a click on it would. A field another field absorbs opens in the row that holds it (a
+  // code field's language is chosen in the code field's row); the box holding the row opens for it
+  // (`requestedField`). The host's button holds the caret, so it lets go of it here, as for
   // `focusAttentionRequest`, and the row's own open effect takes it.
   const lastFieldRequest = useRef(focusFieldRequest?.seq);
   useEffect(() => {
@@ -3938,7 +3923,7 @@ const FormEngineImpl = ({
     const rowName = absorbingHosts[name] ?? name;
     setRequestedField(rowName);
     if (!expandedOptions.includes(rowName)) {
-      changeDefault(name);
+      expandOption(rowName);
       return;
     }
     // Already open: its open effect has run, so the caret goes to its control here. A card asked for by name takes
@@ -3960,30 +3945,6 @@ const FormEngineImpl = ({
     }
   }, [expandedOptions]);
 
-  /* A field the person never touched whose value is its default is not something they set: it is said under the
-     form ("Language: Qore · Change", `DefaultsNote`), not listed as "Set". Not a field
-     they have been to, opened, or chose to change; not one nobody can change, one whose value is an expression,
-     or a structured value (a hash or a list, which its row summarises). */
-  const isUntouchedDefault = useCallback(
-    (name: string): boolean => {
-      const schema = options?.[name];
-      if (
-        !schema ||
-        !('default_value' in schema) ||
-        // a field nobody can change is a row, which says why (its lock)
-        schema.disabled ||
-        (schema as { readonly?: boolean }).readonly ||
-        changedDefaults.includes(name) ||
-        expandedOptions.includes(name) ||
-        visitedOptions.includes(name)
-      ) {
-        return false;
-      }
-      return holdsScalarDefault(schema, availableOptions?.[name] as IQorusFormField | undefined);
-    },
-    [options, changedDefaults, expandedOptions, visitedOptions, availableOptions]
-  );
-
   // Read-first completion summary (how many shown options have a value set),
   // surfaced as a progress meter at the top of the compact form.
   const readFirstCompletion = useMemo(
@@ -3992,15 +3953,10 @@ const FormEngineImpl = ({
         omit(availableOptions, [
           // a hidden field (its `depends_on` does not hold) is not in the form, nor in its meter
           ...dependencyLockedNames,
-          /* nor is a default nobody set, which is said under the form and not in the Set box: counted, the line
-             said "11/17 set" over a Set box of 9 */
-          ...Object.keys(availableOptions || {}).filter(
-            (name) => getOptionBucket(name) === 'set' && isUntouchedDefault(name)
-          ),
         ]) as Record<string, IQorusFormField | undefined>,
         (name) => getOptionBucket(name) === 'attention'
       ),
-    [JSON.stringify(availableOptions), getOptionBucket, dependencyLockedNames, isUntouchedDefault]
+    [JSON.stringify(availableOptions), getOptionBucket, dependencyLockedNames]
   );
 
   /* The hidden fields (their `depends_on` does not hold) that hold a value: kept, not dropped silently, so the form
@@ -4110,9 +4066,11 @@ const FormEngineImpl = ({
 
   const getCustomMenuTemplateItems = useCallback<(optionName: string) => TCustomTemplateItems>(
     (optionName) => {
+      /* One line each: a type's description, where it says more than its name, is its tooltip. Some types' descriptions
+         only repeat their names, and drawn under the others they made a menu of entries of two heights. */
       return compactValue?.map((type) => ({
         label: type.display_name,
-        description: descriptionBeyondItsName(type.short_desc, type.display_name),
+        tooltip: descriptionBeyondItsName(type.short_desc, type.display_name),
         onClick: (_e: any, removeTemplate: any) => {
           removeTemplate?.();
           handleValueChange(optionName, undefined, type.name);
@@ -5028,16 +4986,11 @@ const FormEngineImpl = ({
       if (!readOnly) return fresh;
       return fresh === 'optional' ? undefined : 'set';
     };
-    // the defaults nobody set (`isUntouchedDefault`), said under the form
-    const defaultEntries: TRowEntry[] = [];
+    // A field holding its default is a field of the form like any other: in the box its value puts it in.
     groupKeys.forEach((groupName) => {
       grouped[groupName].forEach((entry) => {
         const b = readBucketOf(entry);
         if (!b) return;
-        if (b === 'set' && !entry.hidden && isUntouchedDefault(entry.name)) {
-          defaultEntries.push(entry);
-          return;
-        }
         if (!buckets[b][groupName]) {
           buckets[b][groupName] = [];
           bucketGroups[b].push(groupName);
@@ -5362,12 +5315,8 @@ const FormEngineImpl = ({
       const nestedKeys = uniq(groupKeys.map(keyOf));
       const listedByGroup: Record<string, TRowEntry[]> = {};
       const addableByGroup: Record<string, TRowEntry[]> = {};
-      /* A field nobody touched whose value is its default is said once, on the line under the form ("Language: Qore ·
-         Change", `DefaultsNote`), as the boxes say it: listed here too, a plain form drew it twice. */
-      const onTheDefaultsLine = new Set(defaultEntries.map(({ name }) => name));
       groupKeys.forEach((groupName) => {
         grouped[groupName].forEach((entry) => {
-          if (onTheDefaultsLine.has(entry.name)) return;
           const target = entry.hidden ? addableByGroup : listedByGroup;
           (target[keyOf(groupName)] ||= []).push(entry);
         });
@@ -5844,31 +5793,6 @@ const FormEngineImpl = ({
                       );
                     })
                   }
-                  {/* the defaults nobody set, under the boxes */}
-                  <DefaultsNote
-                    fields={sortBy(defaultEntries, ({ name }) =>
-                      Object.keys(options || {}).indexOf(name)
-                    ).map(({ name }) => ({
-                      name,
-                      label: (options?.[name]?.display_name as string | undefined) || name,
-                      value:
-                        hostValuePreview(name, availableOptions?.[name] as IQorusFormField, options?.[name], formatValue) ??
-                        ((options?.[name]?.default_value_display_name as string | undefined) ||
-                        formatOptionValue(
-                          availableOptions?.[name] as IQorusFormField,
-                          options?.[name]
-                        )),
-                      choice: !!(options?.[name]?.allowed_values as unknown[] | undefined)?.length,
-                      description: options?.[name]?.default_value_desc as string | undefined,
-                      // a yes/no field is said as a statement ("Enabled"), not "Uses Yes for Enabled?"
-                      yesNo: defaultYesNo(
-                        availableOptions?.[name] as IQorusFormField | undefined,
-                        options?.[name]
-                      ),
-                    }))}
-                    color={cMuted}
-                    onChange={readOnly ? undefined : changeDefault}
-                  />
                 </StyledCompactPanel>
                 {/* The rows, each drawn once into its own node; the boxes above show them (`rowPlaces`). After the
                     boxes, so the places they draw are in the page when the rows' own effects run. */}

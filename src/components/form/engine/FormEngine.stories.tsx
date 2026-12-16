@@ -2231,7 +2231,7 @@ export const AnAbsorbedDefaultIsChangedInTheRowThatHoldsIt: Story = {
     docs: {
       description: {
         story:
-          'A form opens its required editors automatically. A code field absorbs the required Language, which holds its default: the line under the form says "Language: Qore" with a Change. Language has no row of its own (it is chosen in the Source Code row), so Change opens the Source Code row, where the language control is. It used to open nothing.',
+          'A form opens its required editors automatically. A code field absorbs the required Language, which holds its default: Language has no row of its own, so the Source Code row says it (Qore, with its logo), as it says any language the code is in. Opening the Source Code row shows the language control in it.',
       },
     },
   },
@@ -2267,16 +2267,20 @@ export const AnAbsorbedDefaultIsChangedInTheRowThatHoldsIt: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    const note = await waitFor(() => {
-      const element = canvasElement.querySelector<HTMLElement>('[data-field-default="language"]');
-      expect(element, 'the default line names the language').toBeTruthy();
+    // the Source Code row says the language it holds, its default
+    const row = await waitFor(() => {
+      const element = canvasElement.querySelector<HTMLElement>('[data-field="source"]');
+      expect(
+        element?.querySelector('.options-readfirst-absorbed-tag')?.textContent,
+        'the code field\'s row says the language'
+      ).toContain('Qore');
       return element!;
     });
-    expect(note.textContent).toContain('Language: Qore');
+    await expect(canvasElement.querySelector('[data-field-default]'), 'no line under the form').toBeNull();
 
-    fireEvent.click(note.querySelector('.form-default-change') as HTMLElement);
+    fireEvent.click(row);
 
-    // Change opened the row that holds the language, with the language control in it
+    // opening it shows the language control in it
     await waitFor(() =>
       expect(
         canvasElement.querySelector(
@@ -4695,18 +4699,8 @@ export const CompactBasic: Story = {
     });
 
     // A scalar row (Number option = 42, ui_type number) edits inline. (The
-    // '123' options are ui_type richtext — complex — and open the card.) 42 is its default and nobody set it,
-    // so it is said under the form ("Number option: 42") until it is changed.
-    await waitFor(() =>
-      expect(
-        document.querySelector('.form-default-note[data-field-default="numberOption"]')?.textContent
-      ).toContain('Number option: 42')
-    );
-    await fireEvent.click(
-      document.querySelector(
-        '.form-default-note[data-field-default="numberOption"] .form-default-change'
-      ) as HTMLElement
-    );
+    // '123' options are ui_type richtext — complex — and open the card.) 42 is its default: an ordinary row.
+    await _testsClickText('42');
     await waitFor(() => expect(document.querySelector('.options-readfirst-inline')).toBeTruthy(), {
       timeout: 10000,
     });
@@ -6919,19 +6913,19 @@ export const CompactEnumRichtextValue: Story = {
     } as unknown as IOptions,
   },
   play: async () => {
-    // Qore is the field's default and nobody set it: it is said under the form, by its label.
+    // Read-first resolves the richtext-wrapped value to its label + logo (Qore is the field's default: an
+    // ordinary row).
     await waitFor(
-      () =>
-        expect(
-          document.querySelector('.form-default-note[data-field-default="lang"]')?.textContent
-        ).toContain('Language: Qore'),
+      () => {
+        const row = document.querySelector('.readfirst-row[data-field="lang"]');
+        expect(row?.textContent).toContain('Qore');
+        expect(row?.querySelector('.reqore-icon img')).toBeTruthy();
+      },
       { timeout: 10000 }
     );
-    // Change → the RADIO renders (not a rich-text box) with every language.
+    // Drill in → the RADIO renders (not a rich-text box) with every language.
     await fireEvent.click(
-      document.querySelector(
-        '.form-default-note[data-field-default="lang"] .form-default-change'
-      ) as HTMLElement
+      document.querySelector('.readfirst-row[data-field="lang"]') as HTMLElement
     );
     await waitFor(
       () => {
@@ -8644,14 +8638,7 @@ export const CompactShowcase: Story = {
 
     // Default-value notes and validation/dependency hints now render as a compact
     // INLINE reason (no ⓘ, no panel) — visible without any interaction.
-    // A field at its default nobody set is said under the form, its default's description with it.
-    await waitFor(() =>
-      expect(
-        [...document.querySelectorAll('.form-default-note')].some((note) =>
-          (note.textContent ?? '').includes('Falls back to 30 seconds when unset.')
-        )
-      ).toBe(true)
-    );
+    await _testsWaitForText('Default: thirty — Falls back to 30 seconds when unset.');
     // Dedicated schema messages stay prominent PANELS, also always visible.
     await expect(infoPanel('apiEndpoint')).toBeTruthy();
     await _testsWaitForText('v1 endpoints are deprecated — migrate to /v2 before 2026-09.');

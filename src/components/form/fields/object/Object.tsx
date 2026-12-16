@@ -381,18 +381,23 @@ export const ReqraftObjectFormField = memo(
           compact={compact}
           disabled={disabled}
           size={rest.size}
+          // Remove empties the whole field: on the add button's row, saying in its tooltip what it removes
+          besideAdd={
+            treeData ?
+              <ReqoreButton
+                className='reqraft-object-field-remove'
+                onClick={() => handleTreeDataChange(undefined)}
+                fixed
+                icon='CloseLine'
+                disabled={disabled}
+                size={rest.size}
+                tooltip={fieldWords.removeAllValues}
+              >
+                {fieldWords.remove}
+              </ReqoreButton>
+            : undefined
+          }
         />
-        {treeData && (
-          <ReqoreButton
-            onClick={() => handleTreeDataChange(undefined)}
-            fixed
-            icon='CloseLine'
-            disabled={disabled}
-            size={rest.size}
-          >
-            {fieldWords.remove}
-          </ReqoreButton>
-        )}
       </>
     );
 
