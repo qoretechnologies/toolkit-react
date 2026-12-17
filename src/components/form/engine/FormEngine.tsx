@@ -2332,6 +2332,12 @@ const FormEngineImpl = ({
     }
 
     const toEmit = size(localValue.fields) ? (localValue.fields as TQorusForm) : undefined;
+    /* The host holds this report now, not the value the mirror was rebuilt from. Kept, the mirror read a later
+       edit back to that value as a mirror and held it back: a note the host had loaded as "A", edited to "AB"
+       and put back to "A" stayed "AB" in the host while the field showed "A", and a name typed out to the one
+       the host had suggested stayed at the part reported first. The host's next change of its own sets it again
+       (the sync-down below). */
+    mirroredValue.current = undefined;
     lastEmittedValue.current = toEmit;
     inFlight.record(toEmit);
     const meta = size(localValue.meta) ? localValue.meta : undefined;
