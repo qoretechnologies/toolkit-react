@@ -652,10 +652,14 @@ export const InjectedOptionActionsEditCard: Story = {
       ).toBeTruthy();
     });
 
-    // the card's name is centred on its actions, not above them
+    // the card's name is centred on its actions, not above them: its words, as its cell beside the editor reaches
+    // down to the editor's first line
     const header = document.querySelector('.options-readfirst-card-header') as HTMLElement;
-    const [heading, actions] = [...header.children].map((el) => el.getBoundingClientRect());
-    await expect(Math.abs(heading.top + heading.height / 2 - (actions.top + actions.height / 2))).toBeLessThanOrEqual(2);
+    const [name, actions] = [
+      header.querySelector('.options-readfirst-label-text')!,
+      header.querySelector(':scope > :last-child')!,
+    ].map((el) => el.getBoundingClientRect());
+    await expect(Math.abs(name.top + name.height / 2 - (actions.top + actions.height / 2))).toBeLessThanOrEqual(2);
   },
 };
 

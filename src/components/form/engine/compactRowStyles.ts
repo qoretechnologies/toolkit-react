@@ -1,6 +1,7 @@
 import { ReqoreFonts, ReqoreP, ReqorePanel } from '@qoretechnologies/reqore';
 import { GAP_FROM_SIZE, SIZE_TO_PX, TSizes } from '@qoretechnologies/reqore/dist/constants/sizes';
 import styled, { css } from 'styled-components';
+import { CARD_HEADER_PIN_Z_INDEX } from './cardHeaderPin';
 
 // Styled primitives for the compact (read-first) rows and their editor cards.
 // Shared between FormEngine and the extracted CompactRow component.
@@ -108,6 +109,8 @@ export const labelAffordanceWidth = (coarse = false): number =>
 export const LABEL_AFFORDANCE_WIDTH = labelAffordanceWidth();
 export const LABEL_COL_VAR = '--readfirst-label-col';
 export const LABEL_COL = `var(${LABEL_COL_VAR}, ${COMPACT_LABEL_COL}px)`;
+/** A row's columns, read or open: its name, its value or editor, its actions. An open card keeps them. */
+export const ROW_COLUMNS = `${LABEL_COL} minmax(0, 1fr) auto`;
 export const PANEL_LEFT_CSS = `calc(${LABEL_COL} + ${COMPACT_ROW_PAD_X + COMPACT_ROW_GAP - 10}px)`;
 
 // Glass sticky header: override `.reqore-panel-title` (the surface ReqorePanel
@@ -542,7 +545,13 @@ export const StyledClusterNode = styled.span<{ $color: string; $filled: boolean;
 /** The room between an open card's heading and its body. */
 export const CARD_GAP = 8;
 
-export const StyledEditCard = styled.div<{ $bg: string; $border: string; $calm?: boolean }>`
+export const StyledEditCard = styled.div<{
+  $bg: string;
+  $border: string;
+  $calm?: boolean;
+  /** Calm, at a width with a label column: the open field keeps its row's columns (see below). */
+  $besideLabel?: boolean;
+}>`
   display: flex;
   flex-flow: column;
   gap: ${CARD_GAP}px;
@@ -560,6 +569,66 @@ export const StyledEditCard = styled.div<{ $bg: string; $border: string; $calm?:
         border: 1px solid ${$border};
         border-radius: 8px;
       `}
+
+  /* What the open field edits, its absorbed siblings first. Only the beside layout makes it a box of its own. */
+  > .options-readfirst-card-body {
+    display: contents;
+  }
+
+  /* Calm, where the form has a label column: an open field keeps its row's columns, as a field edited in its row
+     does - its name in the label column, its editor in the value column, its actions at the end - so a long editor
+     (a paragraph, markdown, a nested form) no longer drops under its name across the whole row, a second layout on
+     the same form. Its description and tags take a line of their own under the editor, across the row, as an open
+     row's do. The editor's first control (38px, an open row's is 32px) is centered 22px down, where a read row
+     centers its name, so the name does not move when the field opens; the name's line and the 32px actions are
+     centered on it. On a phone the name stays above its editor. */
+  ${({ $besideLabel }) =>
+    $besideLabel ?
+      css`
+        display: grid;
+        grid-template-columns: ${ROW_COLUMNS};
+        column-gap: 6px;
+        row-gap: 2px;
+        align-items: start;
+        padding-top: 3px;
+        padding-bottom: 10px;
+        > .options-readfirst-card-header,
+        > .options-readfirst-card-header > :first-child {
+          display: contents;
+        }
+        > .options-readfirst-card-header > :first-child > .options-readfirst-card-label {
+          grid-column: 1;
+          grid-row: 1;
+          min-width: 0;
+          padding-top: 11px;
+        }
+        > .options-readfirst-card-header > :last-child {
+          grid-column: 3;
+          grid-row: 1;
+          padding-top: 3px;
+        }
+        > .options-readfirst-card-body {
+          grid-column: 2;
+          grid-row: 1;
+          display: flex;
+          flex-flow: column;
+          gap: ${CARD_GAP}px;
+          min-width: 0;
+        }
+        > .options-readfirst-card-header > :first-child > .options-readfirst-card-desc,
+        > .options-readfirst-card-header > :first-child > .options-readfirst-card-tags {
+          grid-column: 1 / -1;
+        }
+        /* A card taller than the screen keeps its name and its actions in view while its editor scrolls (as its
+           heading pins in the other layouts); they stand beside the editor, so nothing of it goes under them. */
+        &[data-pins-header='true'] > .options-readfirst-card-header > :first-child > .options-readfirst-card-label,
+        &[data-pins-header='true'] > .options-readfirst-card-header > :last-child {
+          position: sticky;
+          top: var(--readfirst-card-pin-top, 0px);
+          z-index: ${CARD_HEADER_PIN_Z_INDEX};
+        }
+      `
+    : ''}
 
   /* A stacked heading: the name and the card's actions on its first line, the description across the card under
      them. The name keeps its one line: where it and the actions do not fit side by side, the actions take a line of
@@ -960,7 +1029,7 @@ export const StyledGroupBody = styled.div<{
        min-content width, so a long unbroken value (e.g. a URL) would force the
        grid wider than its container and produce a horizontal scrollbar. The 0
        minimum lets it shrink and the value cell's ellipsis take over instead. */
-    grid-template-columns: ${LABEL_COL} minmax(0, 1fr) auto;
+    grid-template-columns: ${ROW_COLUMNS};
     /* CENTRE the cells vertically: on the common single-line read row the label,
        value and status dot all sit on one centered line. Tall rows (a shown
        description, message panels or a hash preview) opt back into top-alignment

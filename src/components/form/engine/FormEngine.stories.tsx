@@ -6177,7 +6177,7 @@ export const CompactListYamlField: Story = {
     docs: {
       description: {
         story:
-          'Renders a compact form with a list option whose value arrives as its own YAML source: the row summarizes the scopes, never the raw source, and opening it shows them as rows the width of the card, a scope each.',
+          'Renders a compact form with a list option whose value arrives as its own YAML source: the row summarizes the scopes, never the raw source, and opening it shows them as rows the width of the editor’s column beside the field’s name, a scope each.',
       },
     },
     chromatic: { disable: true },
@@ -6228,13 +6228,14 @@ export const CompactListYamlField: Story = {
       },
       { timeout: 10000 }
     );
-    // …each as wide as the card that holds it, not as wide as its words
+    // …each as wide as the editor's column that holds it (beside the name), not as wide as its words
     const card = document.querySelector<HTMLElement>(
       '.options-readfirst-card[data-field="oauth2_scopes"]'
     )!;
+    const column = card.querySelector<HTMLElement>(':scope > .options-readfirst-card-body')!;
     const row = card.querySelector<HTMLElement>('.array-auto-item')!;
     await expect(row.getBoundingClientRect().width).toBeGreaterThan(
-      card.getBoundingClientRect().width * 0.8
+      column.getBoundingClientRect().width * 0.8
     );
   },
 };

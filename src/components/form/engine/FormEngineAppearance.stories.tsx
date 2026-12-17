@@ -968,25 +968,39 @@ const guidedOptions: Record<
   },
 };
 
-const checkOpenEditors = async (canvas: HTMLElement) => {
-  const editor = (name: string) =>
-    canvas.querySelector<HTMLElement>(`[data-field="${name}"] .options-readfirst-card-header`)!;
-  await waitFor(() => expect(editor('address')).toBeVisible());
+/**
+ * The required editors a new form opens together. `beside`: at a width with a label column, each name sits in it,
+ * its editor beside it on the name's line and its actions at the end, its description under the editor across the
+ * row; otherwise (a phone) the name, its description and its editor stack.
+ */
+const checkOpenEditors = async (canvas: HTMLElement, { beside }: { beside: boolean }) => {
+  const card = (name: string) =>
+    canvas.querySelector<HTMLElement>(`.options-readfirst-card[data-field="${name}"]`)!;
+  await waitFor(() => expect(card('address')).toBeVisible());
   const bounds = (element: Element) => element.getBoundingClientRect();
+  const center = (element: Element) => bounds(element).top + bounds(element).height / 2;
   const labels = ['title', 'address'].map((name) => {
-    const header = editor(name);
+    const header = card(name).querySelector(':scope > .options-readfirst-card-header')!;
     const label = header.querySelector('.options-readfirst-card-label')!;
     const description = header.querySelector('.options-readfirst-card-desc')!;
     const collapse = header.querySelector('[aria-label="Close field"]')!;
     expect(collapse).toBeVisible();
     expect(header.querySelector('[aria-label="Done"]')).toBeNull();
-    expect(header.parentElement!.textContent).toContain('Required');
+    expect(card(name).textContent).toContain('Required');
+    const input = within(card(name)).getByRole('textbox');
     expect(bounds(description).left).toBeCloseTo(bounds(label).left, 0);
-    expect(bounds(description).top).toBeGreaterThanOrEqual(bounds(label).bottom);
-    const input = within(header.parentElement!).getByRole('textbox');
-    expect(bounds(input).top).toBeGreaterThanOrEqual(bounds(description).bottom);
-    const center = (element: Element) => bounds(element).top + bounds(element).height / 2;
-    expect(Math.abs(center(collapse) - center(label))).toBeLessThanOrEqual(1);
+    if (beside) {
+      // the name's words, not its cell: the cell reaches down to the editor's first line
+      const words = label.querySelector('.options-readfirst-label-text')!;
+      expect(bounds(input).left).toBeGreaterThanOrEqual(bounds(label).right);
+      expect(Math.abs(center(input) - center(words))).toBeLessThanOrEqual(2);
+      expect(Math.abs(center(collapse) - center(words))).toBeLessThanOrEqual(2);
+      expect(bounds(description).top).toBeGreaterThanOrEqual(bounds(input).bottom);
+    } else {
+      expect(bounds(description).top).toBeGreaterThanOrEqual(bounds(label).bottom);
+      expect(bounds(input).top).toBeGreaterThanOrEqual(bounds(description).bottom);
+      expect(Math.abs(center(collapse) - center(label))).toBeLessThanOrEqual(1);
+    }
     return {
       left: bounds(label).left,
       inputLeft: bounds(input).left,
@@ -1004,12 +1018,12 @@ export const RequiredEditorsOpenTogether: Story = {
     docs: {
       description: {
         story:
-          'A new form opens a short text field and a multiline address together. Their names, help and actions align. Empty required fields can be collapsed, and a completed field can be marked Done.',
+          'A new form opens a short text field and a multiline address together. Each name sits in the label column beside its editor, on the editor’s first line, with its actions at the end of the row and its description under the editor; the two names, help and actions align. Empty required fields can be collapsed, and a completed field can be marked Done.',
       },
     },
   },
   play: async ({ canvasElement }) => {
-    await checkOpenEditors(canvasElement);
+    await checkOpenEditors(canvasElement, { beside: true });
     const name = canvasElement.querySelector<HTMLElement>('[data-field="title"]')!;
     const input = within(name).getByRole('textbox');
     await userEvent.type(input, 'x');
@@ -1043,8 +1057,11 @@ export const RequiredEditorsOnAPhone: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    await _testsWithViewport(390, 844, async () => {
-      await checkOpenEditors(canvasElement);
+    await _testsWithViewport(390, 844, async (narrowed) => {
+      if (narrowed) {
+        await waitFor(() => expect(document.querySelector('.readfirst-narrow')).toBeTruthy());
+      }
+      await checkOpenEditors(canvasElement, { beside: !narrowed });
       await userEvent.click(
         canvasElement.querySelector('[data-field="address"] .options-readfirst-help')!
       );

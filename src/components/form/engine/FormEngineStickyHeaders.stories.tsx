@@ -442,14 +442,22 @@ const casesCard = () =>
     return card!;
   });
 
+/** The card's heading: a band over its body on a phone, a box of no size of its own beside its editor. */
 const cardHeading = (card: HTMLElement) =>
   card.querySelector(':scope > .options-readfirst-card-header') as HTMLElement;
+/** The card's name: what pins, in either layout. */
+const cardName = (card: HTMLElement) =>
+  cardHeading(card).querySelector('.options-readfirst-card-label') as HTMLElement;
+/** The card's actions, at the end of its heading. */
+const cardActions = (card: HTMLElement) =>
+  cardHeading(card).querySelector(':scope > :last-child') as HTMLElement;
 
 /**
- * A card many screens long keeps its heading on screen while its body is read.
+ * A card many screens long keeps its name on screen while its body is read.
  *
- * Measured, as the box headers are: the heading's rect has to sit at the line the pinned chrome above it ends at,
- * while the rows that started under it have gone past.
+ * Measured, as the box headers are: the name's rect, and its actions', have to sit at the line the pinned chrome
+ * above them ends at, while the rows that started beside them have gone past. Beside its editor nothing of the body
+ * goes under the name, so it needs no surface of its own.
  */
 export const ALongCardKeepsItsHeadingWhileItsBodyIsRead: Story = {
   args: casesArgs(80),
@@ -457,29 +465,70 @@ export const ALongCardKeepsItsHeadingWhileItsBodyIsRead: Story = {
     docs: {
       description: {
         story:
-          'An open Cases field whose list is several screens long, in a long form. Scrolled into the list, the card’s heading (its name, its description and its actions) stays pinned under the form’s toolbar and the Set box’s header, opaque, so the reader keeps the name of what they are reading. It pins only because the card is more than one and a half times its scroll area.',
+          'An open Cases field whose list is several screens long, in a long form. Its name is in the label column beside the list, its actions at the end of the row. Scrolled into the list, the name and the actions stay pinned under the form’s toolbar and the Set box’s header while the list scrolls beside them, so the reader keeps the name of what they are reading. They pin only because the card is more than one and a half times its scroll area.',
       },
     },
   },
   play: async () => {
     const card = await casesCard();
     await waitFor(() => expect(card.getAttribute('data-pins-header')).toBe('true'));
+    const list = card.querySelector<HTMLElement>('.case-list-standin')!;
+    /* Beside the list, not over it. */
+    expect(cardName(card).getBoundingClientRect().right).toBeLessThanOrEqual(list.getBoundingClientRect().left);
+    expect(cardActions(card).getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      list.getBoundingClientRect().right
+    );
+    const restingTop = cardName(card).getBoundingClientRect().top;
+
+    /* Into the middle of the list, well past the name's place in the flow. */
+    await scrollTo(scroller().scrollTop + card.getBoundingClientRect().top - pinLine() + 600);
+
+    const name = cardName(card).getBoundingClientRect();
+    /* It moved with the scroll, and then stopped: the scroll reached it. */
+    expect(name.top).toBeLessThan(restingTop);
+    /* Under the Set box's pinned header, not over it and not behind it; its actions on the same line. */
+    const box = boxHeader('Set').getBoundingClientRect();
+    expect(box.top).toBeGreaterThanOrEqual(Math.floor(pinLine()) - 1);
+    expect(Math.abs(name.top - box.bottom)).toBeLessThan(1.5);
+    expect(Math.abs(cardActions(card).getBoundingClientRect().top - box.bottom)).toBeLessThan(1.5);
+    /* The rows that started beside it have gone past, which is what the pin is for. */
+    const firstRow = card.querySelector<HTMLElement>('.case-list-standin-row')!;
+    expect(firstRow.getBoundingClientRect().top).toBeLessThan(name.top);
+    expect(cardName(card).textContent).toContain('Cases');
+  },
+};
+
+/**
+ * On a phone the name is above its editor, so the whole heading pins as a band, and the rows go under it.
+ */
+export const ALongCardKeepsItsHeadingOnAPhone: Story = {
+  args: casesArgs(80),
+  globals: { viewport: { value: 'mobile2', isRotated: false } },
+  parameters: {
+    // As `StickyHeadersOnAPhone`: the engine measures the form, so the width is set on the container.
+    stickyScrollerWidth: 380,
+    docs: {
+      description: {
+        story:
+          'The long Cases card at a phone width, where its name is above the list. Scrolled into the list, the card’s heading (its name, its description and its actions) stays pinned under the Set box’s header as an opaque band, and the rows go under it.',
+      },
+    },
+  },
+  play: async () => {
+    const card = await casesCard();
+    await waitFor(() => expect(document.querySelector('.readfirst-narrow')).toBeTruthy());
+    await waitFor(() => expect(card.getAttribute('data-pins-header')).toBe('true'));
     const restingTop = cardHeading(card).getBoundingClientRect().top;
 
-    /* Into the middle of the list, well past the heading's place in the flow. */
     await scrollTo(scroller().scrollTop + card.getBoundingClientRect().top - pinLine() + 600);
 
     const heading = cardHeading(card).getBoundingClientRect();
-    /* It moved with the scroll, and then stopped: the scroll reached it. */
     expect(heading.top).toBeLessThan(restingTop);
-    /* Under the Set box's pinned header, not over it and not behind it. */
     const box = boxHeader('Set').getBoundingClientRect();
-    expect(box.top).toBeGreaterThanOrEqual(Math.floor(pinLine()) - 1);
     expect(Math.abs(heading.top - box.bottom)).toBeLessThan(1.5);
-    /* The rows it heads have gone under it, which is what the pin is for. */
+    /* The rows it heads have gone under it, and do not read through it. */
     const firstRow = card.querySelector<HTMLElement>('.case-list-standin-row')!;
     expect(firstRow.getBoundingClientRect().top).toBeLessThan(heading.top);
-    /* And they do not read through it. */
     expect(getComputedStyle(cardHeading(card)).backgroundImage).toContain('linear-gradient');
     expect(cardHeading(card).textContent).toContain('Cases');
   },
@@ -508,14 +557,14 @@ export const AShortCardNeverPinsItsHeading: Story = {
     const last = [...card.querySelectorAll<HTMLElement>('.case-list-standin-row')].pop()!;
     await scrollTo(scroller().scrollTop + last.getBoundingClientRect().top - pinLine());
 
-    expect(getComputedStyle(cardHeading(card)).position).not.toBe('sticky');
-    expect(cardHeading(card).getBoundingClientRect().bottom).toBeLessThan(pinLine());
+    expect(getComputedStyle(cardName(card)).position).not.toBe('sticky');
+    expect(cardName(card).getBoundingClientRect().bottom).toBeLessThan(pinLine());
   },
 };
 
 /**
  * With nothing of the form's pinned above it (the toolbar's pin off, the box headers' off: a host whose form is one
- * long field, as the host's Cases are), the heading pins at the scroller's visible top edge, its padding taken
+ * long field, as the host's Cases are), the name pins at the scroller's visible top edge, its padding taken
  * off as Reqore takes it off a panel's header.
  */
 export const ALongCardPinsAtTheTopWithNothingAboveIt: Story = {
@@ -525,19 +574,19 @@ export const ALongCardPinsAtTheTopWithNothingAboveIt: Story = {
     compactPanelProps: { stickyHeader: false },
   },
   parameters: {
-    // Interaction-only: the pinned heading is pictured by `ALongCardKeepsItsHeadingWhileItsBodyIsRead`.
+    // Interaction-only: the pinned name is pictured by `ALongCardKeepsItsHeadingWhileItsBodyIsRead`.
     qlip: { skip: true },
     docs: {
       description: {
         story:
-          'The long Cases card in a form whose toolbar and box headers do not pin. Scrolled into the list, the card’s heading pins at the very top of the scroller, inside its padding, not a padding’s height below it.',
+          'The long Cases card in a form whose toolbar and box headers do not pin. Scrolled into the list, the card’s name pins at the very top of the scroller, inside its padding, not a padding’s height below it.',
       },
     },
   },
   play: async () => {
     const card = await casesCard();
     await waitFor(() => expect(card.getAttribute('data-pins-header')).toBe('true'));
-    const restingTop = cardHeading(card).getBoundingClientRect().top;
+    const restingTop = cardName(card).getBoundingClientRect().top;
     const edge = () => {
       const box = scroller();
 
@@ -546,10 +595,10 @@ export const ALongCardPinsAtTheTopWithNothingAboveIt: Story = {
 
     await scrollTo(scroller().scrollTop + card.getBoundingClientRect().top - edge() + 600);
 
-    const heading = cardHeading(card).getBoundingClientRect();
+    const name = cardName(card).getBoundingClientRect();
 
-    expect(heading.top).toBeLessThan(restingTop);
-    expect(Math.abs(heading.top - edge())).toBeLessThan(1.5);
+    expect(name.top).toBeLessThan(restingTop);
+    expect(Math.abs(name.top - edge())).toBeLessThan(1.5);
     expect(getComputedStyle(toolbar()).position).not.toBe('sticky');
   },
 };

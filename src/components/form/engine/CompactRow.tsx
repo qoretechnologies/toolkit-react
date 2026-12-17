@@ -273,6 +273,7 @@ export const CompactRow = memo(
     optionField,
     hidden = false,
     stackedEditors,
+    narrow = false,
     valid,
     clustered = false,
     clusterFirst = false,
@@ -283,6 +284,8 @@ export const CompactRow = memo(
     optionField: IQorusFormField;
     hidden?: boolean;
     stackedEditors: boolean;
+    /** The form is too narrow for a label column (`readfirst-narrow`): an open field's name goes above its editor. */
+    narrow?: boolean;
     valid: boolean;
     /** Siblings this row renders inside its own container instead of leaving
      *  them a row each — declared by the schema's `absorb_fields`. The pair it
@@ -2086,6 +2089,9 @@ export const CompactRow = memo(
         schema?.intent ?
           (theme?.intents as Record<string, string> | undefined)?.[schema.intent as string]
         : undefined;
+      /* Calm, where the form has a label column: the open field keeps its row's columns, its name beside its editor
+         (StyledEditCard), required editors opened together too. A narrow form keeps its name above. */
+      const besideLabel = !!calm && !narrow;
       return (
         <StyledEditCard
           key={optionName}
@@ -2099,17 +2105,29 @@ export const CompactRow = memo(
           $bg={cHover}
           $border={schemaIntentColor ? `${schemaIntentColor}66` : `${cInfo}66`}
           $calm={calm}
+          $besideLabel={besideLabel}
           data-pins-header={stickyCardHeaders ? String(cardPin.pins) : undefined}
           /* Its own stacking context while it pins, so its heading is above everything in its body and the card as
-             a whole stays under the form's toolbar and box headers (CARD_HEADER_PIN_Z_INDEX). */
-          style={cardPin.pins ? { isolation: 'isolate' } : undefined}
+             a whole stays under the form's toolbar and box headers (CARD_HEADER_PIN_Z_INDEX). Beside its editor, the
+             name and the actions pin themselves, at the same top. */
+          style={
+            cardPin.pins ?
+              {
+                isolation: 'isolate',
+                ...(besideLabel &&
+                  ({ '--readfirst-card-pin-top': `${cardPin.top}px` } as React.CSSProperties)),
+              }
+            : undefined
+          }
         >
           <div
             className='options-readfirst-card-header'
-            data-stacked={stackedEditors || undefined}
+            data-stacked={(stackedEditors && !besideLabel) || undefined}
             style={{
-              // The stacked header lays the description across both columns below the name and actions.
-              ...(!stackedEditors && {
+              // The stacked header lays the description across both columns below the name and actions; beside
+              // its editor, the header is no box of its own (StyledEditCard).
+              ...(!stackedEditors &&
+                !besideLabel && {
                 display: 'flex',
                 alignItems: schema?.short_desc || cardTags.length ? 'flex-start' : 'center',
                 justifyContent: 'space-between',
@@ -2119,7 +2137,7 @@ export const CompactRow = memo(
                  body scrolls out of sight under it, and its surface reaches over the card's gap under it, so the
                  rows go under a margin rather than right under its words. Padding the margin takes back, so it keeps
                  its place in the flow: nothing moves when it pins. */
-              ...(cardPin.pins ?
+              ...(cardPin.pins && !besideLabel ?
                 {
                   position: 'sticky',
                   top: cardPin.top,
@@ -2148,7 +2166,8 @@ export const CompactRow = memo(
                     size='14px'
                   />
                 : null}
-                <StyledLabelName>
+                {/* beside its editor the name fills the label column, its help at the column's edge as on every row */}
+                <StyledLabelName $fill={besideLabel}>
                   <span className='options-readfirst-label-text' style={{ minWidth: 0 }}>
                     {nameWithAsterisk(!!required && !calm)}
                     {/* The `?` belongs here too. The read row and the inline
@@ -2253,57 +2272,59 @@ export const CompactRow = memo(
               {closeExpandedFieldButton}
             </ReqoreControlGroup>
           </div>
-          {/* Absorbed siblings render in the CARD form of an open field too,
-              not only the inline row — which shape a field opens into depends
-              on its type, and absorbing must not depend on that. */}
-          {absorbedNodes}
-          {/* Escape discards here for the same reason it does on the inline
-              row: it is the one keystroke every editor treats as "get me out
-              of this without saving", and a card that ignored it made the
-              keystroke a silent commit. Same handler, same `cancelEdit()`, so
-              the two shapes cannot diverge. */}
-          <div
-            // The card's editor, as the inline row's is: an opened card takes the
-            // caret too (the tap-to-edit rule above), so opening Description or
-            // Source Code by a click or by a blocked submit puts the cursor in it.
-            ref={editorRef}
-            className='options-readfirst-row-editor'
-            style={{ display: 'contents' }}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                event.stopPropagation();
-                cancelEdit();
-              }
-            }}
-          >
-            {/* Same fullscreen focused-editing affordance as the classic cards —
-              the modal mounts when this option is focused. */}
-            <FocusedEditing
-              isFullscreen={focusedEditing === optionName}
-              onClose={() => setFocusedEditing(undefined)}
-              description={(schema?.display_name as string) || optionName}
-              // a card opened to read is viewed in full, not edited
-              {...(readOnly ? { label: feWords.focusedView } : {})}
+          <div className='options-readfirst-card-body'>
+            {/* Absorbed siblings render in the CARD form of an open field too,
+                not only the inline row — which shape a field opens into depends
+                on its type, and absorbing must not depend on that. */}
+            {absorbedNodes}
+            {/* Escape discards here for the same reason it does on the inline
+                row: it is the one keystroke every editor treats as "get me out
+                of this without saving", and a card that ignored it made the
+                keystroke a silent commit. Same handler, same `cancelEdit()`, so
+                the two shapes cannot diverge. */}
+            <div
+              // The card's editor, as the inline row's is: an opened card takes the
+              // caret too (the tap-to-edit rule above), so opening Description or
+              // Source Code by a click or by a blocked submit puts the cursor in it.
+              ref={editorRef}
+              className='options-readfirst-row-editor'
+              style={{ display: 'contents' }}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  event.stopPropagation();
+                  cancelEdit();
+                }
+              }}
             >
-              {focusedEditing === optionName ?
-                <Description
-                  longDescription={schema?.desc}
-                  shortDescription={schema?.short_desc}
-                  longDescriptionShownByDefault
-                />
-              : null}
-              <RowOpenPickerContext.Provider value={openThePicker}>
-                <RowMenuContext.Provider value={rowMenu}>
-                  <PendingEditsContext.Provider value={pendingEdits}>
-                    {/* The card's header names the field, as the inline row's label does: a choice group under it
-                        does not say its name again ("Language:" under "Language"). */}
-                    <RowLabelledContext.Provider value>
-                      {renderOption(optionName, optionField)}
-                    </RowLabelledContext.Provider>
-                  </PendingEditsContext.Provider>
-                </RowMenuContext.Provider>
-              </RowOpenPickerContext.Provider>
-            </FocusedEditing>
+              {/* Same fullscreen focused-editing affordance as the classic cards —
+                the modal mounts when this option is focused. */}
+              <FocusedEditing
+                isFullscreen={focusedEditing === optionName}
+                onClose={() => setFocusedEditing(undefined)}
+                description={(schema?.display_name as string) || optionName}
+                // a card opened to read is viewed in full, not edited
+                {...(readOnly ? { label: feWords.focusedView } : {})}
+              >
+                {focusedEditing === optionName ?
+                  <Description
+                    longDescription={schema?.desc}
+                    shortDescription={schema?.short_desc}
+                    longDescriptionShownByDefault
+                  />
+                : null}
+                <RowOpenPickerContext.Provider value={openThePicker}>
+                  <RowMenuContext.Provider value={rowMenu}>
+                    <PendingEditsContext.Provider value={pendingEdits}>
+                      {/* The card's header names the field, as the inline row's label does: a choice group under it
+                          does not say its name again ("Language:" under "Language"). */}
+                      <RowLabelledContext.Provider value>
+                        {renderOption(optionName, optionField)}
+                      </RowLabelledContext.Provider>
+                    </PendingEditsContext.Provider>
+                  </RowMenuContext.Provider>
+                </RowOpenPickerContext.Provider>
+              </FocusedEditing>
+            </div>
           </div>
         </StyledEditCard>
       );

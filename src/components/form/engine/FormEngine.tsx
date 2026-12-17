@@ -5140,6 +5140,7 @@ const FormEngineImpl = ({
             : ((shownOptions as TQorusForm)[entry.name] as IQorusFormField)
           }
           stackedEditors={stackedEditors}
+          narrow={compactNarrow}
           valid={!invalidFieldNames.has(entry.name)}
           hidden={entry.hidden}
           clustered={clustered}
