@@ -75,6 +75,12 @@ export interface ICompactRowContext {
   options?: IQorusFormSchema;
   operators?: IOperatorsSchema;
   focusedEditing?: string;
+  /**
+   * The open field the reader is working in: the one last opened, or the open one last clicked or focused. A calm form
+   * ends that field, and only that one, with Cancel and Done, so a form with several editors open together does not
+   * repeat them under every one. Where one field is open, it is that one whatever this says.
+   */
+  editingOption?: string;
   showFieldTypes: boolean;
   // Global field-info visibility (tri-state): undefined = default (critical
   // messages auto-open), true = show all, false = hide all.
@@ -100,6 +106,7 @@ export interface ICompactRowContext {
   setHighlightedOptions: React.Dispatch<React.SetStateAction<string[]>>;
   setInfoPanelOverrides: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
   setFocusedEditing: React.Dispatch<React.SetStateAction<string | undefined>>;
+  setEditingOption: React.Dispatch<React.SetStateAction<string | undefined>>;
 
   // Refs
   readRowHeights: MutableRefObject<Record<string, number>>;

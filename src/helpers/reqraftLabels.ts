@@ -257,6 +257,8 @@ export interface IFormEngineLabels {
   draft: string;
   cancelEdit: string;
   cancelEditTooltip: string;
+  /** The words on the button under a field being edited that drops what was typed (its name for a screen reader is `cancelEdit`). */
+  cancel: string;
   closeField: string;
   done: string;
   defaultIs: (value: string, description: string) => string;
@@ -744,6 +746,7 @@ export const DEFAULT_REQRAFT_LABELS: IReqraftLabels = {
     draft: 'Draft',
     cancelEdit: 'Cancel edit',
     cancelEditTooltip: 'Cancel edit — discard your changes and keep the earlier value',
+    cancel: 'Cancel',
     closeField: 'Close field',
     done: 'Done',
     defaultIs: (value, description) => `Default: ${value} — ${description}`,

@@ -442,7 +442,7 @@ export const InjectedCompactOptionActionsMobile: Story = {
     docs: {
       description: {
         story:
-          'Renders the compact rows at phone width with injected actions collapsed into each row\'s overflow menu — the no-hover path, where a hover-gated button would otherwise be unreachable. The menu is opened so the actions are visible.',
+          'Renders the compact rows at phone width with injected actions collapsed into each row\'s one ⋯, with the field\'s own actions — the no-hover path, where a hover-gated button would otherwise be unreachable. The menu is opened so the actions are visible.',
       },
     },
   },
@@ -452,16 +452,16 @@ export const InjectedCompactOptionActionsMobile: Story = {
       { timeout: 10000 }
     );
 
-    // Collapsed: no inline injected buttons at all, one overflow menu per row.
+    // Collapsed: no inline injected buttons at all, in each row's one ⋯ (the field's own menu).
     const rowCount = document.querySelectorAll('.readfirst-row').length;
     await waitFor(() => {
-      expect(document.querySelectorAll('.options-injected-actions-menu').length).toBe(rowCount);
+      expect(document.querySelectorAll('.options-readfirst-field-menu').length).toBe(rowCount);
     });
     expect(document.querySelectorAll('.option-compact-ai-assist').length).toBe(0);
     expect(document.querySelectorAll('.option-compact-always').length).toBe(0);
 
     // Both actions are reachable from the menu — the reason the collapse exists.
-    await _testsClickButton({ selector: '.options-injected-actions-menu', nth: 0 });
+    await _testsClickButton({ selector: '.options-readfirst-field-menu', nth: 0 });
     await waitFor(
       () => {
         const labels = Array.from(document.querySelectorAll('.reqore-menu-item')).map(
@@ -500,7 +500,7 @@ export const InjectedCompactOptionActionsMany: Story = {
     docs: {
       description: {
         story:
-          'Renders the compact rows with five injected actions per option — the first two stay inline and the remaining three collapse into the row\'s overflow menu, which is opened here to show them.',
+          'Renders the compact rows with five injected actions per option — the first two stay inline and the remaining three go into the row\'s one ⋯, with the field\'s own actions, which is opened here to show them.',
       },
     },
   },
@@ -519,9 +519,10 @@ export const InjectedCompactOptionActionsMany: Story = {
     });
     expect(document.querySelectorAll('.option-compact-many-2').length).toBe(0);
     expect(document.querySelectorAll('.option-compact-many-4').length).toBe(0);
-    expect(document.querySelectorAll('.options-injected-actions-menu').length).toBe(rowCount);
+    // the rest are in each row's one ⋯, the field's own menu
+    expect(document.querySelectorAll('.options-readfirst-field-menu').length).toBe(rowCount);
 
-    await _testsClickButton({ selector: '.options-injected-actions-menu', nth: 0 });
+    await _testsClickButton({ selector: '.options-readfirst-field-menu', nth: 0 });
     await waitFor(
       () => {
         const labels = Array.from(document.querySelectorAll('.reqore-menu-item')).map(
@@ -586,7 +587,7 @@ export const InjectedOptionActionsInlineEditing: Story = {
     docs: {
       description: {
         story:
-          'Renders the compact form with the simple `host` field already open, so it edits inline inside the row — the injected per-option action is asserted inside that inline branch.',
+          'Renders the compact form with the simple `host` field already open, so it edits inline inside the row — the injected per-option action is asserted inside that inline branch. The open row ends with its ⋯ in the same column as the read row’s, and Done is under the editor.',
       },
     },
   },
@@ -617,6 +618,17 @@ export const InjectedOptionActionsInlineEditing: Story = {
     expect(injected.getBoundingClientRect().height).toBe(
       neighbour.getBoundingClientRect().height
     );
+
+    // The field's one ⋯ ends its row, open or read: the open Host's and the read Notes' stand in one column.
+    const menuCenter = (field: string) => {
+      const menu = document
+        .querySelector(`[data-field="${field}"]`)
+        ?.querySelector<HTMLElement>('.options-readfirst-field-menu');
+      expect(menu, `${field}’s ⋯`).toBeTruthy();
+      const box = menu!.getBoundingClientRect();
+      return box.left + box.width / 2;
+    };
+    expect(Math.abs(menuCenter('host') - menuCenter('notes'))).toBeLessThanOrEqual(2);
   },
 };
 

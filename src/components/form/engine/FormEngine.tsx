@@ -116,6 +116,7 @@ import { FormValueLabelContext, useFormValueLabel, type TFormValueLabel } from '
 import { CompactRowContext, ICompactRowContext, TCodePreviewRenderer, TReadSummary } from './compactRowContext';
 import {
   CALM_INSET,
+  CALM_ROW_TRAILING,
   COMPACT_ROW_PAD_X,
   COMPACT_LABEL_COL,
   GROUP_INDENT,
@@ -1850,6 +1851,8 @@ const FormEngineImpl = ({
   const theme = useReqoreTheme();
   const calm = useIsCalmForm();
   const [focusedEditing, setFocusedEditing] = useState<string>();
+  // the open field the reader is working in (`editingOption`)
+  const [editingOption, setEditingOption] = useState<string>();
   const [showFieldTypes, setShowFieldTypes] = useState<boolean>(false);
   // Global toggle (toolbar ⓘ): reveal the short-description info panel on every
   // field that has a short_desc. Per-row ⓘ overrides still win over it.
@@ -2004,7 +2007,9 @@ const FormEngineImpl = ({
   }, [compactWrapNode]);
   const compactLaidOutWidth = compactWrapWidth || mountedWrapWidth;
   const compactNarrow =
-    !!compactLaidOutWidth && isCompactNarrow(compactLaidOutWidth, compactLabelColumn);
+    !!compactLaidOutWidth &&
+    // a calm row always has its dot slot and its ⋯ after its value
+    isCompactNarrow(compactLaidOutWidth, compactLabelColumn, calm ? CALM_ROW_TRAILING : 0);
   // a stacked form too narrow for an open row's label beside its actions (`isCompactCramped`)
   const compactNarrowClass = compactNarrow ?
       `readfirst-narrow${isCompactCramped(compactLaidOutWidth) ? ' readfirst-cramped' : ''}`
@@ -3559,6 +3564,8 @@ const FormEngineImpl = ({
       hasAutoFocusedRef.current = true;
       // opened again, it is the person's to work in (`rowHold`)
       rowOpened(optionName);
+      // and the field they are working in (`editingOption`)
+      setEditingOption(optionName);
       setExpandedOptions((prev) =>
         prev.includes(optionName) ? prev
           // single (default): opening a row collapses any other open one.
@@ -4569,6 +4576,7 @@ const FormEngineImpl = ({
       options,
       operators,
       focusedEditing,
+      editingOption,
       showFieldTypes,
       codePreviewRenderer,
       codeEditor: componentOverrides?.['code-editor'],
@@ -4589,6 +4597,7 @@ const FormEngineImpl = ({
       setHighlightedOptions,
       setInfoPanelOverrides,
       setFocusedEditing,
+      setEditingOption,
       readRowHeights,
       originalValue,
       availableOptions,
@@ -4630,6 +4639,7 @@ const FormEngineImpl = ({
       options,
       operators,
       focusedEditing,
+      editingOption,
       showFieldTypes,
       codePreviewRenderer,
       componentOverrides,
@@ -4650,6 +4660,7 @@ const FormEngineImpl = ({
       setHighlightedOptions,
       setInfoPanelOverrides,
       setFocusedEditing,
+      setEditingOption,
       readRowHeights,
       originalValue,
       availableOptions,

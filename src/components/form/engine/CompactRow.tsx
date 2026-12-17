@@ -56,7 +56,9 @@ import { FieldMessageOffers, IFieldMessageOffer } from './FieldMessageOffers';
 import { ReadReveal } from './ReadReveal';
 import {
   CARD_GAP,
+  FIELD_MENU_SLOT_WIDTH,
   PINNED_OVERLAP_PX,
+  STATUS_DOT_SLOT_WIDTH,
   MONO_FONT_STACK,
   StyledActionSlot,
   StyledCardHeading,
@@ -64,6 +66,7 @@ import {
   StyledCodePreview,
   StyledColumn,
   StyledEditCard,
+  StyledEditFoot,
   LABEL_ASTERISK_SIZE,
   StyledLabelBlock,
   StyledLabelAsterisk,
@@ -356,6 +359,14 @@ export const CompactRow = memo(
       CompactRowContext,
       (v) => !!v.alwaysExpandedOptions?.includes(optionName)
     );
+    // the open field the reader is working in (`editingOption`); where it is the only one open, it is this one
+    const isEditedField = useContextSelector(
+      CompactRowContext,
+      (v) =>
+        v.editingOption === optionName ||
+        (v.expandedOptions.length === 1 && v.expandedOptions[0] === optionName)
+    );
+    const setEditingOption = useContextSelector(CompactRowContext, (v) => v.setEditingOption);
     // the box this open field moves to when it is closed, when that is not the one it is shown in
     const isHighlighted = useContextSelector(CompactRowContext, (v) =>
       v.highlightedOptions.includes(optionName)
@@ -1777,51 +1788,153 @@ export const CompactRow = memo(
     // Items the EDITOR inside this row published — see `rowMenuContext`.
     const { rowMenu, items: editorMenuItems } = useRowMenuRegistry();
 
+    const removeFieldItem = {
+      label: feWords.removeField,
+      icon: 'DeleteBinLine',
+      intent: 'danger',
+      className: 'options-readfirst-remove',
+      onClick: () =>
+        confirmAction({
+          title: feWords.removeField,
+          onConfirm: () => removeSelectedOption(optionName),
+        }),
+    } as IReqoreDropdownItem;
+    /* Calm: one ⋯ per field, the same whether the field is read or open. It holds what the field can do besides being
+       edited: Edit fullscreen, Clear value and Revert changes (which were icons beside it), the host's actions and the
+       open editor's own, and Remove field last, red in the menu only. An open field ends with Cancel and Done in words
+       (`editFoot`), so nothing beside it but the ⋯ closes it or throws its edits away. */
+    const calmFieldMenuItems = (open: boolean, locked = false): IReqoreDropdownItem[] => {
+      const items: IReqoreDropdownItem[] = [];
+      if (open || (!locked && (!readOnly || readOnlyOpens))) {
+        items.push({
+          // a card opened to read is viewed in full, not edited
+          label: readOnly ? feWords.viewFullscreen : feWords.editFullscreen,
+          icon: 'FullscreenLine',
+          className: 'options-readfirst-fullscreen',
+          onClick: () => {
+            // a closed field opens with it, as a click on its row opens it
+            if (!open) expandOption(optionName);
+            setFocusedEditing(optionName);
+          },
+        } as IReqoreDropdownItem);
+      }
+      if (hasValue && !readOnly && !locked && !alwaysOpen) {
+        items.push({
+          label: feWords.clearValue,
+          icon: 'CloseCircleLine',
+          className: 'options-readfirst-clear',
+          onClick: () => confirmClearValue(),
+        } as IReqoreDropdownItem);
+      }
+      // open, Cancel puts back what the field held when it was opened: Revert is there when that was not the value
+      // the form loaded with (see `revertButton`)
+      if (changed && (!open || !openedWithFormLoadValue)) {
+        items.push({
+          label: feWords.revertChanges,
+          icon: 'HistoryLine',
+          className: 'options-readfirst-revert',
+          onClick: () =>
+            handleValueChange(optionName, ...restoredFieldChange(originalValue.current?.[optionName])),
+        } as IReqoreDropdownItem);
+      }
+      items.push(...injectedOptionActionMenuItems, ...(open ? editorMenuItems : []));
+      if (removable && !hidden && !locked) {
+        if (items.length) {
+          // a rule, not a gap: without `line` Reqore's divider is an empty row
+          items.push({ divider: true, line: true } as IReqoreDropdownItem);
+        }
+        items.push(removeFieldItem);
+      }
+      return items;
+    };
+    /* Calm: the field being edited ends with Cancel and Done, in words, under its editor and what is said about it.
+       Only that field (`editingOption`): where several are open together, the others carry none, so the buttons are
+       not repeated under every one. Cancel is there once something was typed (an untouched field's Cancel would do
+       what Done does); Done keeps its place at the end, so it does not move when Cancel comes. On a phone the two are
+       an equal pair across the field. A field that is always open has neither. */
+    const editFoot =
+      calm && !alwaysOpen && isEditedField ?
+        <StyledEditFoot className='options-readfirst-edit-foot' $narrow={narrow}>
+          {!isPassiveCloseAction && editedSinceOpened ?
+            <ReqoreButton
+              className='options-readfirst-cancel'
+              size='small'
+              flat
+              minimal
+              fluid={narrow}
+              textAlign='center'
+              // the name a screen reader gives it says which Cancel it is: a dialog's has the same word
+              aria-label={feWords.cancelEdit}
+              onClick={(event: React.MouseEvent) => {
+                event.stopPropagation();
+                cancelEdit();
+              }}
+            >
+              {feWords.cancel}
+            </ReqoreButton>
+          : null}
+          <ReqoreButton
+            className='options-readfirst-done'
+            size='small'
+            fluid={narrow}
+            textAlign='center'
+            onClick={() => {
+              // what was typed inside the field's pause reaches the form before the row closes
+              pendingEdits.flush();
+              collapseOption(optionName);
+            }}
+          >
+            {closeLabel}
+          </ReqoreButton>
+        </StyledEditFoot>
+      : null;
+    // an open field the reader clicks or tabs into is the one they are working in (`editingOption`)
+    const markEditedField = calm ? () => setEditingOption(optionName) : undefined;
+
     // Secondary edit actions tuck into a "More" (⋮) menu so the card header stays
     // calm: Fullscreen always, plus Remove field for a removable option. Rendered
-    // just before the Done ✓ in both expanded layouts.
-    const moreMenu = (
+    // just before the Done ✓ in both expanded layouts. Calm: the field's one ⋯,
+    // the same as its read row's (`calmFieldMenuItems`).
+    const moreMenuButton = (
       <ReqoreDropdown
-        className='options-readfirst-more'
-        icon='More2Fill'
+        // calm: the field's one ⋯, found by the class its read row's has too
+        className={calm ? 'options-readfirst-more options-readfirst-field-menu' : 'options-readfirst-more'}
+        icon={calm ? 'MoreFill' : 'More2Fill'}
         flat
         minimal
         fixed
         size='small'
         tooltip={feWords.moreActions}
-        items={[
-          {
-            // a card opened to read is viewed in full, not edited
-            label: readOnly ? feWords.viewFullscreen : feWords.editFullscreen,
-            icon: 'FullscreenLine',
-            className: 'options-readfirst-fullscreen',
-            onClick: () => setFocusedEditing(optionName),
-          } as IReqoreDropdownItem,
-          ...(removable && !hidden ?
-            [
+        items={
+          calm ?
+            calmFieldMenuItems(true)
+          : [
               {
-                label: feWords.removeField,
-                icon: 'DeleteBinLine',
-                intent: 'danger',
-                onClick: () =>
-                  confirmAction({
-                    title: feWords.removeField,
-                    onConfirm: () => removeSelectedOption(optionName),
-                  }),
+                // a card opened to read is viewed in full, not edited
+                label: readOnly ? feWords.viewFullscreen : feWords.editFullscreen,
+                icon: 'FullscreenLine',
+                className: 'options-readfirst-fullscreen',
+                onClick: () => setFocusedEditing(optionName),
               } as IReqoreDropdownItem,
+              ...(removable && !hidden ? [removeFieldItem] : []),
+              // Consumer-injected actions that did not fit inline (or collapsed
+              // wholesale on touch) land here — this row already has a menu, so they
+              // reuse it rather than adding a second one beside it.
+              ...injectedOptionActionMenuItems,
+              // ...and for the same reason, so do the editor's own actions. Without
+              // this an editor with affordances of its own had to draw a second ⋮
+              // inside the value cell, beside this one.
+              ...editorMenuItems,
             ]
-          : []),
-          // Consumer-injected actions that did not fit inline (or collapsed
-          // wholesale on touch) land here — this row already has a menu, so they
-          // reuse it rather than adding a second one beside it.
-          ...injectedOptionActionMenuItems,
-          // ...and for the same reason, so do the editor's own actions. Without
-          // this an editor with affordances of its own had to draw a second ⋮
-          // inside the value cell, beside this one.
-          ...editorMenuItems,
-        ]}
+        }
       />
     );
+    const moreMenu =
+      calm ?
+        <StyledActionSlot className='options-readfirst-field-menu-slot' $width={FIELD_MENU_SLOT_WIDTH}>
+          {moreMenuButton}
+        </StyledActionSlot>
+      : moreMenuButton;
 
     // The absorbed siblings' controls, rendered inside this row.
     //
@@ -1901,6 +2014,8 @@ export const CompactRow = memo(
                 { minHeight: readRowHeights.current[optionName] }
               : undefined
             }
+            onPointerDownCapture={markEditedField}
+            onFocusCapture={markEditedField}
             {...clusterHoverProps}
           >
             <StyledLabelBlock className='options-readfirst-label-block'>
@@ -2003,14 +2118,15 @@ export const CompactRow = memo(
               {draftChip}
               {/* No Required tag here: while editing, the editor's own
                   OptionFieldMessages strip below already says it. */}
-              {editRowRevertButton}
-              {cancelEditButton}
-              {clearValueButton}
+              {/* Calm: these are in the ⋯ and under the editor (`editFoot`). */}
+              {calm ? null : editRowRevertButton}
+              {calm ? null : cancelEditButton}
+              {calm ? null : clearValueButton}
               {inlineOptionActions.map((action, index) =>
                 renderInjectedOptionAction(action, index)
               )}
               {moreMenu}
-              {closeExpandedFieldButton}
+              {calm ? null : closeExpandedFieldButton}
             </StyledRowActions>
             {/* An OPEN field always shows its short_desc - that's where the hint
                 is needed and there's no per-row button to reveal it (the edit
@@ -2028,6 +2144,7 @@ export const CompactRow = memo(
                 {markdownToProse(labelShortDesc)}
               </StyledOpenRowDesc>
             : null}
+            {editFoot}
             {/* Cluster node is rendered LAST (it's absolutely positioned, so DOM
                 order doesn't move it) — keeping it out of the leading cells lets
                 the `> div:nth-child(1/2/3)` editing-row alignment nudges land on
@@ -2120,6 +2237,8 @@ export const CompactRow = memo(
               }
             : undefined
           }
+          onPointerDownCapture={markEditedField}
+          onFocusCapture={markEditedField}
         >
           <div
             className='options-readfirst-card-header'
@@ -2253,11 +2372,11 @@ export const CompactRow = memo(
                   committed, clicking away committed, and Escape did nothing at
                   all because the handler is on the inline row's editor. The
                   only exit from a card kept whatever had been typed. */}
-              {editRowRevertButton}
-              {cancelEditButton}
+              {calm ? null : editRowRevertButton}
+              {calm ? null : cancelEditButton}
               {/* Clear-value sits before the More menu — the card analog of the
-                  inline row's Clear. Empties the value (keeps the field). */}
-              {hasValue && !readOnly && !alwaysOpen ?
+                  inline row's Clear. Empties the value (keeps the field). Calm: in the ⋯. */}
+              {hasValue && !readOnly && !alwaysOpen && !calm ?
                 <ReqoreButton
                   size='small'
                   icon='DeleteBinLine'
@@ -2272,7 +2391,7 @@ export const CompactRow = memo(
                 />
               : null}
               {moreMenu}
-              {closeExpandedFieldButton}
+              {calm ? null : closeExpandedFieldButton}
             </ReqoreControlGroup>
           </div>
           <div className='options-readfirst-card-body'>
@@ -2329,6 +2448,7 @@ export const CompactRow = memo(
               </FocusedEditing>
             </div>
           </div>
+          {editFoot}
         </StyledEditCard>
       );
     }
@@ -2594,6 +2714,8 @@ export const CompactRow = memo(
       (!!schema?.disabled ||
         fieldReadonly ||
         !hasAllDependenciesFullfilled(schema?.depends_on, availableOptions, options || {}));
+    // the read row's ⋯ (calm), with what a locked field cannot do left out
+    const readFieldMenuItems = calm ? calmFieldMenuItems(false, fieldDisabled) : [];
     const fieldDisabledReason =
       schema?.disabled ? feWords.fieldDisabled
       : fieldReadonly ? feWords.setByServer
@@ -2814,6 +2936,39 @@ export const CompactRow = memo(
       : dotStatus === 'todo' ? cWarning
       : dotStatus === 'set' ? cSuccess || cInfo
       : undefined;
+    // The revert affordance lives in the status-dot column (a changed field
+    // swaps its dot for the revert icon) so it sits at the same fixed x as
+    // the dot — out of the value's way instead of floating over it.
+    const statusDotSlot = (
+      <StyledActionSlot className='options-readfirst-statusdot-slot' $width={STATUS_DOT_SLOT_WIDTH}>
+        {/* calm: Revert is in the field's ⋯ */}
+        {changed && !readOnly && !hidden && !calm ?
+          <ReqoreButton
+            className='options-readfirst-revert'
+            size='tiny'
+            flat
+            minimal
+            compact
+            icon='HistoryLine'
+            tooltip={feWords.revertChanges}
+            onClick={(e: React.MouseEvent) => {
+              e.stopPropagation();
+              handleValueChange(
+                optionName,
+                ...restoredFieldChange(originalValue.current?.[optionName])
+              );
+            }}
+          />
+        : dotColor ?
+          <StyledStatusDot
+            className='options-readfirst-status-dot'
+            $color={dotColor}
+            $ring={dotStatus !== 'set'}
+            aria-hidden
+          />
+        : null}
+      </StyledActionSlot>
+    );
     /* A read-only row is a control only when the consumer gave it somewhere to
        go. Then it takes a button's role, focus and keyboard handling, because
        a thing that acts on a click has to be reachable without a mouse and has
@@ -3235,10 +3390,33 @@ export const CompactRow = memo(
               {infoToggle}
             </StyledActionSlot>
           : null}
+          {/* calm: the ⋯ ends the row, as it ends an open one */}
+          {calm ? statusDotSlot : null}
           {inlineOptionActions.map((action, index) =>
             renderInjectedOptionAction(action, index, 'tiny')
           )}
-          {injectedOptionActionMenuItems.length ?
+          {calm ?
+            // the slot stays where the menu is empty (a locked field), so every row's dot is at one x
+            <StyledActionSlot
+              className='options-readfirst-actions-slot options-readfirst-field-menu-slot'
+              $width={FIELD_MENU_SLOT_WIDTH}
+              // a tap on the ⋯ opens its menu, not the row as well (the row would unmount it)
+              onClick={(event: React.MouseEvent<HTMLElement>) => event.stopPropagation()}
+            >
+              {readFieldMenuItems.length ?
+                <ReqoreDropdown
+                  className='options-readfirst-field-menu'
+                  icon='MoreFill'
+                  flat
+                  minimal
+                  fixed
+                  size='tiny'
+                  tooltip={feWords.fieldActions}
+                  items={readFieldMenuItems}
+                />
+              : null}
+            </StyledActionSlot>
+          : injectedOptionActionMenuItems.length ?
             <StyledActionSlot
               className='options-readfirst-actions-slot'
               $width={26}
@@ -3260,36 +3438,7 @@ export const CompactRow = memo(
               />
             </StyledActionSlot>
           : null}
-          {/* The revert affordance lives in the status-dot column (a changed field
-              swaps its dot for the revert icon) so it sits at the same fixed x as
-              the dot — out of the value's way instead of floating over it. */}
-          <StyledActionSlot className='options-readfirst-statusdot-slot' $width={12}>
-            {changed && !readOnly && !hidden ?
-              <ReqoreButton
-                className='options-readfirst-revert'
-                size='tiny'
-                flat
-                minimal
-                compact
-                icon='HistoryLine'
-                tooltip={feWords.revertChanges}
-                onClick={(e: React.MouseEvent) => {
-                  e.stopPropagation();
-                  handleValueChange(
-                    optionName,
-                    ...restoredFieldChange(originalValue.current?.[optionName])
-                  );
-                }}
-              />
-            : dotColor ?
-              <StyledStatusDot
-                className='options-readfirst-status-dot'
-                $color={dotColor}
-                $ring={dotStatus !== 'set'}
-                aria-hidden
-              />
-            : null}
-          </StyledActionSlot>
+          {calm ? null : statusDotSlot}
         </StyledRowActions>
       </div>
     );

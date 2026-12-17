@@ -490,7 +490,7 @@ export const Calm: Story = {
     docs: {
       description: {
         story:
-          'The default appearance (calm) over the same filled form, with no `appearance` passed: each section’s heading is on the page, 15px semibold gray with a quiet count, over its card on the theme’s panel surface; in the card a group is a small gray label and the rows are split by hairlines, names 14px gray beside 14px values, help text on the panel surface, no dot on a healthy row, No as a word, and under the filter one gray line, "Everything required is set", with no meter and no percentage.',
+          'The default appearance (calm) over the same filled form, with no `appearance` passed: each section’s heading is on the page, 15px semibold gray with a quiet count, over its card on the theme’s panel surface; in the card a group is a small gray label and the rows are split by hairlines, names 14px gray beside 14px values, help text on the panel surface, no dot on a healthy row, a quiet ⋯ at the end of every row, No as a word, and under the filter one gray line, "Everything required is set", with no meter and no percentage.',
       },
     },
   },
@@ -544,13 +544,15 @@ export const Calm: Story = {
       )
     ).toBeLessThanOrEqual(1);
 
-    // No dot on a filled row, no asterisk on a required one: its help `?` is the only mark it carries.
+    // No dot on a filled row, no asterisk on a required one: its help `?` is the only mark it carries, and its ⋯,
+    // always there, the one control beside it.
     expectNoDot('display_name');
     expectNoDot('version');
     expect(row('display_name')!.querySelector('.options-readfirst-required')).toBeNull();
+    expect(row('display_name')!.querySelector('.options-readfirst-field-menu')).toBeVisible();
     expect(
       [...row('display_name')!.querySelectorAll('svg')].filter(
-        (svg) => !svg.closest('.options-readfirst-help')
+        (svg) => !svg.closest('.options-readfirst-help, .options-readfirst-field-menu')
       ).length
     ).toBe(0);
 
@@ -970,8 +972,9 @@ const guidedOptions: Record<
 
 /**
  * The required editors a new form opens together. `beside`: at a width with a label column, each name sits in it,
- * its editor beside it on the name's line and its actions at the end, its description under the editor across the
- * row; otherwise (a phone) the name, its description and its editor stack.
+ * its editor beside it on the name's line and its ⋯ at the end, its description under the editor across the
+ * row; otherwise (a phone) the name, its description and its editor stack. Nothing beside a name closes its field:
+ * Cancel and Done are under the one field being worked in, so at most one of them has them.
  */
 const checkOpenEditors = async (canvas: HTMLElement, { beside }: { beside: boolean }) => {
   const card = (name: string) =>
@@ -983,9 +986,9 @@ const checkOpenEditors = async (canvas: HTMLElement, { beside }: { beside: boole
     const header = card(name).querySelector(':scope > .options-readfirst-card-header')!;
     const label = header.querySelector('.options-readfirst-card-label')!;
     const description = header.querySelector('.options-readfirst-card-desc')!;
-    const collapse = header.querySelector('[aria-label="Close field"]')!;
+    const collapse = header.querySelector('.options-readfirst-field-menu')!;
     expect(collapse).toBeVisible();
-    expect(header.querySelector('[aria-label="Done"]')).toBeNull();
+    expect(header.querySelector('.options-readfirst-done, .options-readfirst-cancel')).toBeNull();
     expect(card(name).textContent).toContain('Required');
     const input = within(card(name)).getByRole('textbox');
     expect(bounds(description).left).toBeCloseTo(bounds(label).left, 0);
@@ -1008,6 +1011,7 @@ const checkOpenEditors = async (canvas: HTMLElement, { beside }: { beside: boole
     };
   });
   expect(labels[0]).toEqual(labels[1]);
+  expect(canvas.querySelectorAll('.options-readfirst-edit-foot').length).toBeLessThanOrEqual(1);
   expect(canvas.querySelector('.options-readfirst-group-label')).toBeNull();
   expect(canvas.textContent).not.toContain(deliveryNote);
 };
@@ -1018,7 +1022,7 @@ export const RequiredEditorsOpenTogether: Story = {
     docs: {
       description: {
         story:
-          'A new form opens a short text field and a multiline address together. Each name sits in the label column beside its editor, on the editor’s first line, with its actions at the end of the row and its description under the editor; the two names, help and actions align. Empty required fields can be collapsed, and a completed field can be marked Done.',
+          'A new form opens a short text field and a multiline address together. Each name sits in the label column beside its editor, on the editor’s first line, with its ⋯ at the end of the row and its description under the editor; the two names, help and ⋯ align. Typing in the title puts Cancel and Close field under it and nothing under the address; once the title is valid the button says Done, and Done closes it.',
       },
     },
   },
@@ -1026,14 +1030,24 @@ export const RequiredEditorsOpenTogether: Story = {
     await checkOpenEditors(canvasElement, { beside: true });
     const name = canvasElement.querySelector<HTMLElement>('[data-field="title"]')!;
     const input = within(name).getByRole('textbox');
+    const done = () => name.querySelector<HTMLElement>('.options-readfirst-edit-foot .options-readfirst-done');
     await userEvent.type(input, 'x');
     await waitFor(() => expect(name.textContent).toContain('A title beginning with D'));
-    expect(name.querySelector('[aria-label="Done"]')).toBeNull();
+    // the field being worked in ends with Cancel and a close that is not yet Done; the address carries neither
+    await waitFor(() => expect(done()).toHaveTextContent('Close field'));
+    expect(name.querySelector('.options-readfirst-edit-foot .options-readfirst-cancel')).toHaveTextContent('Cancel');
+    expect(canvasElement.querySelector('[data-field="address"] .options-readfirst-edit-foot')).toBeNull();
+    // under the editor and its description, at the value column's end
+    const foot = name.querySelector('.options-readfirst-edit-foot')!.getBoundingClientRect();
+    expect(foot.top).toBeGreaterThanOrEqual(input.getBoundingClientRect().bottom);
+    const valueColumn = name.querySelector('.options-readfirst-card-body')!.getBoundingClientRect();
+    expect(Math.abs(foot.right - valueColumn.right)).toBeLessThanOrEqual(1);
+    expect(foot.left).toBeGreaterThanOrEqual(valueColumn.left - 1);
     await userEvent.clear(input);
     await userEvent.type(input, 'Dispatch');
-    await waitFor(() => expect(name.querySelector('[aria-label="Done"]')).toBeVisible());
+    await waitFor(() => expect(done()).toHaveTextContent('Done'));
     await _testsWaitForText(conditionalNote);
-    await userEvent.click(name.querySelector('[aria-label="Done"]')!);
+    await userEvent.click(done()!);
     await waitFor(() =>
       expect(
         canvasElement.querySelector('[data-field="title"] .options-readfirst-card-header')
@@ -1069,6 +1083,89 @@ export const RequiredEditorsOnAPhone: Story = {
       await userEvent.keyboard('{Escape}');
       await _testsWaitForTextToNotExist(deliveryNote);
     });
+  },
+};
+
+/** The words of a menu item, as drawn. */
+const menuItemWords = (): string[] =>
+  [...document.querySelectorAll<HTMLElement>('.reqore-popover-content .reqore-menu-item')].map(
+    (item) => item.textContent?.trim() ?? ''
+  );
+
+export const OneMenuPerField: Story = {
+  args: {
+    // Version is set by the server: a locked row, with nothing in its ⋯
+    options: { ...options, version: { ...options.version, readonly: true } as TAppearanceField },
+    value: { ...filledValue, author: { type: 'string', value: 'Payments team' } },
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders the calm filled form with Author changed and opened again, its ⋯ open: Edit fullscreen, Clear value, Revert changes and, after a drawn rule, Remove field, the only red item. Every row ends with that one ⋯ and nothing else that acts on the field; Version, set by the server, has nothing in it and shows none, its dot where every other row’s is; the open field ends with Done under its editor.',
+      },
+    },
+  },
+  play: async () => {
+    await _testsWaitForText('Payments team');
+    // every row ends with one ⋯, and with no bin, tick or revert beside it; the locked Version has none
+    const rows = [...document.querySelectorAll<HTMLElement>('.readfirst-row')];
+    expect(rows.length).toBeGreaterThan(4);
+    for (const element of rows) {
+      expect(element.querySelectorAll('.options-readfirst-field-menu')).toHaveLength(
+        element.dataset.field === 'version' ? 0 : 1
+      );
+      expect(
+        element.querySelector('.options-readfirst-clear, .options-readfirst-revert, .options-readfirst-done')
+      ).toBeNull();
+    }
+    // and keeps the ⋯'s place, so its dot is at the same x as every other row's
+    const dotSlotEnds = rows.map((element) =>
+      Math.round(element.querySelector('.options-readfirst-statusdot-slot')!.getBoundingClientRect().right)
+    );
+    expect(new Set(dotSlotEnds).size).toBe(1);
+
+    // Author changed and closed with Done, then opened again: what the form loaded is now a step back
+    await _testsClickText('Payments team');
+    const input = await waitFor(() => {
+      const open = document.querySelector<HTMLElement>('[data-field="author"].readfirst-row-editing');
+      expect(open).toBeTruthy();
+      return within(open!).getByRole('textbox');
+    });
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Payments desk');
+    const foot = () => document.querySelector<HTMLElement>('[data-field="author"] .options-readfirst-edit-foot');
+    // edited since it was opened: Cancel and Done, in words
+    await waitFor(() => expect(foot()?.querySelector('.options-readfirst-cancel')).toBeTruthy());
+    await userEvent.click(foot()!.querySelector<HTMLElement>('.options-readfirst-done')!);
+    await waitFor(() => expect(row('author')?.textContent).toContain('Payments desk'));
+    await _testsClickText('Payments desk');
+    // opened again, with nothing typed yet: Done alone
+    await waitFor(() => expect(foot()?.querySelector('.options-readfirst-done')).toBeTruthy());
+    expect(foot()!.querySelector('.options-readfirst-cancel')).toBeNull();
+
+    const menu = document.querySelector<HTMLElement>('[data-field="author"] .options-readfirst-field-menu')!;
+    await userEvent.click(menu);
+    await waitFor(() =>
+      expect(menuItemWords()).toEqual(['Edit fullscreen', 'Clear value', 'Revert changes', 'Remove field'])
+    );
+    // only Remove field is red: its words are, and Clear value's are not
+    const words = (itemClass: string) =>
+      document.querySelector<HTMLElement>(`.reqore-popover-content .${itemClass}`)!;
+    const redness = (element: HTMLElement) => {
+      const [r, g, b] = rgbOf(getComputedStyle(element).color);
+      return r - Math.max(g, b);
+    };
+    expect(redness(words('options-readfirst-remove'))).toBeGreaterThan(40);
+    expect(redness(words('options-readfirst-clear'))).toBeLessThan(20);
+    // and a rule sets it apart
+    const rule = document.querySelector<HTMLElement>('.reqore-popover-content .reqore-menu-divider')!;
+    expect(rule).toBeTruthy();
+    const ruleBox = rule.getBoundingClientRect();
+    expect(ruleBox.top).toBeGreaterThan(words('options-readfirst-revert').getBoundingClientRect().bottom - 1);
+    expect(ruleBox.bottom).toBeLessThan(words('options-readfirst-remove').getBoundingClientRect().top + 1);
+    // a rule a few pixels tall: without `line` the divider was an empty row about 20px tall
+    expect(ruleBox.height).toBeLessThanOrEqual(4);
   },
 };
 

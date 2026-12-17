@@ -186,12 +186,21 @@ describe('clearing a required value', () => {
       return element;
     });
     fireEvent.click(row);
-    const clear = await waitFor(() => {
+    // Clear value is in the field's ⋯
+    const menu = await waitFor(() => {
       const element = document.querySelector(
-        '[data-field="enabled"] .options-readfirst-clear'
+        '[data-field="enabled"] .options-readfirst-field-menu'
       ) as HTMLElement;
       expect(element).toBeTruthy();
       return element;
+    });
+    fireEvent.click(menu);
+    const clear = await waitFor(() => {
+      const element = document.querySelector<HTMLElement>(
+        '.reqore-popover-content .options-readfirst-clear'
+      );
+      expect(element?.textContent).toContain('Clear value');
+      return element!;
     });
     fireEvent.click(clear);
 

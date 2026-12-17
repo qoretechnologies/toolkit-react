@@ -15,6 +15,17 @@ export const HEADER_GAP: TSizes = 'big';
 export const COMPACT_LABEL_COL = 220; // fixed label column width (was minmax max)
 export const COMPACT_ROW_PAD_X = 10; // .readfirst-row horizontal padding
 export const COMPACT_ROW_GAP = 14; // grid column gap
+/** The gap between a row's actions. */
+export const ROW_ACTIONS_GAP = 6;
+/** The slot a row's status dot stands in, empty where it has none, so what is beside it keeps its place. */
+export const STATUS_DOT_SLOT_WIDTH = 12;
+/**
+ * The width a calm field's ⋯ stands in, read or open: the open row's button is a size up from the read row's, and in
+ * one slot of this width both are centred on the same x, so the ⋯ is one column down the form.
+ */
+export const FIELD_MENU_SLOT_WIDTH = 32;
+/** What a calm row always has beside its value: the status dot's slot and the field's ⋯. */
+export const CALM_ROW_TRAILING = STATUS_DOT_SLOT_WIDTH + ROW_ACTIONS_GAP + FIELD_MENU_SLOT_WIDTH;
 // Where the value column's content starts, measured from the block's left edge.
 export const COMPACT_VALUE_LEFT = COMPACT_ROW_PAD_X + COMPACT_LABEL_COL + COMPACT_ROW_GAP;
 // The surface starts a touch left of the value text, for inner left padding.
@@ -30,11 +41,18 @@ export const COMPACT_MIN_VALUE_WIDTH = 320;
 export const COMPACT_STACKED_VALUE_INDENT = 12;
 /**
  * Whether a form `width` wide stacks its rows: beside a label column `labelColumn` wide (the measured one,
- * `LABEL_COL_VAR`), the row's gap and its padding, its value column would be under `COMPACT_MIN_VALUE_WIDTH`. With
- * the widest labels (220px and their affordances) that is a form under about 600px; with the narrowest, about 500px.
+ * `LABEL_COL_VAR`), what the row always has after its value (`trailing`: a calm row's dot slot and ⋯,
+ * `CALM_ROW_TRAILING`), the row's gaps and its padding, its value column would be under `COMPACT_MIN_VALUE_WIDTH`.
+ * With the widest labels (220px and their affordances) that is a form under about 600px, and with the narrowest about
+ * 500px, before the trailing column; a calm form's ⋯ moves both by about 64px.
  */
-export const isCompactNarrow = (width: number, labelColumn: number): boolean =>
-  width - (labelColumn + COMPACT_ROW_GAP + 2 * COMPACT_ROW_PAD_X) < COMPACT_MIN_VALUE_WIDTH;
+export const isCompactNarrow = (width: number, labelColumn: number, trailing = 0): boolean =>
+  width -
+    (labelColumn +
+      COMPACT_ROW_GAP +
+      (trailing ? trailing + COMPACT_ROW_GAP : 0) +
+      2 * COMPACT_ROW_PAD_X) <
+  COMPACT_MIN_VALUE_WIDTH;
 /**
  * Below this width a stacked form is cramped: an open row's label and its actions (Done, Clear, its menu: about
  * 110px) no longer share a line, or a long label beside them is left a word's width (a 190px form gave a question 42px,
@@ -677,6 +695,29 @@ export const StyledEditCard = styled.div<{
   }
 `;
 
+/* Calm: Cancel and Done under the field being edited. In a row's columns they sit in the value column, at its end,
+   after the editor and its description; Done is last, so it keeps its place when Cancel comes. On a phone the two are an
+   equal pair across the field, Done in the second half whether Cancel is there or not. */
+export const StyledEditFoot = styled.div<{ $narrow?: boolean }>`
+  grid-column: 2;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 4px;
+  ${({ $narrow }) =>
+    $narrow ?
+      css`
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        > .options-readfirst-done {
+          grid-column: 2;
+        }
+      `
+    : ''}
+`;
+
 // Recurring micro-layouts of the read-first rows and their popovers.
 export const StyledLabelBlock = styled.div`
   display: flex;
@@ -920,7 +961,7 @@ export const StyledRowActions = styled.div`
      own vertical alignment — CENTRED on the common single-line row, TOP-aligned
      (first line) on the tall rows that opt into align-items:start (descriptions /
      message panels / hash previews). */
-  gap: 6px;
+  gap: ${ROW_ACTIONS_GAP}px;
 `;
 
 // A single status mark pinned at the row's trailing edge: one dot, color =

@@ -55,7 +55,7 @@ describe('a row a host asks to open', () => {
     await waitFor(() => expect(open('second')).toBe(true));
     const done = document
       .querySelector('[data-field="second"]')
-      ?.querySelector<HTMLElement>('[aria-label="Done"], [aria-label="Close field"]');
+      ?.querySelector<HTMLElement>('.options-readfirst-done');
     expect(done, 'the row’s close').toBeTruthy();
     act(() => {
       fireEvent.click(done!);

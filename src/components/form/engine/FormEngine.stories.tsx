@@ -1527,19 +1527,51 @@ const textContrast = (element: HTMLElement): number => {
   return (light + 0.05) / (dark + 0.05);
 };
 
+/** Opens a field's one ⋯ (calm): Clear value and Revert changes are items of it, not buttons on the row. */
+const openFieldMenu = async (row: Element) => {
+  const menu = row.querySelector<HTMLElement>('.options-readfirst-field-menu');
+  expect(menu, 'the field’s ⋯').toBeTruthy();
+  // in sight first, as a person scrolls to it: a menu whose ⋯ is out of sight closes as it opens
+  menu!.scrollIntoView({ block: 'center' });
+  await userEvent.click(menu!);
+  await waitFor(() =>
+    expect(document.querySelector('.reqore-popover-content .reqore-menu-item'), 'the ⋯ opened').toBeTruthy()
+  );
+};
+
+/** Picks an item of a field's ⋯. */
+const pickFromTheFieldMenu = async (row: Element, itemClass: string) => {
+  await openFieldMenu(row);
+  const item = document.querySelector<HTMLElement>(`.reqore-popover-content .${itemClass}`);
+  expect(item, itemClass).toBeTruthy();
+  await userEvent.click(item!);
+};
+
+/** Whether a field's ⋯ offers an item: the menu opened, read, and put away again. */
+const fieldMenuOffers = async (row: Element, itemClass: string) => {
+  await openFieldMenu(row);
+  const offered = !!document.querySelector(`.reqore-popover-content .${itemClass}`);
+  // Escape puts the menu away (the popover hears it first, so the field's editor does not)
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() =>
+    expect(document.querySelector('.reqore-popover-content .reqore-menu-item'), 'the ⋯ closed').toBeNull()
+  );
+  return offered;
+};
+
 /**
- * A row's destructive control (its bin, Clear value) reads as one in the theme it is drawn in: its icon red, at 3:1
- * on what is behind it. It was a pale pink icon on a pale pink square in a light theme.
+ * Nothing destructive stands on a row: its Clear value is in its ⋯, and the ⋯ reads in the theme it is drawn in, at
+ * 3:1 on what is behind it. The bin it replaced was a pale pink icon on a pale pink square in a light theme.
  */
-const expectDestructiveReads = async (row: HTMLElement) => {
+const expectClearValueInTheFieldMenu = async (row: HTMLElement) => {
   const icon = await waitFor(() => {
-    const element = row.querySelector<HTMLElement>('.options-readfirst-clear .reqore-icon svg');
+    const element = row.querySelector<HTMLElement>('.options-readfirst-field-menu .reqore-icon svg');
     expect(element).toBeTruthy();
     return element!;
   });
-  const [r, g, b] = channelsOf(getComputedStyle(icon).color);
-  await expect(r - Math.max(g, b), 'the bin is red').toBeGreaterThan(40);
+  expect(row.querySelector('.options-readfirst-clear'), 'no bin on the row').toBeNull();
   await expect(textContrast(icon)).toBeGreaterThanOrEqual(3);
+  expect(await fieldMenuOffers(row, 'options-readfirst-clear')).toBe(true);
 };
 
 const expectChosenWithoutColor = async (root: HTMLElement, chosen: string) => {
@@ -1614,8 +1646,8 @@ export const AChoiceDrawnByItsPictureSaysWhichIsChosen: Story = {
       return el as HTMLElement;
     });
     await expectChosenWithoutColor(row, 'Python');
-    // its Clear value bin is red, and reads on the dark panel
-    await expectDestructiveReads(row);
+    // its Clear value is in its ⋯, which reads on the dark panel
+    await expectClearValueInTheFieldMenu(row);
 
     // a pick moves the mark (the row closes on a pick: opened again, it shows the choice)
     const open = await pickTheChoiceAndOpenAgain(canvasElement, 'Qore');
@@ -1667,7 +1699,7 @@ export const AChoiceDrawnByItsPictureSaysWhichIsChosenInALightTheme: Story = {
     docs: {
       description: {
         story:
-          'The same form in a light theme: the radios, the filled one chosen, read on a light surface as on a dark one, and so do the field\'s name and the readiness line. The open card names the field once, with no "Language:" heading over its choices, and its Clear value bin is a red icon that reads, not a pale pink square.',
+          'The same form in a light theme: the radios, the filled one chosen, read on a light surface as on a dark one, and so do the field\'s name and the readiness line. The open card names the field once, with no "Language:" heading over its choices, and nothing destructive stands on it: its Clear value is in its ⋯, which reads on the light surface.',
       },
     },
   },
@@ -1691,8 +1723,8 @@ export const AChoiceDrawnByItsPictureSaysWhichIsChosenInALightTheme: Story = {
     await expect(textContrast(status)).toBeGreaterThanOrEqual(4.5);
     // the card names the field once: its choices are not headed "Language:" under "Language"
     await expect(row.querySelector('.reqraft-choice-group-heading')).toBeNull();
-    // its Clear value bin is red, and reads on the light panel
-    await expectDestructiveReads(row);
+    // its Clear value is in its ⋯, which reads on the light panel
+    await expectClearValueInTheFieldMenu(row);
   },
 };
 
@@ -4720,18 +4752,19 @@ export const CompactBasic: Story = {
     // Revert the dependency edit so the visual snapshot is the deterministic
     // initial form — the compact-card richtext editor types char-by-char, which
     // the headless runner can render inconsistently.
-    await fireEvent.click(
-      document.querySelector(
-        '.readfirst-row[data-field="basicOption"] .options-readfirst-revert'
-      ) as HTMLElement
-    );
-    await waitFor(() =>
-      expect(
-        document.querySelector('.readfirst-row[data-field="basicOption"] .options-readfirst-revert')
-      ).toBeFalsy()
+    await pickFromTheFieldMenu(
+      document.querySelector('.readfirst-row[data-field="basicOption"]')!,
+      'options-readfirst-revert'
     );
     // the dependency is empty again: the dependent leaves the form
     await waitFor(() => expect(compactRow('optionWithShortDescription')).toBeNull());
+    // and there is nothing left to revert
+    expect(
+      await fieldMenuOffers(
+        document.querySelector('.readfirst-row[data-field="basicOption"]')!,
+        'options-readfirst-revert'
+      )
+    ).toBe(false);
   },
 };
 
@@ -5508,12 +5541,12 @@ export const CompactOperators: Story = {
 
     // Single clear: a single-value card hides the editor's own input ✕ (it has
     // no Reqore prop, so the card marks itself `-single` and CSS hides it) and
-    // shows the card-action Clear between Fullscreen and Done instead.
+    // its ⋯ offers Clear value instead.
     const card = document.querySelector(
       '.options-readfirst-card[data-field="status"]'
     ) as HTMLElement;
     await expect(card.className).toContain('options-readfirst-card-single');
-    await expect(card.querySelector('.options-readfirst-clear')).toBeInTheDocument();
+    await expect(await fieldMenuOffers(card, 'options-readfirst-clear')).toBe(true);
     const builtInClear = card.querySelector('.reqore-clear-input-button') as HTMLElement | null;
     if (builtInClear) {
       await expect(getComputedStyle(builtInClear).display).toBe('none');
@@ -6572,13 +6605,11 @@ export const CompactRevertAndShowTypes: Story = {
     await _testsClickButton({ selector: '.options-readfirst-done' });
     await _testsWaitForText('changed-name'); // gate
 
-    // Per-field revert restores the loaded value. (Hover-only action — click it
-    // directly rather than via _testsClickButton's userEvent visibility checks.)
-    const revert = document.querySelector(
-      '[data-field="name"] .options-readfirst-revert'
-    ) as HTMLElement;
-    expect(revert).toBeTruthy();
-    await fireEvent.click(revert);
+    // Per-field revert restores the loaded value: Revert changes, in the field's ⋯.
+    await pickFromTheFieldMenu(
+      document.querySelector('.readfirst-row[data-field="name"]')!,
+      'options-readfirst-revert'
+    );
     await _testsWaitForText('order-fulfilment');
     await _testsWaitForTextToNotExist('changed-name');
 
@@ -6762,19 +6793,22 @@ const assertFixedChoiceCanCloseWithoutClearing = async (field: string, expectedL
     { timeout: 10000 }
   );
 
-  const clearButton = card!.querySelector(
-    '.options-readfirst-clear[aria-label="Clear value"]'
-  ) as HTMLElement;
+  // The field closes by the words under it (nothing could be typed in a fixed choice, so it says Close field and
+  // has no Cancel); Clear value is in its ⋯.
   const closeButton = card!.querySelector(
-    '.options-readfirst-done[aria-label="Close field"]'
+    '.options-readfirst-edit-foot .options-readfirst-done'
   ) as HTMLElement;
-  await expect(clearButton).toBeInTheDocument();
-  await expect(closeButton).toBeInTheDocument();
-  // Clear is destructive and visually distinct from the adjacent passive
-  // actions. It must not mutate the value until the Reqore confirmation is
+  await expect(closeButton).toHaveTextContent('Close field');
+  await expect(card!.querySelector('.options-readfirst-cancel')).toBeNull();
+  await fireEvent.click(card!.querySelector('.options-readfirst-field-menu') as HTMLElement);
+  const clearItem = await waitFor(() => {
+    const item = document.querySelector<HTMLElement>('.reqore-popover-content .options-readfirst-clear');
+    expect(item).toBeTruthy();
+    return item!;
+  });
+  // Clearing does not change the value until the Reqore confirmation is
   // accepted; cancelling keeps both the value and expanded editor intact.
-  await expect(getComputedStyle(clearButton).color).not.toBe(getComputedStyle(closeButton).color);
-  await fireEvent.click(clearButton);
+  await fireEvent.click(clearItem);
   await waitFor(() => expect(document.querySelector('.reqore-confirmation-modal')).toBeTruthy(), {
     timeout: 10000,
   });
@@ -7734,7 +7768,7 @@ export const CompactFieldTypesEditing: Story = {
     docs: {
       description: {
         story:
-          'Renders CompactFieldTypes and opens every row — the edit surface for each ui_type mounts and the row-level Clear / built-in clear affordances are wired per input.',
+          'Renders CompactFieldTypes and opens every row — the edit surface for each ui_type mounts; a text input keeps its own clear, and the toggle’s Clear value, in its ⋯, asks first and then leaves Cancel under the field.',
       },
     },
     chromatic: { disable: true },
@@ -7753,37 +7787,35 @@ export const CompactFieldTypesEditing: Story = {
     await _testsWaitForText('hello');
     await _compactExpandAllRows();
 
-    // Clear-value affordance. Editors WITHOUT a built-in clear (toggles,
-    // fixed-choice pickers) get the row-level Clear button; text/number inputs
-    // keep ReqoreInput's own clear instead — so a row never shows two. Clearing
-    // empties the value, which trips `changed`, so Clear gives way to Revert in
-    // the same slot.
+    // Clear-value affordance: Clear value is in every field's ⋯; text/number inputs
+    // keep ReqoreInput's own ✕ besides, and nothing on the row is a second one.
     const editRow = (field: string) =>
       document.querySelector(`[data-field="${field}"].readfirst-row-editing`)!;
 
-    // A text input relies on its own built-in clear, and must NOT also show ours.
+    // A text input relies on its own built-in clear, and nothing on the row adds another.
     await expect(editRow('text').querySelectorAll('.reqore-clear-input-button')).toHaveLength(1);
     await expect(editRow('text').querySelectorAll('.options-readfirst-clear')).toHaveLength(0);
 
-    // The boolean (value: true) has no built-in clear, so the row-level Clear is
-    // the only one — and there is no Revert yet (value matches the original).
+    // The boolean (value: true) has no built-in clear: its ⋯ offers Clear value, and no Revert
+    // yet (the value matches the original).
     await expect(editRow('enabled').querySelectorAll('.reqore-clear-input-button')).toHaveLength(0);
-    await expect(editRow('enabled').querySelector('.options-readfirst-clear')).toBeInTheDocument();
-    await expect(
-      editRow('enabled').querySelector('.options-readfirst-revert')
-    ).not.toBeInTheDocument();
+    await expect(await fieldMenuOffers(editRow('enabled'), 'options-readfirst-revert')).toBe(false);
 
     // Clear is destructive: cancelling its Reqore confirmation leaves the
-    // value untouched, while confirming empties it and swaps Clear for Revert.
-    await fireEvent.click(editRow('enabled').querySelector('.options-readfirst-clear')!);
+    // value untouched, while confirming empties it.
+    await pickFromTheFieldMenu(editRow('enabled'), 'options-readfirst-clear');
     await waitFor(() => expect(document.querySelector('.reqore-confirmation-modal')).toBeTruthy(), {
       timeout: 10000,
     });
-    await _testsClickButton({ label: 'Cancel' });
+    await userEvent.click(
+      within(document.querySelector<HTMLElement>('.reqore-confirmation-modal')!).getByRole('button', {
+        name: 'Cancel',
+      })
+    );
     await waitFor(() => expect(document.querySelector('.reqore-confirmation-modal')).toBeNull());
-    await expect(editRow('enabled').querySelector('.options-readfirst-clear')).toBeInTheDocument();
+    await expect(await fieldMenuOffers(editRow('enabled'), 'options-readfirst-clear')).toBe(true);
 
-    await fireEvent.click(editRow('enabled').querySelector('.options-readfirst-clear')!);
+    await pickFromTheFieldMenu(editRow('enabled'), 'options-readfirst-clear');
     let confirmationModal: HTMLElement | null = null;
     await waitFor(
       () => {
@@ -7793,15 +7825,15 @@ export const CompactFieldTypesEditing: Story = {
       { timeout: 10000 }
     );
     await userEvent.click(within(confirmationModal!).getByRole('button', { name: 'Clear value' }));
-    await waitFor(() => {
-      expect(editRow('enabled').querySelector('.options-readfirst-clear')).not.toBeInTheDocument();
-      // Clear swaps for the undo affordance. In an OPEN field that is
-      // "Cancel edit" — the field was opened holding its form-load value, so
-      // undoing this edit and reverting the field are the same thing and only
-      // one button is offered. The form-load revert reappears here only when
-      // the field was already modified before it was opened.
-      expect(editRow('enabled').querySelector('.options-readfirst-cancel')).toBeInTheDocument();
-    });
+    // The undo of the clear in an OPEN field is Cancel, under it: the field was opened holding its
+    // form-load value, so undoing this edit and reverting the field are the same thing and only one
+    // is offered. The form-load revert is in the ⋯ only when the field was already modified before
+    // it was opened.
+    await waitFor(() =>
+      expect(editRow('enabled').querySelector('.options-readfirst-edit-foot .options-readfirst-cancel')).toBeInTheDocument()
+    );
+    await expect(await fieldMenuOffers(editRow('enabled'), 'options-readfirst-clear')).toBe(false);
+    await expect(await fieldMenuOffers(editRow('enabled'), 'options-readfirst-revert')).toBe(false);
   },
 };
 
@@ -8079,10 +8111,9 @@ export const CompactOptionDependsOnOptionOrAnotherOption: Story = {
     await waitFor(() => expect(compactRow('RequiredOption6')).toBeTruthy(), { timeout: 10000 });
 
     // Settle to a deterministic snapshot: revert the fulfilling edit, which leaves the dependent out again.
-    await fireEvent.click(
-      document.querySelector(
-        '.readfirst-row[data-field="RequiredOption5"] .options-readfirst-revert'
-      ) as HTMLElement
+    await pickFromTheFieldMenu(
+      document.querySelector('.readfirst-row[data-field="RequiredOption5"]')!,
+      'options-readfirst-revert'
     );
     await waitFor(() => expect(compactRow('RequiredOption6')).toBeNull());
     // each member's asterisk on its name's line, and its (?) at the column's right edge
@@ -8154,10 +8185,9 @@ export const CompactOptionDependsOnOptionInRequiredGroup: Story = {
     await _testsWaitForText('Covered by “Required Option 2”');
 
     // Settle to a deterministic snapshot: revert the fulfilling edit, which leaves the dependent out again.
-    await fireEvent.click(
-      document.querySelector(
-        '.readfirst-row[data-field="RequiredOption2"] .options-readfirst-revert'
-      ) as HTMLElement
+    await pickFromTheFieldMenu(
+      document.querySelector('.readfirst-row[data-field="RequiredOption2"]')!,
+      'options-readfirst-revert'
     );
     await waitFor(() => expect(compactRow('RequiredOption6')).toBeNull());
     // each member's asterisk on its name's line, and its (?) at the column's right edge
@@ -11138,18 +11168,15 @@ export const ClearValueOnlyWhenThereIsAValue: Story = {
     docs: {
       description: {
         story:
-          'A list field with items offers Clear value; the same field with an empty list does not, because there is nothing to clear.',
+          'Two list fields open: the one with items offers Clear value in its ⋯; the same field with an empty list does not, because there is nothing to clear.',
       },
     },
   },
   args: {
     compact: true,
     minColumnWidth: '360px',
-    /* Both rows OPEN, because that is where this button lives. A collapsed list
-       row shows no clear at all — the inline one is only for editors with no
-       clear of their own (bools, fixed-choice pickers) — so the button under
-       test is the expanded card's, which is what a consumer that opens a field
-       by default puts permanently on screen. */
+    /* Both rows OPEN, as a consumer that opens a field by default puts it
+       permanently on screen; the item under test is in each one's ⋯. */
     initialExpandedOptions: ['filled', 'emptied'],
     value: {
       filled: { type: 'list', value: ['alpha', 'beta'] },
@@ -11184,14 +11211,14 @@ export const ClearValueOnlyWhenThereIsAValue: Story = {
       { timeout: 5000 }
     );
 
-    // (a) items present -> the clear button is offered
-    const filled = canvasElement.querySelector('[data-field="filled"]');
-    expect(filled?.querySelectorAll('.options-readfirst-clear').length).toBe(1);
+    // (a) items present -> its ⋯ offers Clear value
+    const filled = canvasElement.querySelector('[data-field="filled"]')!;
+    expect(await fieldMenuOffers(filled, 'options-readfirst-clear')).toBe(true);
 
-    // (b) empty list -> nothing to clear, so no button and no dialog to reach
+    // (b) empty list -> nothing to clear, so no item and no dialog to reach
     const emptied = canvasElement.querySelector('[data-field="emptied"]');
     expect(emptied).toBeTruthy();
-    expect(emptied?.querySelectorAll('.options-readfirst-clear').length).toBe(0);
+    expect(await fieldMenuOffers(emptied!, 'options-readfirst-clear')).toBe(false);
   },
 };
 
@@ -14922,7 +14949,7 @@ export const RevertingAClearedExpressionPutsItBack: Story = {
     docs: {
       description: {
         story:
-          'Renders the form, opens Computed (the expression pos + 1), replaces it with a plain value, 5, and closes it with Done, then reverts it from its row: Computed holds pos + 1 again, as an expression, and its row says it. Before, it came back as a hash of exp and args.',
+          'Renders the form, opens Computed (the expression pos + 1), replaces it with a plain value, 5, and closes it with Done, then reverts it from its row’s ⋯: Computed holds pos + 1 again, as an expression, and its row says it. Before, it came back as a hash of exp and args.',
       },
     },
   },
@@ -14932,13 +14959,11 @@ export const RevertingAClearedExpressionPutsItBack: Story = {
     await userEvent.click(
       optionRow('computed').querySelector('.options-readfirst-done') as HTMLElement
     );
-    await userEvent.click(
-      await waitFor(() => {
-        const el = optionRow('computed').querySelector<HTMLElement>('.options-readfirst-revert');
-        expect(el, "the read row's revert").toBeTruthy();
-        return el as HTMLElement;
-      })
+    await waitFor(() =>
+      expect(optionRow('computed').classList.contains('readfirst-row-editing')).toBe(false)
     );
+    // Revert changes, in the read row's ⋯
+    await pickFromTheFieldMenu(optionRow('computed'), 'options-readfirst-revert');
     await expectComputedIsItsExpression(canvasElement);
   },
 };
@@ -14948,7 +14973,7 @@ export const RevertInTheEditorPutsBackTheExpression: Story = {
     docs: {
       description: {
         story:
-          'Renders the form, replaces Computed (the expression pos + 1) with a plain value, 5, and closes it with Done, then opens it again and reverts it there: the revert of an open field takes it back to the expression the form was given, marked as one.',
+          'Renders the form, replaces Computed (the expression pos + 1) with a plain value, 5, and closes it with Done, then opens it again and reverts it from its ⋯ there: the revert of an open field takes it back to the expression the form was given, marked as one.',
       },
     },
   },
@@ -14962,13 +14987,8 @@ export const RevertInTheEditorPutsBackTheExpression: Story = {
       expect(optionRow('computed').classList.contains('readfirst-row-editing')).toBe(false)
     );
     const row = await editOption('computed');
-    await userEvent.click(
-      await waitFor(() => {
-        const el = row.querySelector<HTMLElement>('.options-readfirst-revert');
-        expect(el, "the open field's revert").toBeTruthy();
-        return el as HTMLElement;
-      })
-    );
+    // Revert changes, in the open field's ⋯
+    await pickFromTheFieldMenu(row, 'options-readfirst-revert');
     await waitFor(() => expect(heldOption(canvasElement, 'computed')).toEqual(COMPUTED_EXPRESSION));
   },
 };
@@ -15887,9 +15907,8 @@ const expectContractOpenToRead = async () => {
     await expect(input.disabled || input.readOnly).toBe(true);
   }
   // nothing to save or discard: closed, not done
-  await expect(card.querySelector('.options-readfirst-done')?.getAttribute('aria-label')).toBe(
-    'Close field'
-  );
+  await expect(card.querySelector('.options-readfirst-done')).toHaveTextContent('Close field');
+  await expect(card.querySelector('.options-readfirst-cancel')).toBeNull();
   await expect(card.querySelector('.options-readfirst-clear')).toBeNull();
   return card;
 };
@@ -16679,20 +16698,20 @@ export const ARowStacksWhereItsValueWouldBeNarrow: Story = {
     docs: {
       description: {
         story:
-          'Renders the same two fields in compact forms of three widths and two kinds of label. A form whose value column would be under 320px beside its labels stacks its rows, each value on the line below its label, 12px in: long labels at 560px. A form with room enough keeps the value beside its label: short labels at 560px, long labels at 700px. Before, every form stacked under 480px and no other, so long labels at 560px squeezed the value into about 270px, and a stacked value was flush under its label.',
+          'Renders the same two fields in compact forms of two widths and two kinds of label. A form whose value column would be under 320px beside its labels and the ⋯ every row ends with stacks its rows, each value on the line below its label, 12px in: long labels at 600px. A form with room enough keeps the value beside its label: short labels at 600px, long labels at 700px. Before, every form stacked under 480px and no other, so long labels at 560px squeezed the value into about 270px, and a stacked value was flush under its label.',
       },
     },
   },
   render: () => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <NarrowRuleForm name='long-560' width={560} labels='long' />
-      <NarrowRuleForm name='short-560' width={560} labels='short' />
+      <NarrowRuleForm name='long-600' width={600} labels='long' />
+      <NarrowRuleForm name='short-600' width={600} labels='short' />
       <NarrowRuleForm name='long-700' width={700} labels='long' />
     </div>
   ),
   play: async () => {
-    await expectNarrowRule('long-560', true);
-    await expectNarrowRule('short-560', false);
+    await expectNarrowRule('long-600', true);
+    await expectNarrowRule('short-600', false);
     await expectNarrowRule('long-700', false);
     await expectLinkAndWrappedText('long-700', (link) => userEvent.click(link));
   },

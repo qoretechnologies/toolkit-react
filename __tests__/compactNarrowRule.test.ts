@@ -1,6 +1,7 @@
 // Copyright 2026 Qore Technologies, s.r.o.
 import { describe, expect, it } from 'vitest';
 import {
+  CALM_ROW_TRAILING,
   COMPACT_MIN_VALUE_WIDTH,
   COMPACT_ROW_GAP,
   COMPACT_ROW_PAD_X,
@@ -37,6 +38,19 @@ describe('a compact form stacks its rows', () => {
     expect(besideTheLabel(widestColumn) + COMPACT_MIN_VALUE_WIDTH).toBeLessThan(630);
     expect(besideTheLabel(narrowestColumn) + COMPACT_MIN_VALUE_WIDTH).toBeGreaterThan(480);
     expect(besideTheLabel(narrowestColumn) + COMPACT_MIN_VALUE_WIDTH).toBeLessThan(520);
+  });
+
+  it('calm: beside what its rows always have after the value, their dot slot and ⋯, about 64px sooner', () => {
+    const calmEdge = (column: number) =>
+      besideTheLabel(column) + CALM_ROW_TRAILING + COMPACT_ROW_GAP + COMPACT_MIN_VALUE_WIDTH;
+    expect(isCompactNarrow(calmEdge(widestColumn) - 1, widestColumn, CALM_ROW_TRAILING)).toBe(true);
+    expect(isCompactNarrow(calmEdge(widestColumn), widestColumn, CALM_ROW_TRAILING)).toBe(false);
+    expect(CALM_ROW_TRAILING + COMPACT_ROW_GAP).toBe(64);
+    // long labels at 600px stack, short ones keep the value beside them; long ones at 700px too
+    expect(isCompactNarrow(600, widestColumn, CALM_ROW_TRAILING)).toBe(true);
+    expect(isCompactNarrow(600, narrowestColumn, CALM_ROW_TRAILING)).toBe(false);
+    expect(isCompactNarrow(700, widestColumn, CALM_ROW_TRAILING)).toBe(false);
+    expect(isCompactNarrow(440, narrowestColumn, CALM_ROW_TRAILING)).toBe(true);
   });
 
   it('at any width a phone has', () => {
