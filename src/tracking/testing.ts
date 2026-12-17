@@ -34,6 +34,8 @@ export interface IMemoryTrackerOptions {
   start?: number;
   /** localStorage contents before the tracker starts (applied last). */
   seed?: Record<string, string>;
+  /** sessionStorage contents before the tracker starts. */
+  sessionSeed?: Record<string, string>;
 }
 
 export const createMemoryTracker = (options: IMemoryTrackerOptions = {}): IMemoryTracker => {
@@ -56,6 +58,7 @@ export const createMemoryTracker = (options: IMemoryTrackerOptions = {}): IMemor
   }
   if (options.vid) local.set(keys.vid, options.vid);
   Object.entries(options.seed ?? {}).forEach(([k, v]) => local.set(k, v));
+  Object.entries(options.sessionSeed ?? {}).forEach(([k, v]) => session.set(k, v));
   const page: IPageInfo = {
     origin: 'https://example.com',
     path: '/',

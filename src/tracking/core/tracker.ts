@@ -103,6 +103,7 @@ export class Tracker {
       fetchJson: env.fetchJson,
       keys: this.keys,
       previewParam: config.previewParam,
+      mayStore: () => this.consent.granted(),
     });
     this.experiments.applyPreviewFrom(first.search);
     this.sections = new SectionClock(env.now());
@@ -170,7 +171,10 @@ export class Tracker {
     this.safe(() => this.consent.answer('granted'));
   }
 
-  /** Declines or withdraws: the visitor id and everything tied to it are deleted, nothing more is sent. */
+  /**
+   * Declines or withdraws: the visitor id, everything tied to it and the experiments copy are
+   * deleted, nothing more is sent.
+   */
   deny() {
     this.safe(() => this.consent.answer('denied'));
   }
@@ -185,7 +189,7 @@ export class Tracker {
       return;
     }
     this.queue.clear();
-    [this.keys.vid, this.keys.exposed].forEach((k) => this.env.local.remove(k));
+    [this.keys.vid, this.keys.exposed, this.keys.experimentsCache].forEach((k) => this.env.local.remove(k));
     [this.keys.sid, this.keys.utm].forEach((k) => this.env.session.remove(k));
     this.pv = null;
     this.pageViewId.set(null);
