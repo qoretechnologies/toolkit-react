@@ -77,6 +77,8 @@ export class Tracker {
   private readonly firstTouchUtm: IUtm | null;
   private watches = new Set<IExposureWatch>();
   private started = false;
+  /** Set while this tab takes up an answer given in another tab (`syncConsent`). */
+  private consentFromElsewhere = false;
   /** The current page view id (null without consent): the browser layer re-measures sections on change. */
   readonly pageViewId = new Observable<string | null>(null);
   /** The storage keys under `config.storagePrefix`. */
@@ -103,7 +105,7 @@ export class Tracker {
       fetchJson: env.fetchJson,
       keys: this.keys,
       previewParam: config.previewParam,
-      mayStore: () => this.consent.granted(),
+      mayStore: () => this.consent.stillGranted(),
     });
     this.experiments.applyPreviewFrom(first.search);
     this.sections = new SectionClock(env.now());
@@ -132,7 +134,22 @@ export class Tracker {
     }
   }
 
-  private active = () => this.config.enabled && this.consent.granted();
+  /**
+   * Measuring: enabled, and consent granted in this tab and still in storage. Reads only, so a
+   * render may ask (`decide`).
+   */
+  private measuring = () => this.config.enabled && this.consent.stillGranted();
+
+  /**
+   * Asked before every write and every send. Storage is read each time, so an answer another tab
+   * gave reaches this one at its next event even when the `storage` event has not arrived yet:
+   * taken back, this tab stops at once (`syncConsent`) and the event is not kept.
+   */
+  private active = () => {
+    const stored = this.consent.stored();
+    if (this.consent.get() !== stored) this.syncConsent();
+    return this.config.enabled && this.consent.granted() && stored === 'granted';
+  };
 
   /** The tracker's clock (the browser layer times sections with it). */
   now = (): number => this.env.now();
@@ -179,9 +196,29 @@ export class Tracker {
     this.safe(() => this.consent.answer('denied'));
   }
 
+  /**
+   * Takes up an answer given or taken back in another tab of the site. The browser layer calls it
+   * on the consent key's `storage` event, and every write and send checks storage first, so an
+   * event in between is caught too. Taken back: this tab stops at once, drops what it has not sent
+   * and removes its own session keys (`sid`, `utm`). Given: it measures from its next page view.
+   */
+  syncConsent() {
+    this.safe(() => {
+      const before = this.consentFromElsewhere;
+      this.consentFromElsewhere = true;
+      try {
+        this.consent.refresh();
+      } finally {
+        this.consentFromElsewhere = before;
+      }
+    });
+  }
+
   private onConsentChange() {
     if (this.consent.granted()) {
-      if (!this.config.enabled) return;
+      // Given in another tab: the page this tab shows began without consent, so measuring starts
+      // with its next page view (a route change or a reload), not halfway through this one.
+      if (!this.config.enabled || this.consentFromElsewhere) return;
       this.vid();
       if (this.firstTouchUtm && !this.env.session.get(this.keys.utm)) writeJson(this.env.session, this.keys.utm, this.firstTouchUtm);
       this.beginPageView();
@@ -355,7 +392,8 @@ export class Tracker {
         if (def?.status === 'concluded') return assign(def, null, { path: this.env.page().path });
         const preview = this.experiments.previewOf(key);
         if (preview) return { key, variant: preview, enrolled: false, reason: 'preview', trigger } as IAssignment;
-        if (!this.active()) return { key, variant: fallbackControl, enrolled: false, reason: 'no-consent', trigger } as IAssignment;
+        // Reads only: `decide` runs during a render.
+        if (!this.measuring()) return { key, variant: fallbackControl, enrolled: false, reason: 'no-consent', trigger } as IAssignment;
         if (!def) return { key, variant: fallbackControl, enrolled: false, reason: 'not-running', trigger: null } as IAssignment;
         const page = this.env.page();
         return assign(def, this.vid(), { path: page.path, device: page.device, lang: page.lang });
@@ -404,7 +442,7 @@ export class Tracker {
   decorateSignupUrl(url: string): string {
     return (
       this.safe(() => {
-        if (!this.active()) return url;
+        if (!this.measuring()) return url;
         const u = new URL(url);
         const exposed = readJson<Record<string, string>>(this.env.local, this.keys.exposed) ?? {};
         const pairs = Object.entries(exposed)

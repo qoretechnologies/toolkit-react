@@ -80,6 +80,118 @@ describe('consent gating', () => {
   });
 });
 
+/**
+ * Two tabs of one site: one localStorage between them, a sessionStorage each. Both have consent and
+ * have started a page view; neither has sent anything yet.
+ */
+const twoTabs = (options: { session?: Record<string, string> } = {}) => {
+  const a = createMemoryTracker({ consent: 'granted', vid: 'visitor-1' });
+  const b = createMemoryTracker({ local: a.local, page: { path: '/pricing' }, sessionSeed: options.session });
+  a.tracker.start();
+  b.tracker.start();
+  return { a, b };
+};
+
+describe('consent given or taken back in another tab', () => {
+  const UTM = JSON.stringify({ source: 'newsletter' });
+
+  it('stops at once on "No, thanks" in another tab: drops its queue and removes its session keys', async () => {
+    const { a, b } = twoTabs({ session: { [KEYS.utm]: UTM } });
+    b.tracker.click({ target: 'get-started' });
+    expect(b.session.get(KEYS.sid)).not.toBeNull();
+    a.tracker.deny();
+    // the consent key's storage event reaches tab B
+    b.tracker.syncConsent();
+    expect(b.tracker.consent.get()).toBe('denied');
+    expect(b.session.get(KEYS.sid)).toBeNull();
+    expect(b.session.get(KEYS.utm)).toBeNull();
+    b.tracker.click({ target: 'contact' });
+    b.tracker.heartbeat();
+    b.tracker.leave();
+    await b.advance(60_000);
+    // the page view and the click queued before the answer were never sent, nor anything after it
+    expect(b.sent).toEqual([]);
+    expect(b.local.get(KEYS.vid)).toBeNull();
+    expect(b.tracker.decide('hero-input')).toMatchObject({ variant: 'a', enrolled: false, reason: 'no-consent' });
+  });
+
+  it('catches an event that comes before the storage event, and writes no new visitor id', async () => {
+    const { a, b } = twoTabs({ session: { [KEYS.utm]: UTM } });
+    a.tracker.deny();
+    // no storage event in tab B yet: the click itself finds the answer
+    b.tracker.click({ target: 'get-started' });
+    expect(b.tracker.consent.get()).toBe('denied');
+    expect(b.session.get(KEYS.sid)).toBeNull();
+    expect(b.session.get(KEYS.utm)).toBeNull();
+    await b.advance(60_000);
+    expect(b.sent).toEqual([]);
+    expect(b.local.get(KEYS.vid)).toBeNull();
+    expect(b.local.get(KEYS.exposed)).toBeNull();
+  });
+
+  it('sends nothing it queued before the answer when its timer or the page leave comes first', async () => {
+    const { a, b } = twoTabs();
+    b.tracker.click({ target: 'get-started' });
+    a.tracker.deny();
+    b.tracker.leave();
+    await b.advance(60_000);
+    expect(b.sent).toEqual([]);
+    expect(b.local.get(KEYS.vid)).toBeNull();
+    expect(b.session.get(KEYS.sid)).toBeNull();
+  });
+
+  it('writes no exposure or experiments copy after the answer', async () => {
+    const a = createMemoryTracker({ consent: 'granted', vid: 'visitor-1' });
+    const b = createMemoryTracker({ local: a.local, experiments: [HERO] });
+    a.tracker.start();
+    b.tracker.start();
+    // tab B's experiments answer arrives after tab A said "No, thanks"
+    a.tracker.deny();
+    await b.advance(0);
+    expect(b.local.get(KEYS.experimentsCache)).toBeNull();
+    const assignment = b.tracker.decide('hero-input');
+    expect(assignment).toMatchObject({ variant: 'a', enrolled: false, reason: 'no-consent' });
+    b.tracker.sections.register('hero', false);
+    b.tracker.watchExposure({ ...assignment, enrolled: true, variant: 'b' });
+    expect(b.local.get(KEYS.exposed)).toBeNull();
+    expect(b.local.get(KEYS.vid)).toBeNull();
+  });
+
+  it('measures from its next page view when another tab says "Allow"', async () => {
+    const a = createMemoryTracker();
+    const b = createMemoryTracker({ local: a.local, page: { path: '/pricing' } });
+    a.tracker.start();
+    b.tracker.start();
+    a.tracker.grant();
+    b.tracker.syncConsent();
+    // the consent prompt in tab B closes
+    expect(b.tracker.consent.get()).toBe('granted');
+    // the page tab B shows began without consent: nothing of it is measured
+    b.tracker.click({ target: 'get-started' });
+    b.tracker.leave();
+    await b.advance(60_000);
+    expect(b.sent).toEqual([]);
+    b.page.path = '/docs';
+    b.tracker.pageview();
+    b.tracker.click({ target: 'contact' });
+    await b.advance(60_000);
+    expect(types(b)).toEqual(['pageview', 'click']);
+    expect(b.sent[0].batch.vid).toBe(a.local.get(KEYS.vid));
+  });
+
+  it('finds an "Allow" from another tab at its next page view even without the storage event', async () => {
+    const a = createMemoryTracker();
+    const b = createMemoryTracker({ local: a.local });
+    a.tracker.start();
+    b.tracker.start();
+    a.tracker.grant();
+    b.page.path = '/docs';
+    b.tracker.pageview();
+    await b.advance(60_000);
+    expect(types(b)).toEqual(['pageview']);
+  });
+});
+
 describe('page views and summaries', () => {
   it('closes the page view with a summary on route change and starts a new one', async () => {
     const m = createMemoryTracker({ consent: 'granted' });

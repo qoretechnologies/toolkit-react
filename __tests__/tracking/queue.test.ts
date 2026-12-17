@@ -96,3 +96,58 @@ describe('EventQueue', () => {
     expect(q.length).toBe(0);
   });
 });
+
+describe('EventQueue when consent is taken back during a send', () => {
+  /** A queue whose first send waits until the test answers it. */
+  const slowFirstSend = (envelope: () => typeof ENVELOPE | null = () => ENVELOPE) => {
+    const sent: IBatch[] = [];
+    let answer: (ok: boolean) => void = () => undefined;
+    const q = new EventQueue({
+      flushIntervalMs: 5000,
+      maxQueued: 1000,
+      transport: {
+        send: (body) => {
+          sent.push(JSON.parse(body) as IBatch);
+          return sent.length === 1 ? new Promise<boolean>((resolve) => (answer = resolve)) : Promise.resolve(true);
+        },
+      },
+      envelope,
+      now: () => Date.UTC(2026, 8, 29),
+      setTimer: () => 1,
+      clearTimer: () => undefined,
+    });
+    // two batches' worth
+    for (let i = 0; i < MAX_EVENTS_PER_BATCH + 50; i++) q.push(ev());
+    return { q, sent, answer: (ok: boolean) => answer(ok) };
+  };
+
+  it('sends no further batch, and keeps nothing it failed to send, once cleared', async () => {
+    const { q, sent, answer } = slowFirstSend();
+    const flushing = q.flush('fetch');
+    expect(sent).toHaveLength(1);
+    q.clear();
+    answer(false);
+    await flushing;
+    expect(sent).toHaveLength(1);
+    expect(q.length).toBe(0);
+  });
+
+  it('sends no further batch when the envelope is gone (taken back in another tab)', async () => {
+    let allowed = true;
+    const { q, sent, answer } = slowFirstSend(() => (allowed ? ENVELOPE : null));
+    const flushing = q.flush('fetch');
+    expect(sent).toHaveLength(1);
+    allowed = false;
+    answer(true);
+    await flushing;
+    expect(sent).toHaveLength(1);
+  });
+
+  it('still sends every batch while consent stands', async () => {
+    const { q, sent, answer } = slowFirstSend();
+    const flushing = q.flush('fetch');
+    answer(true);
+    await flushing;
+    expect(sent.map((b) => b.events.length)).toEqual([MAX_EVENTS_PER_BATCH, 50]);
+  });
+});

@@ -39,6 +39,8 @@ export class EventQueue {
   private events: ITrackedEvent[] = [];
   private timer: unknown = null;
   private sending = false;
+  /** Counts `clear()`s: a flush on its way sends no further batch, and keeps nothing, after one. */
+  private cleared = 0;
 
   constructor(private readonly o: IQueueOptions) {}
 
@@ -55,6 +57,7 @@ export class EventQueue {
 
   /** Forget everything unsent (consent withdrawn). */
   clear() {
+    this.cleared += 1;
     this.events = [];
     if (this.timer != null) this.o.clearTimer(this.timer);
     this.timer = null;
@@ -106,10 +109,15 @@ export class EventQueue {
     const pending = this.events;
     this.events = [];
     const batches = EventQueue.chunk(pending, envelope, new Date(this.o.now()).toISOString());
+    const generation = this.cleared;
     this.sending = true;
     const failed: ITrackedEvent[] = [];
     try {
-      for (const batch of batches) {
+      for (let i = 0; i < batches.length; i++) {
+        const batch = batches[i];
+        // Consent may be taken back, here or in another tab, while an earlier batch is on its way:
+        // asking for the envelope again checks it, and the rest is dropped unsent.
+        if (i > 0 && (this.cleared !== generation || !this.o.envelope())) break;
         this.o.debug?.(batch);
         let ok = false;
         try {
@@ -122,7 +130,7 @@ export class EventQueue {
     } finally {
       this.sending = false;
     }
-    if (failed.length) {
+    if (failed.length && this.cleared === generation) {
       // Kept for the next flush, which the next event schedules (no retry loop against a
       // collector that is down); event ids make a double delivery harmless.
       this.events = [...failed, ...this.events].slice(-MAX_BACKLOG);
