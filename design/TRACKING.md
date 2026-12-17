@@ -110,7 +110,17 @@ const { state, grant, deny, available } = useConsent(); // state: 'unknown' | 'g
 - With `granted`, a copy of the list is kept in `localStorage["<prefix>experiments"]` for up to a
   day, so the first render already has it.
 - `deny()` (declining or withdrawing) deletes `vid`, `exp`, the experiments copy, `sid` and `utm`
-  and drops unsent events.
+  and drops unsent events, including the batches of a send already under way that have not left yet.
+- Every tab of the site shares the answer, and each tab takes up an answer given in another one:
+  on the `storage` event for `<prefix>consent` (`attachToPage` listens; `tracker.syncConsent()`
+  does it by hand), and before every write and every send, which reads the stored answer again, so
+  an event that comes before that `storage` event is caught too.
+  - **Taken back** in another tab (`denied`, or no answer any more): the tab stops at once, drops
+    what it has not sent, removes its own `sid` and `utm`, and writes no `vid`, `exp` or experiments
+    copy again.
+  - **Given** in another tab: the tab's consent prompt closes, and it measures from its next page
+    view (a route change or a reload). The page it shows began without consent, so nothing of that
+    page is sent.
 - A tracker that starts without consent removes an experiments copy it finds (older versions kept
   one before consent too), and every tracker removes a stored preview (§5).
 - The consent prompt is the app's own UI. `openConsentSettings()` / `closeConsentSettings()` /
@@ -208,12 +218,14 @@ m.local.get(m.keys.vid);                    // storage, under the configured pre
 Options: `config` (any config field; `property` defaults to `test`), `consent`, `experiments`
 (a list, a function read on every load, or `'fail'`), `page` (path, search, device, …), `vid`,
 `start` (the clock), `seed` (localStorage before the tracker starts), `sessionSeed`
-(sessionStorage before it starts). In a story, pass `m.tracker` to `<TrackingProvider>` without
+(sessionStorage before it starts), `local` (another memory tracker's `local`: a second tab of the
+same site, with a sessionStorage of its own). In a story, pass `m.tracker` to `<TrackingProvider>` without
 `attach`; seed the experiments cache (`KEYS.experimentsCache`, with `consent: 'granted'`: without
 consent the copy is ignored and removed) so the first render already has the definitions — see
 `src/tracking/ui/ExperimentsOverlay.stories.tsx`.
 
-Unit tests: `__tests__/tracking/` (hashing vectors, assignment, consent gating, batching,
+Unit tests: `__tests__/tracking/` (hashing vectors, assignment, consent gating, consent given or
+taken back in another tab, batching,
 sections, page views, what the browser keeps, sign-up links, concluded winners, the in-app switch,
 product config,
 the React bindings, and the layer rules).

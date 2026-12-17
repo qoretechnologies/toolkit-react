@@ -36,6 +36,11 @@ export interface IMemoryTrackerOptions {
   seed?: Record<string, string>;
   /** sessionStorage contents before the tracker starts. */
   sessionSeed?: Record<string, string>;
+  /**
+   * The localStorage to use: pass another memory tracker's `local` for a second tab of the same
+   * site (each tab keeps its own sessionStorage).
+   */
+  local?: IStorage;
 }
 
 export const createMemoryTracker = (options: IMemoryTrackerOptions = {}): IMemoryTracker => {
@@ -43,7 +48,7 @@ export const createMemoryTracker = (options: IMemoryTrackerOptions = {}): IMemor
   let offline = false;
   const timers = new Map<number, { at: number; fn: () => void }>();
   let nextTimer = 1;
-  const local = memoryStorage();
+  const local = options.local ?? memoryStorage();
   const session = memoryStorage();
   const config = resolveConfig({
     property: 'test',

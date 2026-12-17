@@ -29,6 +29,20 @@ export class ConsentStore {
   get = (): TConsentState => this.state.get();
   granted = (): boolean => this.state.get() === 'granted';
 
+  /**
+   * The answer as storage holds it now. Every tab of the site shares it, so another tab may have
+   * changed it since this one last read it. Reading it changes nothing.
+   */
+  stored = (): TConsentState => this.read();
+
+  /** Granted in this tab and still granted in storage: no other tab has taken it back. */
+  stillGranted = (): boolean => this.granted() && this.read() === 'granted';
+
+  /** Takes up what storage holds now (an answer given or taken back in another tab); listeners hear of a change. */
+  refresh() {
+    this.state.set(this.read());
+  }
+
   answer(state: 'granted' | 'denied') {
     this.storage.set(this.keys.consent, state);
     this.storage.set(this.keys.consentVersion, String(this.version));

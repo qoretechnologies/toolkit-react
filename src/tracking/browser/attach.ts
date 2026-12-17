@@ -44,6 +44,16 @@ export const attachToPage = (tracker: Tracker, heartbeatMs: number): IAttached =
     }
   };
 
+  // ── an answer given or taken back in another tab of the site (the event fires in the other tabs
+  // only; a null key means that tab cleared the site's storage)
+  const consentKeys = [tracker.keys.consent, tracker.keys.consentVersion];
+  on(window, 'storage', (e) =>
+    safe(() => {
+      const key = (e as StorageEvent).key;
+      if (key === null || consentKeys.indexOf(key) !== -1) tracker.syncConsent();
+    })(),
+  );
+
   // ── tab visibility and page leave
   on(document, 'visibilitychange', safe(() => tracker.setTabVisible(document.visibilityState === 'visible')));
   on(window, 'pagehide', safe(() => tracker.leave()));
