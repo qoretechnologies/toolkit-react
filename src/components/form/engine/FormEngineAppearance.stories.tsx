@@ -659,7 +659,7 @@ export const CalmChoiceUnderItsLabel: Story = {
 };
 
 /**
- * A theme with rounder panels, as the IDE's: Reqore pads a title clear of a 14px corner (#715), and pads the content
+ * A theme with rounder panels, as a host's may be: Reqore pads a title clear of a 14px corner (#715), and pads the content
  * by as much, so the box's title and its rows still share one left edge. On a Reqore without `panel.radius` the box
  * keeps its size's radius and this is the Calm form again.
  */
@@ -677,7 +677,7 @@ export const CalmUnderARoundCorner: Story = {
     docs: {
       description: {
         story:
-          'The calm form in a theme whose panels have a 14px corner, as the IDE draws them: each box’s title starts as far in as Reqore puts it to clear the corner, and its rows start there too, on one left edge. Each box’s rows reach its sides and no further, whatever inset Reqore gives the box.',
+          'The calm form in a theme whose panels have a 14px corner: each box’s title starts as far in as Reqore puts it to clear the corner, and its rows start there too, on one left edge. Each box’s rows reach its sides and no further, whatever inset Reqore gives the box.',
       },
     },
   },
@@ -1094,7 +1094,7 @@ export const CalmOnAPhone: Story = {
   },
 };
 
-/** A host that paints the panel surface around the form, as an IDE drawer does. */
+/** A host that paints the panel surface around the form, as a drawer does. */
 const PanelSurfaceHost = ({ value, onChange, ...rest }: IFormEngineProps) => {
   const theme = useReqoreTheme();
   const [val, setValue] = useState(value);
@@ -1121,7 +1121,7 @@ export const CalmOnAPanelSurface: Story = {
     docs: {
       description: {
         story:
-          'The calm form inside a host painted in the panel surface, as an IDE drawer is. The pinned toolbar’s glass takes the color of whatever the form sits on, so it draws no band across the drawer at rest.',
+          'The calm form inside a host painted in the panel surface, as a drawer is. The pinned toolbar’s glass takes the color of whatever the form sits on, so it draws no band across the drawer at rest.',
       },
     },
   },
@@ -1136,7 +1136,7 @@ export const CalmOnAPanelSurface: Story = {
   },
 };
 
-/** One question with two answers to pick from, or one of the reader's own, as Qonsole asks it. */
+/** One question with two answers to pick from, or one of the reader's own, as an assistant asks it. */
 const conflictOptions: Record<string, IOptionsSchemaArg> = {
   answer: {
     type: 'string',
@@ -1163,7 +1163,7 @@ const openChoices = () => document.querySelector('.reqore-popover-content');
 
 /**
  * A host 190px wide that puts the cursor in its form's first control as soon as the form is there,
- * on the task after it mounts - as the IDE's Qonsole does with a question it asks.
+ * on the task after it mounts - as an assistant's chat does with a question it asks.
  */
 const FocusesItsFirstControl = ({ children }: { children: React.ReactNode }) => {
   const ref = useRef<HTMLDivElement>(null);
