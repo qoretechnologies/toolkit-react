@@ -36,6 +36,7 @@ import {
 import { useQorusTypes } from '../../../hooks/useQorusTypes';
 import { isUntypedOptionType } from '../../../helpers/optionUiTypes';
 import { calmNoteIntent, useIsCalmForm } from '../engine/formAppearance';
+import { FieldMessage } from '../engine/FieldMessageLine';
 import { useReqraftLabels } from '../../../helpers/reqraftLabels';
 import { DEFAULT_EXPRESSION_LABELS, IExpressionModeLabels } from './labels';
 
@@ -285,16 +286,7 @@ const ExpressionServerErrors = memo(
     return (
       <ReqoreControlGroup vertical fluid size='small' className='expression-server-errors'>
         {errors.map((message, index) => (
-          <ReqoreMessage
-            key={index}
-            intent='danger'
-            data-severity='danger'
-            size='small'
-            flat
-            opaque={false}
-          >
-            {message}
-          </ReqoreMessage>
+          <FieldMessage key={index} intent='danger' data-severity='danger' content={message} />
         ))}
       </ReqoreControlGroup>
     );
@@ -970,15 +962,11 @@ export const ExpressionField = memo(
         {mode === 'text' ?
           <>
             {textUnavailable ?
-              <ReqoreMessage
+              <FieldMessage
                 intent='warning'
-                size='small'
-                flat
-                opaque={false}
                 className='expression-text-unavailable'
-              >
-                {words.textUnreadable}
-              </ReqoreMessage>
+                content={words.textUnreadable}
+              />
             : null}
             <DpqlEditor
               ref={dpqlRef}
@@ -1013,39 +1001,34 @@ export const ExpressionField = memo(
                 (danger), or it is attempted and may fail on the day (warning,
                 and the run checks the value itself). */}
             {typeCheck?.condition && (
-              <ReqoreMessage
+              <FieldMessage
                 className='expression-condition-verdict'
                 intent={typeCheck.condition === 'error' ? 'danger' : 'warning'}
-                size='small'
-                flat
-                opaque={false}
-              >
-                {typeCheck.message ??
+                content={
+                  typeCheck.message ??
                   (typeCheck.condition === 'error' ?
                     conditionErrorText(typeInSentence(typeCheck.inferred), typeCheck.inferred)
-                  : conditionByTruthinessText(typeCheck.inferred))}
-              </ReqoreMessage>
+                  : conditionByTruthinessText(typeCheck.inferred))
+                }
+              />
             )}
             {typeCheck && !typeCheck.compatible && !typeCheck.condition && (
-              <ReqoreMessage
+              <FieldMessage
                 intent={typeCheck.mayFail ? 'warning' : 'danger'}
-                size='small'
-                flat
-                opaque={false}
                 title={typeCheck.mayFail ? words.mayNotFit : words.doesNotFit}
-              >
-                {words.typeNote(
+                content={words.typeNote(
                   typeInSentence(typeCheck.inferred),
                   typeInSentence(typeCheck.target),
                   !!typeCheck.mayFail
                 )}
+              >
                 {typeCheck.fix ?
                   <>
                     <ReqoreVerticalSpacer height={6} />
                     <DpqlRendering text={typeCheck.fix} data-testid='expression-type-fix' />
                   </>
                 : null}
-              </ReqoreMessage>
+              </FieldMessage>
             )}
 
             {/* Shown only when it ADDS something.
@@ -1075,26 +1058,18 @@ export const ExpressionField = memo(
           </>
         : <>
             {textRefused ?
-              <ReqoreMessage
+              <FieldMessage
                 intent='warning'
-                size='small'
-                flat
-                opaque={false}
                 className='expression-text-refused'
-              >
-                {words.textRefused(textRefused)}
-              </ReqoreMessage>
+                content={words.textRefused(textRefused)}
+              />
             : null}
             {textUnavailable ?
-              <ReqoreMessage
+              <FieldMessage
                 intent='muted'
-                size='small'
-                flat
-                opaque={false}
                 className='expression-text-unavailable'
-              >
-                {words.textViewUnavailable}
-              </ReqoreMessage>
+                content={words.textViewUnavailable}
+              />
             : null}
             <ExpressionBuilder
               value={builderValue}

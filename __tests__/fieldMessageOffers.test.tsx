@@ -100,7 +100,7 @@ describe("a field message's offers", () => {
 
     await waitFor(() => expect(screen.getByText(TAKEN)).toBeTruthy());
     const offer = offers()[0];
-    expect(offer.closest('.reqore-message')?.textContent).toContain(TAKEN);
+    expect(offer.closest('.options-field-message-line')?.textContent).toContain(TAKEN);
     fireEvent.click(offer);
 
     await waitFor(() =>

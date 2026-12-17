@@ -5,7 +5,6 @@ import {
   ReqoreControlGroup,
   ReqoreDropdown,
   ReqoreIcon,
-  ReqoreMessage,
   ReqoreP,
   ReqoreTag,
   ReqoreTagGroup,
@@ -49,9 +48,10 @@ import { CompactRowContext } from './compactRowContext';
 import { optionTypeSentence, optionTypeWords } from '../../../helpers/qorusTypeCatalogue';
 import { useTypeName, useTypeSentenceForm } from '../typeSentenceForm';
 import { resolveInheritProps } from './inheritProps';
-import { calmNoteIntent, useIsCalmForm } from './formAppearance';
+import { useIsCalmForm } from './formAppearance';
 import { getRevealClearance, isCaretLineInView, revealRow } from './revealRow';
 import { FieldMessageDetails } from './FieldMessageDetails';
+import { FieldMessage, FieldMessageLine } from './FieldMessageLine';
 import { FieldMessageOffers, IFieldMessageOffer } from './FieldMessageOffers';
 import { ReadReveal } from './ReadReveal';
 import {
@@ -120,6 +120,9 @@ import { ReqraftColorValue } from '../../colorValue';
 import { TFieldWithOwnTemplates } from './rendererTypes';
 import { isHoveringPointer } from '../../../helpers/hoveringPointer';
 import { webLinkOf } from '../../../helpers/webLink';
+
+/** A classic schema message keeps the space under it that it always had (a calm line has none: its panel spaces it). */
+const CLASSIC_MESSAGE_SPACING = { style: { marginBottom: 8 } };
 
 /**
  * Does this markdown value have more document in it than one row can show?
@@ -1703,6 +1706,18 @@ export const CompactRow = memo(
     const typeTag =
       typeWords && typeShown ? <TypeWords words={typeWords} opacity={rowInks.descOpacity} /> : null;
 
+    const messageExtras = (m: TInfoMsg) => (
+      <>
+        {m.details ? <FieldMessageDetails details={m.details} name={m.detailsName} /> : null}
+        {m.offers?.length && !readOnly ?
+          <FieldMessageOffers
+            offers={m.offers}
+            current={optionField?.value}
+            onOffer={(value) => handleValueChange(optionName, value)}
+          />
+        : null}
+      </>
+    );
     // The gap rides on the message itself rather than on the panel around it:
     // the panel is a vertical ReqoreControlGroup, which owns its own layout and
     // stacks children flush, and the class rule that used to carry a 4px gap
@@ -1721,30 +1736,18 @@ export const CompactRow = memo(
        inside a row, never a page, and markdown authored as a document opens with
        a heading that would outgrow the field label above it. Without a host
        renderer it reads as the plain text its markdown renders to (`plainTextNode`). */
+    // A schema message under its field, in the form's look (`FieldMessage`): the calm line, or the classic message
     const renderInfoStrip = (m: TInfoMsg, index: number) => (
-      <ReqoreMessage
+      <FieldMessage
         key={`${m.content}-${index}`}
-        size='small'
-        opaque={false}
-        flat
-        // Calm: a note that only informs takes no colour (`calmNoteIntent`).
-        intent={calmNoteIntent(m.intent, calm) as never}
-        minimal={calm && !calmNoteIntent(m.intent, calm)}
+        intent={m.intent}
         title={m.title}
-        style={{ marginBottom: 8 }}
+        content={m.content}
+        markdown
+        classic={CLASSIC_MESSAGE_SPACING}
       >
-        {markdownRenderer && typeof m.content === 'string' ?
-          markdownRenderer({ value: m.content, compact: true })
-        : plainTextNode(m.content)}
-        {m.details ? <FieldMessageDetails details={m.details} name={m.detailsName} /> : null}
-        {m.offers?.length && !readOnly ?
-          <FieldMessageOffers
-            offers={m.offers}
-            current={optionField?.value}
-            onOffer={(value) => handleValueChange(optionName, value)}
-          />
-        : null}
-      </ReqoreMessage>
+        {messageExtras(m)}
+      </FieldMessage>
     );
     // in the intent's shade that reads on the row (the intents themselves did not: a danger reason was 2.7:1)
     const reasonColor = (intent?: string) =>
@@ -2090,6 +2093,8 @@ export const CompactRow = memo(
                   vertical
                   fluid
                   gapSize='normal'
+                  // the classic messages carry their own space under them; a calm line has none
+                  style={calm ? { marginBottom: 8 } : undefined}
                 >
                   {panelMessages.map(renderInfoStrip)}
                 </ReqoreControlGroup>
@@ -3148,17 +3153,30 @@ export const CompactRow = memo(
           {(calmRequiredWord ?
             valueReasons.filter((m) => !m.requirement && !m.requiredGroup)
           : valueReasons
-          ).map(
-            (m, i) => (
-            <span
-              key={`${m.content}-${i}`}
-              className='options-readfirst-reason'
-              style={{ color: reasonColor(m.intent) }}
-            >
-              {/* a reason is a line in the row's type, said as it is (see `TInfoMsg`) */}
-              {m.content}
-            </span>
-          ))}
+          ).map((m, i) =>
+            /* Calm: a fault or a warning is said as every calm field message is, with its icon, and keeps its place
+               beside the value; a reason that only informs stays a quiet line in the row's type */
+            (
+              calm &&
+              (m.intent === 'danger' || m.intent === 'warning') &&
+              !m.requirement &&
+              !m.requiredGroup
+            ) ?
+              <FieldMessageLine
+                key={`${m.content}-${i}`}
+                className='options-readfirst-reason'
+                intent={m.intent}
+                content={m.content}
+              />
+            : <span
+                key={`${m.content}-${i}`}
+                className='options-readfirst-reason'
+                style={{ color: reasonColor(m.intent) }}
+              >
+                {/* a reason is a line in the row's type, said as it is (see `TInfoMsg`) */}
+                {m.content}
+              </span>
+          )}
           {/* Dedicated schema message PANELS render right here, directly under the
               value (full width of the value column) — never pushed down by the
               label's short_desc. */}

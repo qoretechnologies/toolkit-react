@@ -556,11 +556,15 @@ export const Calm: Story = {
       ).length
     ).toBe(0);
 
-    // A note that only informs is not blue.
-    const note = row('lang')!.querySelector<HTMLElement>('.options-readfirst-info-panel .reqore-message')!;
+    // A note that only informs is a grey line under the value: not blue, and no box.
+    const note = row('lang')!.querySelector<HTMLElement>(
+      '.options-readfirst-info-panel .options-field-message-line'
+    )!;
     expect(note).toBeTruthy();
+    expect(note.dataset.intent).toBe('note');
+    expect(isGrey(getComputedStyle(note).color)).toBe(true);
     expect(getComputedStyle(note).backgroundColor).toBe('rgba(0, 0, 0, 0)');
-    expect(isGrey(getComputedStyle(note).borderTopColor)).toBe(true);
+    expect(getComputedStyle(note).borderTopStyle).toBe('none');
 
     // Yes/No is a word, not a colored chip.
     expect(row('remote')!.textContent).toContain('No');
@@ -1551,7 +1555,9 @@ const offerRow = (canvasElement: HTMLElement) =>
 const offerButton = (canvasElement: HTMLElement) =>
   waitFor(
     () => {
-      const message = [...offerRow(canvasElement).querySelectorAll<HTMLElement>('.reqore-message')].find(
+      const message = [
+        ...offerRow(canvasElement).querySelectorAll<HTMLElement>('.options-field-message-line'),
+      ].find(
         (element) => element.textContent?.includes(NAME_TAKEN)
       );
       const button = message?.querySelector<HTMLElement>('.options-message-offer');
@@ -1637,7 +1643,7 @@ export const AMessageOfferAndANameOnAPhone: Story = {
       const offer = await offerButton(canvasElement);
       await expect(offer).toBeVisible();
       // the offer is the message's, never one of the row's menu items
-      await expect(offer.closest('.reqore-message')).toBeTruthy();
+      await expect(offer.closest('.options-field-message-line')).toBeTruthy();
       if (!touch.narrowed) return;
 
       const header = offerRow(canvasElement).querySelector<HTMLElement>('.options-readfirst-card-header')!;
@@ -1651,6 +1657,166 @@ export const AMessageOfferAndANameOnAPhone: Story = {
       await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
         document.documentElement.clientWidth
       );
+    });
+  },
+};
+
+/* --------------------------------------------------------------------------
+ * Messages under their field
+ * ------------------------------------------------------------------------ */
+
+const MESSAGE_OPTIONS = {
+  provider: {
+    type: 'string',
+    display_name: 'Provider',
+    messages: [
+      { intent: 'warning', title: 'Incomplete', content: 'The factory provider still needs its settings.' },
+    ],
+  },
+  endpoint: {
+    type: 'string',
+    display_name: 'API endpoint',
+    messages: [{ intent: 'danger', title: 'Broken', content: 'This value fails validation upstream.' }],
+  },
+  legacy_mode: {
+    type: 'string',
+    display_name: 'Legacy mode',
+    messages: [{ intent: 'warning', content: 'Deprecated: move to the new mode before 2026-09.' }],
+  },
+  timeout: {
+    type: 'number',
+    display_name: 'Timeout',
+    messages: [{ intent: 'info', title: 'Default', content: 'Falls back to 30 seconds when unset.' }],
+  },
+};
+
+const MESSAGE_ARGS: Partial<IFormEngineProps> = {
+  options: MESSAGE_OPTIONS as never,
+  groups: undefined,
+  value: {
+    provider: { type: 'string', value: 'factory' },
+    endpoint: { type: 'string', value: 'v1/orders' },
+    legacy_mode: { type: 'string', value: 'on' },
+    timeout: { type: 'number', value: 30 },
+  } as never,
+};
+
+/** A row's message line, once its row is drawn. */
+const messageLineOf = (field: string) =>
+  waitFor(
+    () => {
+      const line = row(field)?.querySelector<HTMLElement>('.options-field-message-line');
+      expect(line).toBeTruthy();
+      return line!;
+    },
+    { timeout: 10000 }
+  );
+
+/** Every message is a line under its value: no box, no band, on the value's left edge. */
+const expectAMessageUnderItsValue = (field: string, line: HTMLElement) => {
+  const value = row(field)!.querySelector<HTMLElement>('.options-readfirst-valuetext')!;
+  expect(getComputedStyle(line).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+  expect(getComputedStyle(line).borderTopStyle).toBe('none');
+  expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(value.getBoundingClientRect().bottom - 1);
+  expect(Math.abs(line.getBoundingClientRect().left - value.getBoundingClientRect().left)).toBeLessThanOrEqual(2);
+};
+
+export const MessagesUnderTheirField: Story = {
+  args: MESSAGE_ARGS,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders four fields that each carry a message from their schema. Each message is a line under its value, never a coloured band: an icon and a status word in the status colour (amber **Incomplete**, red **Broken**) with the sentence in grey; a warning with no status word says its sentence in amber; a note is grey, its word and icon too.',
+      },
+    },
+  },
+  play: async () => {
+    const incomplete = await messageLineOf('provider');
+    const broken = await messageLineOf('endpoint');
+    const deprecated = await messageLineOf('legacy_mode');
+    const note = await messageLineOf('timeout');
+
+    // no band anywhere in the form
+    expect(document.querySelector('.options-readfirst-info-panel .reqore-message')).toBeNull();
+    for (const [field, line] of [
+      ['provider', incomplete],
+      ['endpoint', broken],
+      ['legacy_mode', deprecated],
+      ['timeout', note],
+    ] as const) {
+      expectAMessageUnderItsValue(field, line);
+    }
+
+    const titleOf = (line: HTMLElement) => line.querySelector<HTMLElement>('.options-field-message-title')!;
+    const textOf = (line: HTMLElement) => line.querySelector<HTMLElement>('.options-field-message-text')!;
+    // the icon's colour is its drawing's (Reqore colours the svg, not the box around it)
+    const iconOf = (line: HTMLElement) =>
+      line.querySelector<HTMLElement>('.options-field-message-icon svg')!;
+    const redness = (element: HTMLElement) => {
+      const [r, g, b] = rgbOf(getComputedStyle(element).color);
+      return r - Math.max(g, b);
+    };
+
+    // a status: its word and its icon in the status colour, bold, and the sentence after it in grey
+    expect(titleOf(incomplete).textContent).toBe('Incomplete');
+    expect(isAmber(getComputedStyle(titleOf(incomplete)).color)).toBe(true);
+    expect(Number(getComputedStyle(titleOf(incomplete)).fontWeight)).toBeGreaterThanOrEqual(600);
+    expect(isAmber(getComputedStyle(iconOf(incomplete)).color)).toBe(true);
+    expect(isGrey(getComputedStyle(textOf(incomplete)).color)).toBe(true);
+    // the sentence starts on the status word's line
+    expect(textOf(incomplete).getClientRects()[0].top).toBeLessThan(
+      titleOf(incomplete).getBoundingClientRect().bottom
+    );
+    _testsExpectReadable(titleOf(incomplete));
+    _testsExpectReadable(textOf(incomplete));
+
+    expect(titleOf(broken).textContent).toBe('Broken');
+    expect(redness(titleOf(broken))).toBeGreaterThan(40);
+    expect(redness(iconOf(broken))).toBeGreaterThan(40);
+    expect(isGrey(getComputedStyle(textOf(broken)).color)).toBe(true);
+    _testsExpectReadable(titleOf(broken));
+
+    // a warning with no status word says its sentence in its colour, with its icon
+    expect(deprecated.querySelector('.options-field-message-title')).toBeNull();
+    expect(isAmber(getComputedStyle(textOf(deprecated)).color)).toBe(true);
+    expect(isAmber(getComputedStyle(iconOf(deprecated)).color)).toBe(true);
+    _testsExpectReadable(textOf(deprecated));
+
+    // a note only informs: grey, its word and its icon too
+    expect(note.dataset.intent).toBe('note');
+    expect(isGrey(getComputedStyle(titleOf(note)).color)).toBe(true);
+    expect(getComputedStyle(titleOf(note)).color).toBe(getComputedStyle(textOf(note)).color);
+    expect(isGrey(getComputedStyle(textOf(note)).color)).toBe(true);
+    expect(isGrey(getComputedStyle(iconOf(note)).color)).toBe(true);
+  },
+};
+
+export const MessagesUnderTheirFieldOnAPhone: Story = {
+  args: MESSAGE_ARGS,
+  parameters: {
+    qlip: { viewport: PHONE_VIEWPORT },
+    docs: {
+      description: {
+        story:
+          'The four field messages on a phone (390px): each stays a line inside its row, wrapping there, and nothing runs off the screen.',
+      },
+    },
+  },
+  play: async () => {
+    await _testsWithViewport(PHONE_VIEWPORT.width, PHONE_VIEWPORT.height, async () => {
+      await messageLineOf('provider');
+      await waitFor(() =>
+        expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+          document.documentElement.clientWidth
+        )
+      );
+      for (const field of ['provider', 'endpoint', 'legacy_mode', 'timeout']) {
+        const message = row(field)!.querySelector<HTMLElement>('.options-field-message-line')!;
+        expect(message.getBoundingClientRect().right).toBeLessThanOrEqual(
+          row(field)!.getBoundingClientRect().right + 1
+        );
+      }
     });
   },
 };

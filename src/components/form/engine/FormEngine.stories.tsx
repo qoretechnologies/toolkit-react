@@ -3458,7 +3458,7 @@ export const CompactReasonBesideItsDash: Story = {
     docs: {
       description: {
         story:
-          'Renders a check whose Expected value is empty, with the reason its host gives for it. The row shows no value, a dash, and beside it the reason, which wraps in its own space. The reason starts on the dash\'s line rather than below it, where the dash read as a bullet with its text on the next line. The readiness line counts it: "1 need attention".',
+          'Renders a check whose Expected value is empty, with the reason its host gives for it. The row shows no value, a dash, and beside it the reason with the icon of a fault, upright, as every calm field message is; it wraps in its own space. The reason starts on the dash\'s line rather than below it, where the dash read as a bullet with its text on the next line. The readiness line counts it: "1 need attention".',
       },
     },
   },
@@ -3490,6 +3490,9 @@ export const CompactReasonBesideItsDash: Story = {
 
     await expect(dash.textContent).toBe('—');
     await expect(reason.textContent).toContain('The record has no field named "pos"');
+    // a fault is said as every calm field message is: its icon, upright words
+    await expect(reason.querySelector('.options-field-message-icon')).toBeTruthy();
+    await expect(getComputedStyle(reason).fontStyle).toBe('normal');
     // the reason is longer than its line: it wraps
     await expect(reason.getBoundingClientRect().height).toBeGreaterThan(
       dash.getBoundingClientRect().height * 1.5

@@ -1,15 +1,7 @@
 import { reqraftLabels } from '../../../helpers/reqraftLabels';
-import {
-  ReqoreControlGroup,
-  ReqoreP,
-  ReqoreTag,
-  ReqoreVerticalSpacer,
-  useReqoreTheme,
-} from '@qoretechnologies/reqore';
-import { TReqoreEffectColor } from '@qoretechnologies/reqore/dist/components/Effect';
+import { ReqoreControlGroup, ReqoreTag, ReqoreVerticalSpacer } from '@qoretechnologies/reqore';
 import { IReqoreTagProps } from '@qoretechnologies/reqore/dist/components/Tag';
 import { TReqoreIntent } from '@qoretechnologies/reqore/dist/constants/theme';
-import { getReadableColor } from '@qoretechnologies/reqore/dist/helpers/colors';
 import {
   IQorusAllowedValue,
   IQorusFormField,
@@ -33,9 +25,10 @@ import {
   validateOptionWithRequiredGroups,
   unsatisfiedRequiredGroups,
 } from '../../../helpers/validations';
+import { FieldMessageLine } from './FieldMessageLine';
 import { IFieldMessageOffer } from './FieldMessageOffers';
 import { OptionsContext } from './optionsContext';
-import { getCalmIntentText, useIsCalmForm } from './formAppearance';
+import { useIsCalmForm } from './formAppearance';
 
 /** A `messages` entry that appears only for certain values of its siblings. */
 export interface IConditionalFieldMessage {
@@ -571,7 +564,6 @@ export const OptionFieldMessages = ({
   requirementPending,
 }: IOptionFieldMessagesProps) => {
   const calm = useIsCalmForm();
-  const theme = useReqoreTheme();
   const messages: IOptionFieldMessage[] = useMemo(
     () =>
       getOptionFieldMessages({
@@ -599,8 +591,8 @@ export const OptionFieldMessages = ({
     return null;
   }
 
-  // Calm: each message is a line of text in its own colour under the editor —
-  // a word, not a tinted chip with a warning glyph.
+  // Calm: each message is a line under the editor, as a row draws its messages (`FieldMessageLine`): a status
+  // with its icon, a requirement as a quiet line with none (a new form is not already wrong).
   if (calm) {
     return (
       <ReqoreControlGroup
@@ -610,23 +602,13 @@ export const OptionFieldMessages = ({
         style={{ marginTop: 6 }}
       >
         {messages.map((message, index) => (
-          <ReqoreP
+          <FieldMessageLine
             key={index}
-            size='small'
-            // Its meaning's colour as a word that reads (`getCalmIntentText`), never
-            // the theme's fill: Reqore's danger red as a small line on a near-black
-            // form reads at about 2.3:1. A requirement nobody has been asked about yet
-            // carries no intent: it is said in the same faint colour as the row's
-            // pending word, not in full text.
-            effect={{
-              color: (message.intent ?
-                getCalmIntentText(theme, message.intent)
-              : `${getReadableColor(theme, undefined, undefined, true)}a6`) as TReqoreEffectColor,
-            }}
             className='options-field-message'
-          >
-            {message.label}
-          </ReqoreP>
+            intent={message.intent}
+            content={message.label}
+            plain={!!message.requirement || !!message.requiredGroup}
+          />
         ))}
       </ReqoreControlGroup>
     );

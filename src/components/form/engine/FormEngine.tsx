@@ -98,6 +98,7 @@ import { Description } from '../../Description';
 import { FocusedEditing } from '../../FocusedEditing';
 import { SelectFormField } from '../fields/select/Select';
 import { FieldMessageDetails } from './FieldMessageDetails';
+import { FieldMessage } from './FieldMessageLine';
 import { FieldMessageOffers, IFieldMessageOffer } from './FieldMessageOffers';
 import {
   ReadRevealPlacementProvider,
@@ -4206,33 +4207,41 @@ const FormEngineImpl = ({
               offers?: IFieldMessageOffer[];
             }[];
             if (!schemaMsgs.length) return null;
-            const items = schemaMsgs.map(({ intent, title, content, details, detailsName, offers }, index) => (
-              <ReqoreMessage
-                intent={calmNoteIntent(intent, calm) as never}
-                minimal={calm && !calmNoteIntent(intent, calm)}
-                title={title}
-                key={title || index}
-                opaque={false}
-                size='small'
-                // Compact: flat (no border) to match the read-row info panels;
-                // classic forms keep the bordered, bottom-margined message.
-                flat={compact || undefined}
-                margin={compact ? undefined : 'bottom'}
-              >
-                {content}
-                {details ? <FieldMessageDetails details={details} name={detailsName} /> : null}
-                {offers?.length && !readOnly ?
-                  <FieldMessageOffers
-                    offers={offers}
-                    current={other.value}
-                    onOffer={(value) => handleValueChange(optionName, value)}
-                  />
-                : null}
-              </ReqoreMessage>
-            ));
-            // Compact: stack them in a 4px-gap panel so a field's messages look
+            const items = schemaMsgs.map(({ intent, title, content, details, detailsName, offers }, index) => {
+              const extras = (
+                <>
+                  {details ? <FieldMessageDetails details={details} name={detailsName} /> : null}
+                  {offers?.length && !readOnly ?
+                    <FieldMessageOffers
+                      offers={offers}
+                      current={other.value}
+                      onOffer={(value) => handleValueChange(optionName, value)}
+                    />
+                  : null}
+                </>
+              );
+              // in the form's look, as its row draws it (`FieldMessage`); the classic message's words are as given
+              return (
+                <FieldMessage
+                  key={title || index}
+                  intent={intent}
+                  title={title}
+                  content={content}
+                  markdown={calm}
+                  classic={{
+                    // Compact: flat (no border) to match the read-row info panels;
+                    // classic forms keep the bordered, bottom-margined message.
+                    flat: compact || undefined,
+                    margin: compact ? undefined : 'bottom',
+                  }}
+                >
+                  {extras}
+                </FieldMessage>
+              );
+            });
+            // Compact (and calm): stack them in a 4px-gap panel so a field's messages look
             // identical whether the row is collapsed (read panel) or expanded.
-            return compact ?
+            return compact || calm ?
                 <div
                   className='options-readfirst-info-panel'
                   style={{ display: 'flex', flexFlow: 'column', gap: 4, marginBottom: 8 }}

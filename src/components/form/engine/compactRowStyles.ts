@@ -916,6 +916,12 @@ export const StyledRowValue = styled.div<{ $color: string; $empty?: boolean; $ca
     flex: 1 1 16em;
     min-width: 0;
   }
+  /* A calm fault or warning said beside the value is a field message (FieldMessageLine): upright, in its type. */
+  .options-readfirst-reason.options-field-message-line {
+    font-style: normal;
+    font-size: 13px;
+    line-height: 19px;
+  }
   /* Schema message panels: full width of the value column, on their own line
      directly beneath the value. */
   .options-readfirst-info-panel {

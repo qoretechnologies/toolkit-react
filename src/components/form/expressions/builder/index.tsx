@@ -72,12 +72,8 @@ import {
   TExpressionReorder,
   TExpressionReorderSurface,
 } from '../types';
-import {
-  calmNoteIntent,
-  getCalmAttentionColours,
-  getCalmIntentText,
-  useIsCalmForm,
-} from '../../engine/formAppearance';
+import { calmNoteIntent, useIsCalmForm } from '../../engine/formAppearance';
+import { FieldMessageLine } from '../../engine/FieldMessageLine';
 import {
   getCachedExpressionType,
   registerTemplateTypes,
@@ -208,10 +204,9 @@ const StyledExpressionItemLabel = styled.div`
 export interface IExpressionProps extends IExpressionBuilderProps {}
 
 /**
- * A note under an expression: what is wrong with it, or what it still lacks. In the calm look a line of words in its
- * meaning's color, as a word that reads (`getCalmIntentText`), the way the calm form's messages are drawn - never a
- * tinted chip with a glyph; what it only still lacks is said in the quiet text color. In the classic look the chip
- * it always was.
+ * A note under an expression: what is wrong with it, or what it still lacks. In the calm look a field message
+ * (`FieldMessageLine`), as the calm form draws every one - never a tinted chip; what it only still lacks is a quiet
+ * line with no icon, as a requirement is. In the classic look the chip it always was.
  */
 const ExpressionNote = ({
   intent,
@@ -227,21 +222,15 @@ const ExpressionNote = ({
   verdict?: string;
 }) => {
   const calm = useIsCalmForm();
-  const theme = useReqoreTheme();
   if (calm) {
     return (
-      <ReqoreP
-        size='small'
+      <FieldMessageLine
         className={className}
         data-verdict={verdict}
-        effect={{
-          color: (intent === 'pending' ?
-            getCalmAttentionColours(theme).pending
-          : getCalmIntentText(theme, intent)) as TReqoreEffectColor,
-        }}
-      >
-        {label}
-      </ReqoreP>
+        intent={intent === 'pending' ? undefined : intent}
+        plain={intent === 'pending'}
+        content={label}
+      />
     );
   }
   return (
