@@ -8096,7 +8096,7 @@ export const CompactOptionDependsOnOptionInRequiredGroup: Story = {
     docs: {
       description: {
         story:
-          'Renders a compact form with an option that depends on a required-group member: it is not in the form until the required-group option holds a value, and filling it brings the row in and satisfies the group. Reverted, the group someone has been to says what it needs on all four members, in amber, and the readiness line counts the four as needing attention; the other group, which nobody has been to, is still to fill in.',
+          'Renders a compact form with an option that depends on a required-group member: it is not in the form until the required-group option holds a value, and filling it brings the row in and satisfies the group. Reverted, the group someone has been to says what it needs on all four members, in amber, and their section reads Needs attention; the other group, which nobody has been to, says nothing yet, and the readiness line counts the section in its own words, "5 need attention".',
       },
     },
     chromatic: { disable: true },
@@ -8163,8 +8163,9 @@ export const CompactOptionDependsOnOptionInRequiredGroup: Story = {
     expectLabelChromeInPlace(canvasElement);
 
     /* The readiness line and the rows agree: a person has been to the group of options 1-4 (to
-       Option 2), so all four say what it needs in amber and are counted as needing attention; Option 5's other
-       group nobody has been to is still to fill in, quietly. */
+       Option 2), so all four say what it needs in amber, and their section reads "Needs attention". Option 5's other
+       group nobody has been to says nothing yet, quietly; it is in that section too, and the line counts the section
+       in its own words: 5 need attention. */
     const said = (field: string) =>
       compactRow(field)?.querySelector<HTMLElement>('.options-readfirst-valuetext') ?? null;
     const amber = (element: HTMLElement) => {
@@ -8173,8 +8174,8 @@ export const CompactOptionDependsOnOptionInRequiredGroup: Story = {
     };
     await waitFor(() => {
       const line = document.querySelector('.options-readfirst-completion')?.textContent ?? '';
-      expect(line).toContain('4 need attention');
-      expect(line).toContain('1 to fill in');
+      expect(line).toMatch(/^5 need attention →/);
+      expect(line).not.toContain('to fill in');
     });
     const members = ['RequiredOption1', 'RequiredOption2', 'RequiredOption3', 'RequiredOption4'];
     for (const field of members) {
@@ -12765,9 +12766,15 @@ export const AMovedRowLandsClearOfThePinnedHeader: Story = {
       const viewRect = scroller.getBoundingClientRect();
       // Clear of the pinned header — and right below it, the least scroll that
       // shows the row, not centered in the scroller — and inside the scroller.
+      // Right below it, or where its card starts: a calm section's card sits a
+      // little under its heading, and the first section of a form scrolled to
+      // its top can come no higher.
       const headerBottom = header.getBoundingClientRect().bottom;
+      const card = row.closest<HTMLElement>('.reqore-panel-content')!;
+      const cardStart =
+        card.getBoundingClientRect().top + (Number.parseFloat(getComputedStyle(card).borderTopWidth) || 0);
       expect(rowRect.top).toBeGreaterThanOrEqual(headerBottom - 1);
-      expect(rowRect.top).toBeLessThanOrEqual(headerBottom + 2);
+      expect(rowRect.top).toBeLessThanOrEqual(Math.max(headerBottom, cardStart) + 2);
       expect(rowRect.bottom).toBeLessThanOrEqual(viewRect.bottom + 1);
     } finally {
       watch.restore();

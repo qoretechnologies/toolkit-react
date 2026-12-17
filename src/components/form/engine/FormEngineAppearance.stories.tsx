@@ -232,14 +232,36 @@ const box = (key: 'attention' | 'set' | 'optional'): HTMLElement | undefined =>
 const row = (field: string): HTMLElement | null =>
   document.querySelector<HTMLElement>(`.readfirst-row[data-field="${field}"]`);
 
-/** The section is a plain panel: a gray surface, a gray edge, and no tint. */
+/** A section's card: its content, which a calm section draws as the card under its heading. */
+const cardOf = (element: HTMLElement): HTMLElement | null =>
+  // the first in document order: the section's own, before any panel drawn in one of its rows; none while the
+  // section is folded (Reqore unmounts a collapsed panel's content)
+  element.querySelector<HTMLElement>('.reqore-panel-content');
+
+/**
+ * A calm section: its heading on the page, 15px semibold gray with a quiet count, and under it the card, a plain
+ * panel - a gray surface, a gray edge, and no tint. The section itself draws nothing around the two.
+ */
 const expectCalmSection = (element: HTMLElement | undefined) => {
   expect(element).toBeTruthy();
-  const style = getComputedStyle(element!);
-  expect(isGrey(style.backgroundColor)).toBe(true);
-  expect(style.backgroundImage).toBe('none');
-  expect(isGrey(style.borderTopColor)).toBe(true);
-  expect(Number.parseFloat(style.borderTopWidth)).toBe(1);
+  const section = getComputedStyle(element!);
+  expect(Number.parseFloat(section.borderTopWidth) || 0).toBe(0);
+  const heading = element!.querySelector<HTMLElement>('.options-readfirst-group-heading')!;
+  expect(getComputedStyle(heading).fontSize).toBe('15px');
+  expect(getComputedStyle(heading).fontWeight).toBe('600');
+  expect(isGrey(getComputedStyle(heading).color)).toBe(true);
+  const cardElement = cardOf(element!);
+  // a folded section is its heading alone
+  if (!cardElement) return;
+  const card = getComputedStyle(cardElement);
+  expect(isGrey(card.backgroundColor)).toBe(true);
+  expect(card.backgroundImage).toBe('none');
+  expect(isGrey(card.borderTopColor)).toBe(true);
+  expect(Number.parseFloat(card.borderTopWidth)).toBe(1);
+  // above its card, not inside it
+  expect(heading.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    cardElement.getBoundingClientRect().top
+  );
   // The count is a quiet number, not a tag.
   expect(element!.querySelector('.reqore-panel-title .reqore-tag')).toBeNull();
   expect(element!.querySelector('.options-readfirst-group-count')).toBeTruthy();
@@ -282,11 +304,14 @@ const titleStart = (element: HTMLElement): number => {
 };
 
 /**
- * A box has one left edge: its title starts where its rows' labels do, within 1px. Reqore #715 pads a title clear
- * of its corner, and the box's title took that and an inset of its own on top - 22px in, its rows' labels 17px in
- * (the IDE's service page, at a 14px corner). Every open box with a row is checked.
+ * A classic box has one left edge: its title starts where its rows' labels do, within 1px. Reqore #715 pads a title
+ * clear of its corner, and the box's title took that and an inset of its own on top - 22px in, its rows' labels 17px
+ * in (a host's form, at a 14px corner). Every open box with a row is checked.
+ *
+ * A calm section has two, each shared: its heading is on the page, on its card's edge, where the filter and the
+ * readiness line start; its rows' labels are the card's inset (16px) in from the card's edge.
  */
-const expectBoxesHaveOneLeftEdge = () => {
+const expectBoxesHaveOneLeftEdge = ({ calm = false }: { calm?: boolean } = {}) => {
   const boxes = [...document.querySelectorAll<HTMLElement>('.options-readfirst-group')].filter((element) =>
     element.querySelector('.options-readfirst-label-text')
   );
@@ -295,7 +320,21 @@ const expectBoxesHaveOneLeftEdge = () => {
     const label = element.querySelector<HTMLElement>('.options-readfirst-label-text')!;
     const range = document.createRange();
     range.selectNodeContents(label);
-    expect(Math.abs(titleStart(element) - range.getBoundingClientRect().left)).toBeLessThanOrEqual(1);
+    const labelLeft = range.getBoundingClientRect().left;
+    if (!calm) {
+      expect(Math.abs(titleStart(element) - labelLeft)).toBeLessThanOrEqual(1);
+      continue;
+    }
+    const cardLeft = cardOf(element)!.getBoundingClientRect().left;
+    expect(Math.abs(titleStart(element) - cardLeft), 'the heading is on its card\'s edge').toBeLessThanOrEqual(1);
+    expect(Math.abs(labelLeft - cardLeft - 1 - 16), 'the rows are the card\'s inset in').toBeLessThanOrEqual(1);
+    const filter = document.querySelector<HTMLElement>('.options-readfirst-search');
+    if (filter) {
+      expect(
+        Math.abs(filter.getBoundingClientRect().left - cardLeft),
+        'the heading and the card start where the filter does'
+      ).toBeLessThanOrEqual(1);
+    }
   }
 };
 
@@ -332,7 +371,8 @@ const expectBoxRowsMeetTheirEdges = () => {
  * Every status box draws the theme's corner - Reqore's, the one the form's own panel has - and its title starts at
  * least that corner's radius in from the box's edge (admin portal review #44: "the panel label is too close to the border radius"; Reqore #715 pads a
  * title clear of its corner). A box that drew a 10px corner of its own kept a title padded for a smaller one.
- * In the calm look the last row's bottom corners are the box's, so its band meets the curve.
+ * In the calm look the corner is the card's, under a heading on the page that no corner reaches; the rows reach
+ * the card's edges, and the last row's bottom corners are the card's, so its band meets the curve.
  */
 const expectBoxTitlesClearTheirCorners = ({ calm }: { calm: boolean }) => {
   const boxes = [...document.querySelectorAll<HTMLElement>('.options-readfirst-group')];
@@ -341,15 +381,22 @@ const expectBoxTitlesClearTheirCorners = ({ calm }: { calm: boolean }) => {
   const formPanel = document.querySelector<HTMLElement>('.options-readfirst-scroll > .reqore-panel')!;
   const themeRadius = getComputedStyle(formPanel).borderTopLeftRadius;
   for (const element of boxes) {
-    expect(getComputedStyle(element).borderTopLeftRadius).toBe(themeRadius);
-    const radius = Number.parseFloat(getComputedStyle(element).borderTopLeftRadius);
-    const inset = titleStart(element) - element.getBoundingClientRect().left;
-    expect(inset).toBeGreaterThanOrEqual(radius);
-    if (!calm) continue;
-    // a row's band and hairline reach the box's edges: the row runs to them (the box's content clips it there)
+    const frame = calm ? cardOf(element) : element;
+    // a folded calm section is its heading alone: no card, no corner
+    if (!frame) continue;
+    expect(getComputedStyle(frame).borderTopLeftRadius).toBe(themeRadius);
+    if (!calm) {
+      const radius = Number.parseFloat(getComputedStyle(element).borderTopLeftRadius);
+      const inset = titleStart(element) - element.getBoundingClientRect().left;
+      expect(inset).toBeGreaterThanOrEqual(radius);
+      continue;
+    }
+    // a row's band and hairline reach the card's edges: the row runs to them (the card clips it there)
     const anyRow = element.querySelector<HTMLElement>('.readfirst-row');
     if (anyRow) {
-      const inner = element.getBoundingClientRect();
+      const border = Number.parseFloat(getComputedStyle(frame).borderLeftWidth) || 0;
+      const outer = frame.getBoundingClientRect();
+      const inner = { left: outer.left + border, right: outer.right - border };
       expect(anyRow.getBoundingClientRect().left).toBeLessThanOrEqual(inner.left + 1);
       expect(anyRow.getBoundingClientRect().right).toBeGreaterThanOrEqual(inner.right - 1);
       expect(getComputedStyle(element.querySelector('.reqore-panel-content')!).overflowX).toBe('clip');
@@ -359,7 +406,7 @@ const expectBoxTitlesClearTheirCorners = ({ calm }: { calm: boolean }) => {
     );
     if (lastRow) {
       expect(getComputedStyle(lastRow).borderBottomLeftRadius).toBe(
-        getComputedStyle(element).borderBottomLeftRadius
+        getComputedStyle(frame).borderBottomLeftRadius
       );
     }
   }
@@ -443,7 +490,7 @@ export const Calm: Story = {
     docs: {
       description: {
         story:
-          'The default appearance (calm) over the same filled form, with no `appearance` passed: the sections are plain panels on the theme’s panel surface with label/value rows split by hairlines, labels gray, group headings in sentence case, the count a quiet number, help text on the panel surface, no dot on a healthy row, No as a word, and under the filter one grey line, "Everything required is set", with no meter and no percentage.',
+          'The default appearance (calm) over the same filled form, with no `appearance` passed: each section’s heading is on the page, 15px semibold gray with a quiet count, over its card on the theme’s panel surface; in the card a group is a small gray label and the rows are split by hairlines, names 14px gray beside 14px values, help text on the panel surface, no dot on a healthy row, No as a word, and under the filter one gray line, "Everything required is set", with no meter and no percentage.',
       },
     },
   },
@@ -456,7 +503,8 @@ export const Calm: Story = {
     expectCalmSection(box('optional'));
     // …with the theme's corner, their titles clear of it and on their rows' left edge.
     expectBoxTitlesClearTheirCorners({ calm: true });
-    expectBoxesHaveOneLeftEdge();
+    expectBoxesHaveOneLeftEdge({ calm: true });
+    // every section is drawn alike: none recessed
     expect(getComputedStyle(box('optional')!).backgroundColor).toBe(
       getComputedStyle(box('set')!).backgroundColor
     );
@@ -475,13 +523,19 @@ export const Calm: Story = {
     const value = row('display_name')!.querySelector<HTMLElement>('.options-readfirst-valuetext')!;
     expect(getComputedStyle(label).color).not.toBe(getComputedStyle(value).color);
 
-    // The section's header label, its group headings and its rows' labels all
-    // start on one left edge.
-    const headerText = box('set')!
-      .querySelector<HTMLElement>('.reqore-panel-title p')!
-      .getBoundingClientRect().left;
-    expect(Math.abs(headerText - label.getBoundingClientRect().left)).toBeLessThanOrEqual(1);
+    // Three heading levels, three looks: the section's heading on the page (15px semibold, checked with the
+    // section), a group's 12px gray label in the card, and the fields' names, 14px regular gray, beside 14px values.
     const heading = document.querySelector<HTMLElement>('.options-readfirst-group-label')!;
+    expect(getComputedStyle(heading).fontSize).toBe('12px');
+    expect(isGrey(getComputedStyle(heading).color)).toBe(true);
+    const nameRun = label.closest<HTMLElement>('.options-readfirst-label-block > *')!;
+    expect(getComputedStyle(nameRun).fontSize).toBe('14px');
+    expect(getComputedStyle(nameRun).fontWeight).toBe('400');
+    expect(isGrey(getComputedStyle(label).color)).toBe(true);
+    expect(getComputedStyle(value).fontSize).toBe('14px');
+
+    // In the card, its group headings and its rows' labels start on one left edge (the section's heading is on the
+    // card's own edge, outside it: `expectBoxesHaveOneLeftEdge`).
     expect(
       Math.abs(
         heading.getBoundingClientRect().left +
@@ -510,7 +564,7 @@ export const Calm: Story = {
     expect(row('remote')!.textContent).toContain('No');
     expect(row('remote')!.querySelector('.reqore-tag')).toBeNull();
 
-    // The readiness line, under the filter: one grey sentence, no meter and no percentage.
+    // The readiness line, under the filter: one gray sentence, no meter and no percentage.
     const status = document.querySelector<HTMLElement>('.options-readfirst-status')!;
     expect(status.textContent).toBe('Everything required is set');
     expect(isGrey(getComputedStyle(status).color)).toBe(true);
@@ -631,7 +685,7 @@ export const CalmUnderARoundCorner: Story = {
     await _testsWaitForText('Supplier Payment Release');
     await waitFor(() => expect(box('set')).toBeTruthy());
     expectBoxTitlesClearTheirCorners({ calm: true });
-    expectBoxesHaveOneLeftEdge();
+    expectBoxesHaveOneLeftEdge({ calm: true });
     expectBoxRowsMeetTheirEdges();
   },
 };
@@ -699,7 +753,7 @@ export const CalmNewForm: Story = {
     docs: {
       description: {
         story:
-          `A brand-new form in the calm look. Each empty required field says **Required · add a value** in amber from the start (under its editor too, while it is open for typing), and its section carries the amber dot, so it never reads as a value; but a new form is not already wrong, so the section reads **To fill in** and the readiness line says "3 to fill in". Opening a required field and leaving it empty makes it a fault: the section becomes **Needs attention**, with its amber dot, and the readiness line says "1 need attention · 2 to fill in".`,
+          `A brand-new form in the calm look. Each empty required field says **Required · add a value** in amber from the start (under its editor too, while it is open for typing), so it never reads as a value; but a new form is not already wrong, so the section reads **To fill in**, with no dot, and the readiness line says "3 to fill in". Opening a required field and leaving it empty makes it a fault: the section becomes **Needs attention**, with its amber dot, and the readiness line counts the section in the same words, "3 need attention".`,
       },
     },
   },
@@ -707,8 +761,8 @@ export const CalmNewForm: Story = {
     await waitFor(() => expect(box('attention')).toBeTruthy(), { timeout: 10000 });
     const heading = () => box('attention')!.querySelector('.reqore-panel-title')!.textContent ?? '';
     expect(heading()).toContain('To fill in');
-    // the section's amber dot is there from the start, too
-    expect(box('attention')!.querySelector('.options-readfirst-group-dot')).toBeTruthy();
+    // a new form is not already wrong: the one amber dot is Needs attention's
+    expect(box('attention')!.querySelector('.options-readfirst-group-dot')).toBeNull();
     const word = () =>
       row('display_name')!.querySelector<HTMLElement>('.options-readfirst-valuetext')!;
     await waitFor(() => expect(word().textContent).toBe(CALM_REQUIRED_LABEL));
@@ -735,10 +789,11 @@ export const CalmNewForm: Story = {
     // Then open another field: Name has been visited and left empty.
     await _testsClickText('Version');
     await waitFor(() => expect(heading()).toContain('Needs attention'));
-    // Only the visited field is a fault; the other two are still to fill in.
+    // The visited field is a fault, so the section reads Needs attention, and the line counts it in the same words:
+    // all three of its fields, not "1 need attention · 2 to fill in" under a heading that says otherwise.
     const line = document.querySelector<HTMLElement>('.options-readfirst-completion')!.textContent;
-    expect(line).toContain('1 need attention');
-    expect(line).toContain('2 to fill in');
+    expect(line).toMatch(/^3 need attention →/);
+    expect(line).not.toContain('to fill in');
     expect(box('attention')!.querySelector('.options-readfirst-group-dot')).toBeTruthy();
     await waitFor(() => expect(isAmber(getComputedStyle(word()).color)).toBe(true));
   },
@@ -1034,7 +1089,7 @@ export const CalmOnAPhone: Story = {
         expect(rect.right).toBeLessThanOrEqual(section.right + 1);
       }
       expectBoxTitlesClearTheirCorners({ calm: true });
-      expectBoxesHaveOneLeftEdge();
+      expectBoxesHaveOneLeftEdge({ calm: true });
     });
   },
 };

@@ -44,6 +44,9 @@ export interface ICompactToolbarContext {
   /** How many of `attentionCount` are faults (invalid, or a required field the person
    *  has been to and left empty). Zero on a fresh form: the rest are only to fill in. */
   attentionFaultCount: number;
+  /** The first section reads "Needs attention": a field in it is a fault. The calm line then counts every field in
+   *  it as needing attention, in the section's own words, rather than splitting off those only still to fill in. */
+  attentionBoxFaults?: boolean;
   /** Faults the host found outside the form's fields (`outsideAttention`): said on the
    *  readiness line, not drawn on the meter, which measures the fields. */
   outsideAttentionCount?: number;

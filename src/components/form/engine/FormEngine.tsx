@@ -7,7 +7,6 @@ import {
   ReqoreIcon,
   ReqoreMessage,
   ReqoreP,
-  ReqoreSpan,
   ReqoreTag,
   ReqoreVerticalSpacer,
   useReqoreProperty,
@@ -128,7 +127,10 @@ import {
   labelAffordanceWidth,
   StyledCompactPanel,
   StyledGroupBody,
+  CALM_SECTION_INSET,
   StyledGroupHeader,
+  StyledSectionCount,
+  StyledSectionHeading,
   StyledRequiredClusterBox,
   StyledRequiredClusterHeader,
   StyledStatusBox,
@@ -4705,6 +4707,7 @@ const FormEngineImpl = ({
       invalidCount: size(validityData.invalidFields),
       attentionCount: readFirstAttentionCount + readFirstFaultsOutsideBox,
       attentionFaultCount: readFirstAttentionFaultCount + readFirstFaultsOutsideBox,
+      attentionBoxFaults: readFirstAttentionFaultCount > 0,
       outsideAttentionCount,
       onRevealOutside: outsideAttention?.onReveal,
       readinessLabels,
@@ -5233,7 +5236,7 @@ const FormEngineImpl = ({
             <StyledStatusBoxGroupLabel
               className='options-readfirst-group-label'
               $calm={calm}
-              $color={cKey}
+              $color={calm ? `${cText}8c` : cKey}
             >
               {heading}
             </StyledStatusBoxGroupLabel>
@@ -5405,6 +5408,7 @@ const FormEngineImpl = ({
                     : compactPanelProps?.actions?.length ? 'toolbarLine'
                     : undefined
                   }
+                  $searchFirst={calm && compactToolbarParts?.completion !== 'concise'}
                   flat
                   // Calm: no surface and no lift at all. A theme that gives
                   // panels a surface of their own (Reqore's `theme.panel`) would
@@ -5452,7 +5456,8 @@ const FormEngineImpl = ({
                   contentStyle={{
                     display: 'flex',
                     flexFlow: 'column',
-                    gap: '10px',
+                    // calm: a section's heading is nearer its own card than the card above it
+                    gap: calm ? '28px' : '10px',
                     /* The panel body must not be a SCROLL CONTAINER.
                     
                        `StyledPanelContent` ships `overflow: auto` so a
@@ -5627,11 +5632,12 @@ const FormEngineImpl = ({
                           $calm={calm}
                           // Only a box that PINS needs an opaque header (see
                           // StyledStatusBox); passing it unconditionally would
-                          // repaint every form's boxes for nothing. A calm box
-                          // pins on its own panel surface.
+                          // repaint every form's boxes for nothing. A calm box's
+                          // heading is on the page, above its card, so it pins on
+                          // the color the form sits on.
                           $surface={
                             stickyBoxHeaders ?
-                              calm ? cPanel
+                              calm && compactHostColour ? `rgb(${compactHostColour.join(', ')})`
                               : getMainBackgroundColor(theme)
                             : undefined
                           }
@@ -5644,11 +5650,12 @@ const FormEngineImpl = ({
                           onCollapseChange={(collapsed) =>
                             setOpenedStatusBox(collapsed ? undefined : box.key)
                           }
-                          // Calm: an ordinary panel — Reqore paints the theme's
-                          // panel surface and its hairline edge. The header stays
-                          // minimal (no surface or rule of its own); the first
-                          // row's hairline is the line under it.
-                          flat={!calm}
+                          // Calm: the heading is on the page, above its card. The
+                          // panel itself draws nothing (no surface, no edge); its
+                          // content is the card, on the theme's panel surface with
+                          // its hairline edge (`contentStyle`).
+                          flat
+                          transparent={calm}
                           minimal
                           /* The header stays on screen while its own box is
                              being read — see `compactStickyBoxHeaders`. Sticky
@@ -5690,30 +5697,31 @@ const FormEngineImpl = ({
                           isCollapsed={opensCollapsed}
                           label={
                             calm ?
-                              // One status dot and a word — and only where a
-                              // person is needed. The count is a quiet number.
+                              // A heading on the page, above its card: the word and a quiet count.
+                              // One amber dot, and only where something is wrong: "Needs
+                              // attention". A new form's "To fill in" is the next step, not a
+                              // fault, and carries none.
                               <StyledGroupHeader $calm>
-                                {/* the box of fields a person must fill in carries its amber dot from the start,
-                                    as its rows' amber words do; its heading says "To fill in" until one is left
-                                    empty ("Needs attention") */}
-                                {box.key === 'attention' ?
+                                {box.key === 'attention' && readFirstAttentionFaultCount ?
                                   <StyledStatusDot
                                     className='options-readfirst-group-dot'
                                     $color={cWarning}
                                     aria-hidden
                                   />
                                 : null}
-                                <ReqoreP effect={{ weight: 'bold' }} size='normal'>
+                                <StyledSectionHeading
+                                  className='options-readfirst-group-heading'
+                                  $color={`${cText}cc`}
+                                >
                                   {box.label}
-                                </ReqoreP>
+                                </StyledSectionHeading>
                                 {headerCount ?
-                                  <ReqoreSpan
+                                  <StyledSectionCount
                                     className='options-readfirst-group-count'
-                                    size='small'
-                                    effect={{ opacity: 0.65 }}
+                                    $color={`${cText}8c`}
                                   >
                                     {headerCount}
-                                  </ReqoreSpan>
+                                  </StyledSectionCount>
                                 : null}
                               </StyledGroupHeader>
                             : <StyledGroupHeader>
@@ -5749,11 +5757,22 @@ const FormEngineImpl = ({
                               {
                                 paddingTop: 0,
                                 paddingBottom: 0,
-                                // the rows' bands and hairlines reach the box's edges, its
+                                // the card: the panel surface and its hairline edge, under the heading
+                                marginTop: 8,
+                                background: cPanel,
+                                border: `1px solid ${cHairline}`,
+                                /* A panel that draws nothing has its title and content flush (the heading sits on
+                                   the card's edge); the card insets its rows itself, and says by how much, so the
+                                   body takes it back and the rows' bands and hairlines still reach its edges. */
+                                paddingLeft: CALM_SECTION_INSET,
+                                paddingRight: CALM_SECTION_INSET,
+                                ...({
+                                  '--reqore-panel-inset-x': `${CALM_SECTION_INSET}px`,
+                                } as React.CSSProperties),
+                                // the rows' bands and hairlines reach the card's edges, its
                                 // corners too, and no further
                                 overflow: 'clip',
-                                borderBottomLeftRadius: 'inherit',
-                                borderBottomRightRadius: 'inherit',
+                                borderRadius: 'inherit',
                               }
                             : {
                                 paddingTop: 4,

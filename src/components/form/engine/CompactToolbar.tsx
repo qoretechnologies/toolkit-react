@@ -148,6 +148,7 @@ export const CompactToolbar = memo((reqoreProps: Partial<IReqoreControlGroupProp
     invalidCount,
     attentionCount: fieldAttentionCount,
     attentionFaultCount: fieldAttentionFaultCount,
+    attentionBoxFaults,
     outsideAttentionCount = 0,
     onRevealOutside,
     readinessLabels,
@@ -222,14 +223,19 @@ export const CompactToolbar = memo((reqoreProps: Partial<IReqoreControlGroupProp
   const attentionPct = whole ? ((fieldAttentionFaultCount + outsideAttentionCount) / whole) * 100 : 0;
   const shownPct = attentionCount ? Math.min(Math.round(setPct), 99) : completion.pct;
 
+  /* The calm line says what is left in the words of the section that holds it. A first section that reads "Needs
+     attention" (a field in it is a fault) is counted whole as needing attention, as its heading counts it; one that
+     reads "To fill in" (only required fields nobody has been to yet) is counted as to fill in, in the quiet color.
+     A fault outside that section (an optional field its host says is wrong, a problem outside the fields) needs
+     attention too. */
   const calmPieces = [
-    // amber only for what is a fault; a new form's required fields are the next step, in the quiet colour
+    // amber only for what is a fault; a new form's required fields are the next step, in the quiet color
     attentionFaultCount ?
       <StyledAttentionLink key='attention' $color={cWarning} {...attentionToggleProps}>
-        {feWords.needAttention(attentionFaultCount)}
+        {feWords.needAttention(attentionBoxFaults ? attentionCount : attentionFaultCount)}
       </StyledAttentionLink>
     : null,
-    attentionCount > attentionFaultCount ?
+    attentionCount > attentionFaultCount && !attentionBoxFaults ?
       attentionFaultCount ?
         <StyledSummary key='to-fill-in' $color={cQuiet}>
           {feWords.toFillInCount(attentionCount - attentionFaultCount)}

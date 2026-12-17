@@ -133,6 +133,8 @@ export const StyledCompactPanel = styled(ReqorePanel)<{
    * its own under it), or `toolbarLine` (actions alone: they end the toolbar's line).
    */
   $headerShape?: 'stack' | 'toolbarLine';
+  /** The search is the toolbar's first line, the readiness line under it (the calm look); else its last. */
+  $searchFirst?: boolean;
   /** Calm appearance: the panel is transparent, so the pinned toolbar paints
    *  `$headerBg` itself (see below). */
   $calm?: boolean;
@@ -184,16 +186,16 @@ export const StyledCompactPanel = styled(ReqorePanel)<{
      first line with: stacked, each was alone on a line above the search (a lone
      refresh button over "Filter fields…"). They end the toolbar's line instead,
      and the toolbar gives them the room. */
-  ${({ $headerShape }) =>
+  ${({ $headerShape, $searchFirst }) =>
     $headerShape === 'toolbarLine' ?
       css`
         /* the action group is flattened, as for \`stack\`, so its members order on the header's
-           own line: the toolbar first and growing, the host's actions after it; and the search is
-           the toolbar's last line (a readiness line may sit above it), so the actions end that
-           line rather than the middle of the toolbar */
+           own line: the toolbar first and growing, the host's actions after it; and they end the
+           search's line rather than the middle of the toolbar: its first line in the calm look (the
+           readiness line under it), its last in the classic one (the readiness line above it) */
         && > .reqore-panel-title {
           flex-wrap: nowrap;
-          align-items: flex-end;
+          align-items: ${$searchFirst ? 'flex-start' : 'flex-end'};
         }
         && > .reqore-panel-title > .reqore-panel-title-header {
           flex: 0 0 auto;
@@ -204,7 +206,7 @@ export const StyledCompactPanel = styled(ReqorePanel)<{
         && > .reqore-panel-title > .reqore-control-group > * {
           order: 1;
           flex: 0 0 auto;
-          align-self: flex-end;
+          align-self: ${$searchFirst ? 'flex-start' : 'flex-end'};
         }
         && > .reqore-panel-title .options-readfirst-toolbar {
           order: 0;
@@ -330,6 +332,19 @@ export const StyledGroupHeader = styled.div<{ $calm?: boolean }>`
      (the status box's \`contentStyle\`, StyledGroupBody's \`$boxCorners\`). */
   flex: 1;
   min-width: 0;
+`;
+/** Calm: a status section's heading, on the page above its card. */
+export const StyledSectionHeading = styled.span<{ $color: string }>`
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: ${({ $color }) => $color};
+`;
+/** Calm: the section's count, a quiet number after its heading. */
+export const StyledSectionCount = styled.span<{ $color: string }>`
+  font-size: 14px;
+  font-weight: 400;
+  color: ${({ $color }) => $color};
 `;
 export const StyledGroupHeaderLine = styled.span<{ $color: string }>`
   flex: 1;
@@ -475,7 +490,9 @@ export const StyledStatusBoxGroupLabel = styled.div<{ $calm?: boolean; $color?: 
   ${({ $calm, $color }) =>
     $calm ?
       css`
-        font-size: 13px;
+        /* the third heading level: a small gray label inside the card, under the section's heading and over its
+           fields' gray names */
+        font-size: 12px;
         font-weight: 600;
         color: ${$color || 'inherit'};
         padding: 14px ${CALM_INSET} 2px;
@@ -596,13 +613,15 @@ const HELP_BUTTON_BESIDE_THE_NAME = `
   }
 `;
 
-export const StyledRowLabel = styled.div<{ $color: string; $pointer?: boolean }>`
+export const StyledRowLabel = styled.div<{ $color: string; $pointer?: boolean; $calm?: boolean }>`
   display: flex;
   align-items: center;
   gap: 3px;
   color: ${({ $color }) => $color};
-  font-weight: 600;
-  font-size: 13px;
+  /* calm: a field's name is gray text at the value's size, not a small bold word; the headings above it are the
+     bold ones */
+  font-weight: ${({ $calm }) => ($calm ? 400 : 600)};
+  font-size: ${({ $calm }) => ($calm ? 14 : 13)}px;
   min-width: 0;
   white-space: normal;
   /* Between words, never inside one while the word fits a line of its own (\`anywhere\` broke "Expected" in a
@@ -698,9 +717,9 @@ export const StyledCardHeading = styled.div`
 
 /* The card (expanded) label matches the read-row label exactly — same size /
    weight / case — so a field's name doesn't switch styles when you open it. */
-export const StyledCardLabel = styled.div<{ $color: string }>`
-  font-size: 13px;
-  font-weight: 600;
+export const StyledCardLabel = styled.div<{ $color: string; $calm?: boolean }>`
+  font-size: ${({ $calm }) => ($calm ? 14 : 13)}px;
+  font-weight: ${({ $calm }) => ($calm ? 400 : 600)};
   color: ${({ $color }) => $color};
   display: flex;
   align-items: center;
@@ -712,9 +731,9 @@ export const StyledCardLabel = styled.div<{ $color: string }>`
 
 /* min-width: 0 lets the grid cell shrink below its content's intrinsic width
    so the ellipsis engages instead of overflowing. */
-export const StyledRowValue = styled.div<{ $color: string; $empty?: boolean }>`
+export const StyledRowValue = styled.div<{ $color: string; $empty?: boolean; $calm?: boolean }>`
   min-width: 0;
-  font-size: 13px;
+  font-size: ${({ $calm }) => ($calm ? 14 : 13)}px;
   /* Value + inline reason(s) share the line, wrapping the reason below only when
      it doesn't fit (the Focus prototype's layout). */
   display: flex;

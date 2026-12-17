@@ -1906,6 +1906,7 @@ export const CompactRow = memo(
                 aria-label={feWords.collapse(label)}
                 title={labelHover}
                 $color={cLabel}
+                $calm={calm}
                 $pointer
                 onClick={collapse}
                 onKeyDown={(event) => {
@@ -2134,6 +2135,7 @@ export const CompactRow = memo(
               <StyledCardLabel
                 className='options-readfirst-card-label'
                 $color={cLabel}
+                $calm={calm}
                 title={labelHover}
               >
                 {(
@@ -2829,7 +2831,7 @@ export const CompactRow = memo(
       >
         {clusterNode}
         <StyledLabelBlock className='options-readfirst-label-block'>
-          <StyledRowLabel title={labelHover} $color={cLabel}>
+          <StyledRowLabel title={labelHover} $color={cLabel} $calm={calm}>
             {rowChromeIcon}
             {/* The name, its asterisk with its last word and what it takes flow as one run that wraps; the help is
                 at the column's right edge, on the name's first line, the same x in every row (`StyledLabelName`). */}
@@ -2894,6 +2896,7 @@ export const CompactRow = memo(
           // actual data — crucial when stacked under a (muted) description on
           // mobile, where a dim value blends into the prose. The bold name still
           // outranks it; the empty dash stays faint.
+          $calm={calm}
           $color={
             // amber from the start: an empty required field is never drawn like a value
             calmRequiredWord ? rowInks.warning
