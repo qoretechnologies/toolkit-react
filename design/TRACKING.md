@@ -13,9 +13,10 @@ Change the contract there first, then the code here. Section numbers below (§3,
 
 ## 1. What it does
 
-- **Anonymous, with consent.** Nothing is sent and no id exists until the user allows tracking.
-  Then a random visitor id (`vid`) lives in `localStorage["<prefix>vid"]`. Declining or
-  withdrawing deletes it and stops everything.
+- **Anonymous, with consent.** Nothing is sent, no id exists and nothing is kept in the
+  browser's storage until the user allows tracking, apart from the answer itself (and an
+  editor's own version switch, §5). Then a random visitor id (`vid`) lives in
+  `localStorage["<prefix>vid"]`. Declining or withdrawing deletes it and stops everything.
 - **Events** go in batches to the collector: page views, a page summary (time, engaged time,
   scroll depth, per-section attention), clicks on tagged elements, a heartbeat, goals, custom
   events and experiment exposures.
@@ -103,9 +104,15 @@ const { state, grant, deny, available } = useConsent(); // state: 'unknown' | 'g
 
 - Stored in `localStorage["<prefix>consent"]` (`granted` | `denied`) and `<prefix>consent.v`
   (the version answered).
-- Before `granted`: no id, no request to the collector, controls only, sign-up links
-  undecorated. The experiments list is still fetched: it is public and carries no visitor data.
-- `deny()` (declining or withdrawing) deletes `vid`, `exp`, `sid` and `utm` and drops unsent events.
+- Before `granted`: no id, no request to the collector, nothing stored, controls only, sign-up
+  links undecorated. The experiments list is still fetched on every page load (it is public and
+  carries no visitor data, and an ended test's winner shows to everybody), and kept in memory.
+- With `granted`, a copy of the list is kept in `localStorage["<prefix>experiments"]` for up to a
+  day, so the first render already has it.
+- `deny()` (declining or withdrawing) deletes `vid`, `exp`, the experiments copy, `sid` and `utm`
+  and drops unsent events.
+- A tracker that starts without consent removes an experiments copy it finds (older versions kept
+  one before consent too), and every tracker removes a stored preview (§5).
 - The consent prompt is the app's own UI. `openConsentSettings()` / `closeConsentSettings()` /
   `useConsentPanelOpen()` let a "Cookie settings" link reopen it.
 
@@ -137,8 +144,8 @@ const { variant, assignment, triggerRef } = useExperiment('signup-cta', { varian
   unchanged) with `data-experiment`, `data-variant`, `data-variants` and
   `data-experiment-reason`, so an editor overlay can find every test on the page.
 - **Preview link:** `?qa_variant=signup-cta:b` (several: `?qa_variant=a-test:b,other:a`) shows a
-  version for QA, sticks for the browser session, works without consent and is never logged.
-  `?qa_variant=clear` removes it.
+  version for QA, works without consent and is never logged. It is kept in memory only: it lasts
+  through in-app navigation, is gone on reload and is never stored. `?qa_variant=clear` removes it.
 - **In-app switch** (for an editor): `tracker.experiments.setEditorOverride(key, variant | null)`
   shows one version in this browser, live and never logged; `tracker.experiments.refresh()`
   reloads the definitions and makes mounted experiments decide again.
@@ -200,13 +207,15 @@ m.local.get(m.keys.vid);                    // storage, under the configured pre
 
 Options: `config` (any config field; `property` defaults to `test`), `consent`, `experiments`
 (a list, a function read on every load, or `'fail'`), `page` (path, search, device, …), `vid`,
-`start` (the clock), `seed` (localStorage before the tracker starts). In a story, pass
-`m.tracker` to `<TrackingProvider>` without `attach`; seed the experiments cache
-(`KEYS.experimentsCache`) so the first render already has the definitions — see
+`start` (the clock), `seed` (localStorage before the tracker starts), `sessionSeed`
+(sessionStorage before it starts). In a story, pass `m.tracker` to `<TrackingProvider>` without
+`attach`; seed the experiments cache (`KEYS.experimentsCache`, with `consent: 'granted'`: without
+consent the copy is ignored and removed) so the first render already has the definitions — see
 `src/tracking/ui/ExperimentsOverlay.stories.tsx`.
 
 Unit tests: `__tests__/tracking/` (hashing vectors, assignment, consent gating, batching,
-sections, page views, sign-up links, concluded winners, the in-app switch, product config,
+sections, page views, what the browser keeps, sign-up links, concluded winners, the in-app switch,
+product config,
 the React bindings, and the layer rules).
 
 ## 8. The A/B test UI: embed the overlay

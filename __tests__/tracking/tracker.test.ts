@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createMemoryTracker } from '../../src/tracking/testing';
 import { ExperimentStore } from '../../src/tracking/core/experiments';
+import { memoryStorage } from '../../src/tracking/core/storage';
 import { KEYS, resolveConfig, type IExperimentDefinition, type ITrackedEvent } from '../../src/tracking/core/types';
 
 const HERO: IExperimentDefinition = {
@@ -205,7 +206,7 @@ describe('experiments', () => {
     expect(events(m).find((e) => e.type === 'exposure')?.props).toEqual({ experiment: 'hero-input', variant: 'b', trigger: 'render' });
   });
 
-  it('never logs a preview (?qa_variant=) and keeps it for the session', async () => {
+  it('never logs a preview (?qa_variant=) and never stores it', async () => {
     const m = createMemoryTracker({ consent: 'granted', vid: 'visitor-2', experiments: [HERO], page: { search: '?qa_variant=hero-input:b' } });
     await ready(m);
     const a = m.tracker.decide('hero-input');
@@ -216,12 +217,117 @@ describe('experiments', () => {
     m.tracker.sections.tick(m.now());
     await m.advance(5000);
     expect(types(m)).not.toContain('exposure');
-    expect(JSON.parse(m.session.get(KEYS.preview) ?? '{}')).toEqual({ 'hero-input': 'b' });
+    expect(m.session.get(KEYS.preview)).toBeNull();
+    expect(m.local.get(KEYS.preview)).toBeNull();
   });
 
   it('previews without consent too', () => {
     const m = createMemoryTracker({ page: { search: '?qa_variant=hero-input:b' } });
     expect(m.tracker.decide('hero-input')).toMatchObject({ variant: 'b', reason: 'preview' });
+  });
+});
+
+describe('what the browser keeps of the experiments', () => {
+  /** createMemoryTracker's clock at the start. */
+  const START = Date.UTC(2026, 8, 29, 10, 0, 0);
+  const copyOf = (at: number) => JSON.stringify({ at, property: 'test', experiments: [HERO] });
+
+  it('fetches the definitions without consent but keeps no copy of them', async () => {
+    const m = createMemoryTracker({ experiments: [HERO] });
+    m.tracker.start();
+    await m.advance(0);
+    expect(m.tracker.experiments.get('hero-input')).toBeDefined();
+    expect(m.local.get(KEYS.experimentsCache)).toBeNull();
+    expect(m.session.get(KEYS.experimentsCache)).toBeNull();
+  });
+
+  it('keeps a copy with consent, and the next page load starts from it', async () => {
+    const m = createMemoryTracker({ consent: 'granted', vid: 'visitor-1', experiments: [HERO] });
+    m.tracker.start();
+    await m.advance(0);
+    const copy = m.local.get(KEYS.experimentsCache);
+    expect(JSON.parse(copy ?? '{}')).toMatchObject({ property: 'test', experiments: [{ key: 'hero-input' }] });
+    // The next page load, with the endpoint down: the copy decides.
+    const next = createMemoryTracker({ consent: 'granted', vid: 'visitor-1', experiments: 'fail', seed: { [KEYS.experimentsCache]: copy as string } });
+    expect(next.tracker.experiments.status.get()).toBe('ready');
+    expect(next.tracker.decide('hero-input')).toMatchObject({ variant: 'b', reason: 'assigned' });
+  });
+
+  it('keeps a copy from the moment consent is given', async () => {
+    const m = createMemoryTracker({ experiments: [HERO] });
+    m.tracker.start();
+    await m.advance(0);
+    expect(m.local.get(KEYS.experimentsCache)).toBeNull();
+    m.tracker.grant();
+    await m.advance(0);
+    expect(m.local.get(KEYS.experimentsCache)).not.toBeNull();
+  });
+
+  it('removes the copy when consent is withdrawn, and keeps no new one', async () => {
+    const m = createMemoryTracker({ consent: 'granted', vid: 'visitor-1', experiments: [HERO] });
+    m.tracker.start();
+    await m.advance(0);
+    expect(m.local.get(KEYS.experimentsCache)).not.toBeNull();
+    m.tracker.deny();
+    expect(m.local.get(KEYS.experimentsCache)).toBeNull();
+    await m.tracker.experiments.refresh();
+    expect(m.local.get(KEYS.experimentsCache)).toBeNull();
+    // Still fetched for everybody: an ended test shows its winner without consent too.
+    expect(m.tracker.experiments.get('hero-input')).toBeDefined();
+  });
+
+  it('keeps no copy of an answer that arrives after consent was withdrawn', async () => {
+    const m = createMemoryTracker({ consent: 'granted', vid: 'visitor-1', experiments: [HERO] });
+    m.tracker.start();
+    m.tracker.deny();
+    await m.advance(0);
+    expect(m.tracker.experiments.status.get()).toBe('ready');
+    expect(m.local.get(KEYS.experimentsCache)).toBeNull();
+  });
+
+  it('ignores and removes a copy an older version stored without consent', () => {
+    for (const consent of [undefined, 'denied'] as const) {
+      const m = createMemoryTracker({ consent, experiments: 'fail', seed: { [KEYS.experimentsCache]: copyOf(START) } });
+      expect(m.tracker.experiments.get('hero-input')).toBeUndefined();
+      expect(m.tracker.experiments.status.get()).toBe('idle');
+      expect(m.local.get(KEYS.experimentsCache)).toBeNull();
+    }
+  });
+
+  it('keeps a preview through in-app navigation, in memory only, until it is cleared', () => {
+    const m = createMemoryTracker({ page: { search: '?qa_variant=hero-input:b' } });
+    m.tracker.start();
+    m.page.path = '/pricing';
+    m.page.search = '';
+    m.tracker.pageview();
+    expect(m.tracker.decide('hero-input')).toMatchObject({ variant: 'b', reason: 'preview' });
+    expect(m.session.get(KEYS.preview)).toBeNull();
+    expect(m.local.get(KEYS.preview)).toBeNull();
+    m.page.search = '?qa_variant=clear';
+    m.tracker.pageview();
+    expect(m.tracker.decide('hero-input')).toMatchObject({ variant: 'a', reason: 'no-consent' });
+  });
+
+  it('forgets a preview on reload', () => {
+    const local = memoryStorage();
+    const session = memoryStorage();
+    const pageLoad = () =>
+      new ExperimentStore({ property: 'test', endpoint: '/experiments', local, session, now: () => START, fetchJson: async () => [] });
+    const first = pageLoad();
+    first.applyPreviewFrom('?qa_variant=hero-input:b');
+    expect(first.previewOf('hero-input')).toBe('b');
+    expect(pageLoad().previewOf('hero-input')).toBeUndefined();
+  });
+
+  it('removes a preview an older version stored, and leaves the editor switch alone', () => {
+    const m = createMemoryTracker({
+      sessionSeed: { [KEYS.preview]: JSON.stringify({ 'hero-input': 'b' }) },
+      seed: { [KEYS.editorVariants]: JSON.stringify({ other: 'b' }) },
+    });
+    expect(m.session.get(KEYS.preview)).toBeNull();
+    expect(m.tracker.decide('hero-input')).toMatchObject({ variant: 'a', reason: 'no-consent' });
+    expect(m.local.get(KEYS.editorVariants)).toBe(JSON.stringify({ other: 'b' }));
+    expect(m.tracker.decide('other')).toMatchObject({ variant: 'b', reason: 'preview' });
   });
 });
 
@@ -352,7 +458,7 @@ describe('product config', () => {
     });
     expect(m.tracker.decide('hero-input')).toMatchObject({ variant: 'b', reason: 'preview' });
     expect(m.tracker.decide('other')).toMatchObject({ variant: 'a', reason: 'no-consent' });
-    expect(JSON.parse(m.session.get('ide.preview') ?? '{}')).toEqual({ 'hero-input': 'b' });
+    expect(m.session.get('ide.preview')).toBeNull();
   });
 
   it('fetches the experiments for its property from its endpoint', async () => {
@@ -371,6 +477,8 @@ describe('product config', () => {
     });
     await store.load();
     expect(urls).toEqual(['/api/experiments?x=1&property=admin']);
+    // A store nobody told it may keep the definitions keeps none.
+    expect(m.local.get(KEYS.experimentsCache)).toBeNull();
   });
 
   it('fills the defaults, and an undefined option keeps its default', () => {

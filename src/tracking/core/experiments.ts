@@ -103,7 +103,7 @@ export const DEFAULT_PREVIEW_PARAM = 'qa_variant';
 
 /**
  * `?qa_variant=signup-cta:b,other:a` → `{ 'signup-cta': 'b', other: 'a' }`.
- * `?qa_variant=clear` (or `off`) → `{}` and clears the saved preview.
+ * `?qa_variant=clear` (or `off`) → `{}` and clears the preview.
  * Returns null when the parameter is absent. `param` names the query parameter.
  */
 export const parsePreview = (search: string, param: string = DEFAULT_PREVIEW_PARAM): Record<string, string> | null => {
@@ -131,7 +131,10 @@ interface ICache {
   experiments: IExperimentDefinition[];
 }
 
-/** Cached definitions are used for a flicker-free first render for up to a day, then refreshed. */
+/**
+ * With consent, the definitions are kept in localStorage for a flicker-free first render for up
+ * to a day, then refreshed. Without it they are fetched on every page load and kept in memory.
+ */
 const CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 4000;
 
@@ -149,6 +152,7 @@ export interface IExperimentsDeps {
   property: string;
   endpoint: string;
   local: IStorage;
+  /** Only cleared: a preview is never stored (older versions kept it in sessionStorage). */
   session: IStorage;
   now: () => number;
   fetchJson: (url: string, timeoutMs: number) => Promise<unknown>;
@@ -156,6 +160,11 @@ export interface IExperimentsDeps {
   keys?: TStorageKeys;
   /** The preview query parameter (default `qa_variant`). */
   previewParam?: string;
+  /**
+   * Whether the definitions may be kept on the device: the visitor allowed tracking. Asked each
+   * time the copy would be read or written. Without it (the default) nothing is cached.
+   */
+  mayStore?: () => boolean;
 }
 
 /** Holds the running experiments and the preview overrides. */
@@ -174,27 +183,38 @@ export class ExperimentStore {
    */
   readonly revision = new Observable<number>(0);
   private definitions = new Map<string, IExperimentDefinition>();
-  private preview: Record<string, string>;
+  /** Preview overrides, in memory only: they last through in-app navigation and end with the page load. */
+  private preview: Record<string, string> = {};
   private readonly keys: TStorageKeys;
+  private readonly mayStore: () => boolean;
 
   constructor(private readonly d: IExperimentsDeps) {
     this.keys = d.keys ?? KEYS;
-    this.preview = readJson<Record<string, string>>(d.session, this.keys.preview) ?? {};
+    this.mayStore = d.mayStore ?? (() => false);
+    // Older versions stored previews, and stored the definitions before consent: remove both.
+    d.session.remove(this.keys.preview);
     this.editorOverrides = new Observable<Record<string, string>>(readJson<Record<string, string>>(d.local, this.keys.editorVariants) ?? {});
-    const cache = readJson<ICache>(d.local, this.keys.experimentsCache);
-    if (cache && cache.property === d.property && d.now() - cache.at < CACHE_MAX_AGE_MS && Array.isArray(cache.experiments)) {
+    if (this.mayStore()) this.readCache();
+    else d.local.remove(this.keys.experimentsCache);
+  }
+
+  /** Starts from the copy kept with consent when it is this property's and less than a day old. */
+  private readCache() {
+    const cache = readJson<ICache>(this.d.local, this.keys.experimentsCache);
+    if (cache && cache.property === this.d.property && this.d.now() - cache.at < CACHE_MAX_AGE_MS && Array.isArray(cache.experiments)) {
       this.setDefinitions(cache.experiments);
       this.status.set('ready');
     }
   }
 
-  /** Reads the preview parameter (`?qa_variant=`) from the URL; the preview sticks for the browser session. */
+  /**
+   * Reads the preview parameter (`?qa_variant=`) from the URL. The preview lasts through in-app
+   * navigation and is gone on reload: it is never stored.
+   */
   applyPreviewFrom(search: string) {
     const parsed = parsePreview(search, this.d.previewParam ?? DEFAULT_PREVIEW_PARAM);
     if (!parsed) return;
     this.preview = Object.keys(parsed).length ? { ...this.preview, ...parsed } : {};
-    if (Object.keys(this.preview).length) writeJson(this.d.session, this.keys.preview, this.preview);
-    else this.d.session.remove(this.keys.preview);
   }
 
   /** The in-app switch first, then a preview link. */
@@ -245,11 +265,14 @@ export class ExperimentStore {
       const list = Array.isArray(body) ? body : ((body as { experiments?: unknown[] } | null)?.experiments ?? null);
       if (!Array.isArray(list)) throw new Error('unexpected experiments payload');
       this.setDefinitions(list);
-      writeJson(this.d.local, this.keys.experimentsCache, {
-        at: this.d.now(),
-        property: this.d.property,
-        experiments: Array.from(this.definitions.values()),
-      } satisfies ICache);
+      // Asked when the answer arrives: consent may have been withdrawn while it was on its way.
+      if (this.mayStore()) {
+        writeJson(this.d.local, this.keys.experimentsCache, {
+          at: this.d.now(),
+          property: this.d.property,
+          experiments: Array.from(this.definitions.values()),
+        } satisfies ICache);
+      }
       this.status.set('ready');
     } catch {
       if (!hadCache) this.status.set('failed');

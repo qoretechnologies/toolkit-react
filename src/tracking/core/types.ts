@@ -148,9 +148,9 @@ export const storageKeys = (prefix: string = DEFAULT_STORAGE_PREFIX) => ({
   utm: `${prefix}utm`,
   /** localStorage: `{ experimentKey: variant }` the visitor was exposed to (sign-up attribution) */
   exposed: `${prefix}exp`,
-  /** sessionStorage: preview overrides from the preview query parameter */
+  /** sessionStorage: where older versions kept preview overrides; now only removed (a preview lives in memory) */
   preview: `${prefix}preview`,
-  /** localStorage: last fetched public experiment definitions */
+  /** localStorage: last fetched public experiment definitions, kept only with consent */
   experimentsCache: `${prefix}experiments`,
   /** localStorage: an in-app version switch per experiment (`{ key: variant }`), never logged */
   editorVariants: `${prefix}editor.variants`,
