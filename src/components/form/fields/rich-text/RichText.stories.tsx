@@ -583,7 +583,7 @@ export const AChipIsReplacedFromItsGroup: Story = {
 };
 
 /**
- * A pick from the picker a click opened goes in at the caret and deletes nothing (seen in the IDE's Sheet Contract
+ * A pick from the picker a click opened goes in at the caret and deletes nothing (seen in the host's Sheet Contract
  * Review): it took the word before the caret, and "SUP-" and a field picked read as the field alone.
  */
 export const APickKeepsTheWordBeforeIt: Story = {

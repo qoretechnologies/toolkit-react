@@ -1,8 +1,7 @@
 /**
  * Unit tests for src/utils/fetch.ts — the single request mechanism.
  *
- * Regression coverage for a measured duplicate-request bug: loading the Qorus
- * IDE's test creator issued `api/latest/system/qorus-type-info` AND
+ * Regression coverage for a measured duplicate-request bug: loading the host's test creator issued `api/latest/system/qorus-type-info` AND
  * `api/latest//system/qorus-type-info` (note the empty path segment) for one
  * resource, because the cache was keyed on the url as written and two call
  * sites spelled the same path differently. The same page fetched

@@ -347,7 +347,7 @@ export const CompactRow = memo(
       v.expandedOptions.includes(optionName)
     );
     /* Its editor is always open (`alwaysExpandedOptions`): the editor is the field's content, so the row draws
-       nothing that closes it, empties it or throws its edits away (the IDE's test cases). */
+       nothing that closes it, empties it or throws its edits away (the host's test cases). */
     const alwaysOpen = useContextSelector(
       CompactRowContext,
       (v) => !!v.alwaysExpandedOptions?.includes(optionName)
@@ -1493,7 +1493,7 @@ export const CompactRow = memo(
     /* A field not set yet keeps quiet in the Optional box, but not once it is opened: its editor is where
        its messages are read, and one saying why the field cannot be used is the answer to opening it. Such
        a row used to show them only when its editor reported '' on opening, which put the field in the form
-       (the Qorus IDE's "Wait (ms)", disabled while "Until Step" is set). */
+       (the host's "Wait (ms)", disabled while "Until Step" is set). */
     const infoActive = !hidden || isExpanded;
     /* `content` is said as it is: reqraft's own sentences quote values (`"__other__"`) that markdown would
        take for marks. Markdown a server wrote is made prose where it comes in. */
@@ -2705,7 +2705,7 @@ export const CompactRow = memo(
       //
       // What the row was drawn as decides, not the state by the time the update lands: a click on a row drawn
       // closed opens it, even if the first-required scan's update has opened it in the meantime (a toggle closed
-      // it again, as in the Qorus IDE's Schema "Draft Is Saved").
+      // it again, as in the host's Schema "Draft Is Saved").
       (isExpanded ? collapseOption : expandOption)(optionName);
     };
 

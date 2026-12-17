@@ -610,7 +610,7 @@ export const FormField = <T extends TFormFieldType>({
    *
    * The list used to be a whitelist of eleven keys, which silently dropped the
    * row affordances (`tooltip`, `title_actions`) and `metadata` — so a host that
-   * built them, as the IDE's kind picker does, had to hand its items straight to
+   * built them, as the host's kind picker does, had to hand its items straight to
    * `SelectFormField` and bypass this renderer altogether to keep them.
    */
   const mapAllowedValue = (item: IQorusAllowedValue, index = -1): ISelectFieldCollectionItem => {

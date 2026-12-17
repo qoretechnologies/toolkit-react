@@ -16,7 +16,7 @@ const fetchContext = emptyFetchContext();
  * override, which is silent: the editor still mounts and still edits, it just
  * cannot describe any of its own fields.
  *
- * The reported case: the IDE's test-cases drawer. With no `arg_schema` it fell
+ * The reported case: the host's test-cases drawer. With no `arg_schema` it fell
  * back to humanising each key, so an assertion asked for `Path`, `Actual` and
  * `Expected` with no description on any of them — while the server's own
  * "Explicit Actual Value", "Expected Value" and their prose sat one fetch away.

@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest';
  * such as CANCELLED) are not prose, and identifiers, import paths and keys have no spaces, so they are not read.
  * Comments are not read, and nor are tests.
  *
- * The list of British spellings and these rules are the IDE's (qorus-ide __tests__/conventions/americanEnglish.test.ts),
+ * The list of British spellings and these rules are the host's (qorus-ide __tests__/conventions/americanEnglish.test.ts),
  * so the two check the same words the same way: a word joined to a name - `x-`, `x_`, `x/`, `x.` or `x:` before it,
  * `_x`, `/x`, `.x` or `:x` after it - is part of the name, not prose. A spelling or a rule added to one is added to
  * the other.
@@ -142,7 +142,7 @@ const proseOf = (file: string): { line: number; text: string }[] => {
  * The words Storybook shows for each story a stories file exports: the export's name split into its words, as
  * Storybook's `storyNameFromExport` does (lodash's `startCase`). A story that gives its own `name` is shown by it
  * instead - a string, which the prose check reads - so it is left out here (`{ ... } as Story` and
- * `{ ... } satisfies Story` are the story object too). Read as the IDE reads its own (qorus-ide bb11c267c).
+ * `{ ... } satisfies Story` are the story object too). Read as a host reads its own (qorus-ide bb11c267c).
  */
 const storyNamesIn = (code: string): string[] => {
   const names: string[] = [];

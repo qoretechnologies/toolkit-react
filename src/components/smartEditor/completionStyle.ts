@@ -51,7 +51,7 @@ const QONSOLE_SNIPPET_KIND = 15;
 /**
  * The color a row's kind chip takes in the lists of values (`useCompletionListTheme`): its kind's in the classic look;
  * none in the calm one, where the chip's words already say what the row is - blue says only "a filter is on", and
- * purple only an AI or Qonsole action, so Qonsole's own items keep theirs. A value's chip in the text it is written
+ * purple only an AI or Qonsole action, so an assistant's own items keep theirs. A value's chip in the text it is written
  * in keeps its color either way: the template chips stay as they are.
  */
 export const listKindIntent = <T extends string | undefined>(

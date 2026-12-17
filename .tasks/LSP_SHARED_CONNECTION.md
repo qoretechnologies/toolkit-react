@@ -37,7 +37,7 @@ Research findings:
   manager reset in jest).
 - The answer, in one line: **one connection per endpoint, sessions
   multiplexed by URI; requests correlate by JSON-RPC id, diagnostics by uri —
-  matching the server's design and the IDE's request_id pattern.**
+  matching the server's design and the host's request_id pattern.**
 
 ## Consumer audit (what the refactor touches)
 

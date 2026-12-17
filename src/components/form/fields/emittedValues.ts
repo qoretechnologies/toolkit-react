@@ -6,7 +6,7 @@ import { useRef } from 'react';
  * Nothing is the same value but what this says is: the default is `Object.is`, under which `''`, `undefined`,
  * `null` and an empty document are four different values, and a document handed back as a copy is not the
  * one that was reported. A field whose parent stores a value another way than it reported it says so here
- * (the Qorus IDE's rich text reads `''`, `undefined`, `null` and an empty document as one empty value, and a
+ * (the host's rich text reads `''`, `undefined`, `null` and an empty document as one empty value, and a
  * reference as the document holding only it).
  */
 export type TEmittedValuesEquals<T> = (a: T, b: T) => boolean;

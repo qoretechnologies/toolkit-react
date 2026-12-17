@@ -42,7 +42,7 @@ export interface IReqraftObjectFormFieldProps extends Omit<IReqoreTabsProps, 'on
    * Offer the value as source text to type into (JSON or YAML), in a Text tab beside the editor. Off by default,
    * and it stays off for a value a person fills in: nobody is asked to write JSON or YAML, and there is
    * never a free JSON text. The one exception is a host editing a source it also offers a guided
-   * editor of the same thing for - the IDE's DB and API schema builders - which turns it on itself.
+   * editor of the same thing for - the host's DB and API schema builders - which turns it on itself.
    */
   textEditing?: boolean;
   /** The Text tab's text box, with `textEditing`. */
@@ -69,7 +69,7 @@ export type TObjectRow = Record<string, unknown>;
 
 /**
  * The fields of a row (data is entered through a form, never as JSON or YAML): a name and a value
- * whose kind is picked first, as the IDE's "Other values" rows; a list's rows hold a value each. A value that is a
+ * whose kind is picked first, as the host's "Other values" rows; a list's rows hold a value each. A value that is a
  * record or a list is rows of its own, through this same field.
  */
 export const objectRowsSchema = (
@@ -103,7 +103,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 
 /**
- * A record or a list as the data it is, where it arrived as its own YAML source (`%YAML 1.2 --- [...]`, as the IDE
+ * A record or a list as the data it is, where it arrived as its own YAML source (`%YAML 1.2 --- [...]`, as a host
  * hands a list over): read as one string, its rows were none (the tree drew a row per character).
  */
 export const objectDataOf = (data: unknown, type: 'object' | 'array'): unknown => {

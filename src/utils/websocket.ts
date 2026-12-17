@@ -11,7 +11,7 @@ import { fetchConfig, query } from './fetch';
  * close - until the browser gives up on its own (Chromium after about four minutes), and a
  * socket used to be replaced only after a close. A hung socket also holds back every other
  * socket to the same host and port, because Chromium runs one handshake per host and port at a
- * time: a hung language-server socket kept the Qorus IDE's own socket from connecting, and the
+ * time: a hung language-server socket kept the host's own socket from connecting, and the
  * other way round. Closing it ends its handshake at once and lets the queue move.
  *
  * The same 15 s as the Qorus IDE gives its own sockets (`WS_HANDSHAKE_TIMEOUT_MS`): an upgrade

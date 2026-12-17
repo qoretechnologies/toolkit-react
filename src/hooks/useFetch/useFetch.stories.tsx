@@ -445,7 +445,7 @@ export const AFreshCachedAnswerIsNotAskedFor: Story = {
     docs: {
       description: {
         story:
-          'The host has seeded `public/info` into the query cache (as the IDE seeds the type catalog it fetched before the bundle parsed). `useFetch({ loadOnMount: true })` renders that answer on its first paint and does not ask its FetchContext for it: "Asked the server 0 times". It used to ask anyway, and with no reqraft provider above it the default context threw.',
+          'The host has seeded `public/info` into the query cache (as a host seeds the type catalog it fetched before the bundle parsed). `useFetch({ loadOnMount: true })` renders that answer on its first paint and does not ask its FetchContext for it: "Asked the server 0 times". It used to ask anyway, and with no reqraft provider above it the default context threw.',
       },
     },
   },

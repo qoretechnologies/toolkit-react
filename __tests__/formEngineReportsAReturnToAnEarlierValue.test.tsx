@@ -12,8 +12,8 @@ const fetchContext = emptyFetchContext();
 /**
  * A value edited back to one the form reported before is reported again.
  *
- * A, then B, then A again: the Qorus IDE's template field, given a reference ("$record:{pos}"), then text
- * after it (" Stk."), then that text deleted. The IDE's host stores a field under its own type (what an
+ * A, then B, then A again: the host's template field, given a reference ("$record:{pos}"), then text
+ * after it (" Stk."), then that text deleted. The host stores a field under its own type (what an
  * `int` field reported comes back as a `string`), so its echo of B was not recognised as the form's own
  * report. The echo arrived in the same commit as the edit back to A, which was then held back as an edit
  * made before the host's change, and the field went back to B: the host kept "$record:{pos} Stk.".
@@ -29,7 +29,7 @@ const ProbeText = ({ onChange }: { onChange: (value: string) => void }) => {
 const host: { values: unknown[]; reported: unknown[] } = { values: [], reported: [] };
 
 /**
- * A host that stores each report under its own type (`string`), as the IDE does, and hands it back down
+ * A host that stores each report under its own type (`string`), as a host does, and hands it back down
  * `echoDelay` ms after it was told.
  */
 const Host = ({ field, echoDelay }: { field: Record<string, unknown>; echoDelay: number }) => {
@@ -51,7 +51,7 @@ const Host = ({ field, echoDelay }: { field: Record<string, unknown>; echoDelay:
       value={value as never}
       options={{ qty: field } as never}
       componentOverrides={{ 'probe-text': ProbeText }}
-      // the editor's name, not a type a value is stored as: as the IDE registers its own editors
+      // the editor's name, not a type a value is stored as: as a host registers its own editors
       rendererOnlyUiTypes={['probe-text']}
       initialExpandedOptions={['qty']}
       onChange={onChange as never}

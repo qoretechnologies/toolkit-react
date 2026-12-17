@@ -2,7 +2,7 @@
  * The recursive heart of the schema-definition editor.
  *
  * The schema-definition catalogue is a tree of four node kinds — leaf, group,
- * map, list. The rendering strategy mirrors the IDE's interface detail
+ * map, list. The rendering strategy mirrors the host's interface detail
  * pages:
  *
  *   - **leaf** fields → the shared `<Options>` form (`CatalogLeafForm`).
@@ -61,7 +61,7 @@ import { ISchemaDefinitionLabels } from './labels';
 import { ICatalogLeaf, ICatalogNode, ICatalogOptions } from './types';
 import { useDestructiveButtonProps } from '../../../../hooks/useDestructiveButtonProps';
 
-/** Translucent, blurred drawer styling — matches the IDE's detail-page drawers. */
+/** Translucent, blurred drawer styling — matches the host's detail-page drawers. */
 const DRAWER_STYLE = { opacity: 0.6, contentEffect: { backgroundBlur: 20 } } as const;
 
 const asHash = (value: unknown): Record<string, unknown> =>

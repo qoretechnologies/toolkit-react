@@ -230,7 +230,7 @@ export const ticketStatusLabel = (
  * amber), `good` is done (a little green), `live` is being worked, `idle` is closed, and `quiet` has nothing to
  * report.
  *
- * Decided here once, for the IDE's support pages, the Qonsole ticket card and the staff portal's queue, which
+ * Decided here once, for the host's support pages, the Qonsole ticket card and the staff portal's queue, which
  * each kept their own copy, and for `TicketMetaTags`.
  */
 export type TTicketAttention = 'bad' | 'warn' | 'good' | 'live' | 'quiet' | 'idle';
@@ -307,7 +307,7 @@ export interface IInterfaceReference {
   reference_id?: string;
   /**
    * The interface's id on the subscriber's instance at the time it was referenced, when
-   * the writer knew it (the IDE's picker does). A viewer that can reach the instance
+   * the writer knew it (the host's picker does). A viewer that can reach the instance
    * prefers it over the name, which may have been renamed or versioned since.
    */
   interface_id?: number;
@@ -327,7 +327,7 @@ export interface IInterfaceReference {
 }
 
 // Kind spellings a writer may still send, and the normalized `TypeMap` key the server
-// stores for each. The IDE's menus and older references say `qog`; the engine's type
+// stores for each. The host's menus and older references say `qog`; the engine's type
 // is `fsm`. A `workflow-step` is a `step`.
 const INTERFACE_KIND_ALIASES: Record<string, string> = {
   qog: 'fsm',

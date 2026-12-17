@@ -7,7 +7,7 @@ import { SelectFormField } from '../select/Select';
 
 // IDE `byteSize.tsx` parity — the IDE offers exactly KiB/MiB. (GiB/TiB were a
 // reqraft addition in FORM_FIELD_EXTRAS; trimmed for 1:1, re-add post-parity
-// if needed.) SEAM: the IDE's mount-time `default_value` population is
+// if needed.) SEAM: the host's mount-time `default_value` population is
 // intentionally NOT ported — onChange stays edge-triggered; FormEngine
 // materializes defaults at the form level.
 const SIZE_UNITS = [{ value: 'KiB' }, { value: 'MiB' }];
@@ -20,7 +20,7 @@ export interface IByteSizeFormFieldProps {
   readOnly?: boolean;
   size?: TSizes;
   /** Unknown props (`aria-label`, …) forward to the primary (amount) input;
-   * the IDE's ByteSizeField ignores extras. */
+   * the host's ByteSizeField ignores extras. */
   [key: string]: unknown;
 }
 

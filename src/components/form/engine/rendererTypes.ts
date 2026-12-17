@@ -90,7 +90,7 @@ export type TRendererTypeName = string | readonly string[];
  * renderer-only names is open-ended — the IDE ships editors reqraft has never
  * heard of. `extraTypes` (the `rendererOnlyUiTypes` prop) lets a consumer declare
  * its own without waiting on a reqraft release, which is what previously made
- * every new IDE editor a silent value-corruption bug until this list caught up.
+ * every new host editor a silent value-corruption bug until this list caught up.
  */
 export const createRendererOnlyUiTypeCheck = (
   extraTypes?: readonly string[]

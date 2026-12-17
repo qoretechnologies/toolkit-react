@@ -42,7 +42,7 @@ export interface IMultiSelectFormFieldProps {
  * (FIELD_STACK_REPORT batch): selected values missing from the allowed list
  * still render as chips, a `*` wildcard collapses the selection and disables
  * the other items, and item chips wrap with the description as tooltip. The
- * IDE's editor dialog / FieldEnhancer `reference` machinery is app-coupled
+ * host's editor dialog / FieldEnhancer `reference` machinery is app-coupled
  * and not ported.
  */
 export const MultiSelectFormField = memo(

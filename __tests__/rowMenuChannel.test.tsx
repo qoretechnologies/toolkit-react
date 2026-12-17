@@ -18,7 +18,7 @@ import {
 const Publisher = ({ items, itemKey }: { items: { label: string }[]; itemKey: string }) => {
   const rowMenu = useRowMenu();
   useRowMenuPublisher(rowMenu, itemKey, items as never);
-  // What the IDE's template field does: draw nothing of its own when a row
+  // What the host's template field does: draw nothing of its own when a row
   // menu is there to publish into.
   return <span>{rowMenu ? 'published' : 'own menu'}</span>;
 };

@@ -4,7 +4,7 @@
 // The number and binary fields compared what they show ('' for no value) with the value they were handed
 // (undefined), found them different, and reported '' 100 ms after they opened: the form counted itself
 // edited (a read-first row's Cancel appeared) and a field that had no value got ''. The list fields
-// reported their list 300 ms after they opened, whatever it was. Found by the Qorus IDE's stories.
+// reported their list 300 ms after they opened, whatever it was. Found by the host's stories.
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

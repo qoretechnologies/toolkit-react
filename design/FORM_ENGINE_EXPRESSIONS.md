@@ -68,7 +68,7 @@ Value shapes (from the live server):
 
   **Revised 2026-06-10 (EXPRESSION_BUILDER_REPORT / FIELD_STACK_REPORT):**
   superseded by the verbatim re-port — operands now render through the
-  IDE's own `TemplateField → auto` recursion (`TemplateField
+  host's own `TemplateField → auto` recursion (`TemplateField
   component={auto}`), matching qorus-ide exactly. The architecture-table
   row below ("operands → `AutoFormField`") reflects the original decision;
   see `design/EXPRESSION_BUILDER_REPORT_STRATEGY.md` for the supersession
@@ -397,7 +397,7 @@ servers turn on by default, so mostly code and contract editors) offers no expre
 lists its values only. What it holds is read from its control, as on any field: a lone template in an untyped
 field takes the template's type.
 
-Where a template comes from, as the host says (`templateBadge`, e.g. the IDE's "the app action that captures
+Where a template comes from, as the host says (`templateBadge`, e.g. the host's "the app action that captures
 it"), is shown in every list a template is picked from: first in the row's detail in the list a `$` opens
 (`templateCompletionItems`), and leading the row's description in the list a click opens (`useTemplateTags`);
 `withTemplateSources` marks the catalogue. It was shown only beside the template held on the former Template tab.

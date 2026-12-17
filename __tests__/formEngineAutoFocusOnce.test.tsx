@@ -16,7 +16,7 @@ const fetchContext = emptyFetchContext();
  * for the focus to be free. It waited past the user: they opened a row and typed, and the first moment the
  * focus rested on nothing was the Done that closed their row. With the edit landing at that moment, the scan
  * ran then and opened the next row that needed an answer by itself, in the middle of the user's work (the
- * Qorus IDE's security scheme editor opened "keyName" after Done on "name").
+ * host's security scheme editor opened "keyName" after Done on "name").
  *
  * Once the user has opened a row themselves, they have chosen where to work, and the scan is spent. A user
  * who comes into the form from the keyboard, without choosing a row, is still put in the first row that

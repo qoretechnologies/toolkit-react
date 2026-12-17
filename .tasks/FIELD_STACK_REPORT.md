@@ -128,7 +128,7 @@ inert); `useSubscriptionEvents` (CONNECTION_DELETED) → dropped;
         replaced with the IDE verbatim (`areQorusTypesCompatible`
         compat + top-level groups always kept). String fields now see
         ALL templates (string accepts `any`), int sees int, etc.
-      - `NumberFormField` — gained the IDE's templates-dropdown wrap
+      - `NumberFormField` — gained the host's templates-dropdown wrap
         (focus-opened template list); plain input unchanged without
         templates.
       - IDE `arrayAuto` ported verbatim as `ArrayAuto`
@@ -167,19 +167,19 @@ inert); `useSubscriptionEvents` (CONNECTION_DELETED) → dropped;
 ### Phase 3 — small-fields audit — DONE (2026-06-10)
 
 - [x] `byte-size` — already structurally verbatim (Number + unit
-      Select); aligned the unit list to the IDE's exact `KiB`/`MiB`
+      Select); aligned the unit list to the host's exact `KiB`/`MiB`
       (GiB/TiB were a FORM_FIELD_EXTRAS addition — trimmed for 1:1,
       can be re-added post-parity) and unfixed the unit select so it
-      stretches like the IDE's. The IDE's field-level `useMount`
+      stretches like the host's. Its field-level `useMount`
       default-value push stays out (defaults are FormEngine-level in
       reqraft). IDE ByteSize stories are smoke-only — no play tests
       to port.
 - [x] `url` — **replaced verbatim**: protocol Select + `://` + address
-      (with the IDE's `getProtocol`/`getAddress` splitting). The
+      (with the host's `getProtocol`/`getAddress` splitting). The
       FORM_FIELD_EXTRAS single-input version is superseded per this
       batch's mandate. Seams: the `qorus_instance`-gated remote
       protocols fetch dropped (`protocols` prop kept, IDE default
-      list); the `://` label rendered as the muted paragraph the IDE's
+      list); the `://` label rendered as the muted paragraph the host's
       StringField produces. `Field.stories` Url play updated to the
       new structure. No IDE play tests exist for url.
 - [x] `multi-select` — portable IDE behaviours brought over: selected
@@ -187,7 +187,7 @@ inert); `useSubscriptionEvents` (CONNECTION_DELETED) → dropped;
       wildcard collapses the selection + disables other items,
       wrap/tooltip item props, `showNoItemsMessage={false}`,
       `selectorProps={{useTargetWidth:false}}`, `selectedItemSize`.
-      The IDE's editor dialog / FieldEnhancer `reference` machinery is
+      The host's editor dialog / FieldEnhancer `reference` machinery is
       app-coupled — not ported. IDE MultiSelect stories are smoke-only.
 - [x] `schema-definition` — drift-checked; the Options→FormEngine
       adaptation stays. Ported the two applicable IDE play tests:
@@ -204,7 +204,7 @@ re-wrap). One additive seam, default = IDE-verbatim:
 - [x] `TemplateField` gained **`allowTextExpressions`** — when set, the
       expression branch renders the `ExpressionField` shell (Visual =
       the same ported builder, Text = the DPQL editor) instead of the
-      IDE's bare builder. `handleExpressionChange` serves both (the
+      host's bare builder. `handleExpressionChange` serves both (the
       shell now emits the identical `(value, remove)` contract).
 - [x] `FormEngine` sets it on its TemplateField (opt out per form via
       `templateFieldProps={{ allowTextExpressions: false }}`). Nested

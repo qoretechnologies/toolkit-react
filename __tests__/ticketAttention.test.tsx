@@ -1,7 +1,7 @@
 // Copyright 2026 Qore Technologies, s.r.o.
 // A ticket's status and priority take a color only when they need the person looking at it, decided once here.
 //
-// The IDE's support pages, the Qonsole ticket card and the staff portal each kept their own copy of that rule,
+// The host's support pages, the Qonsole ticket card and the staff portal each kept their own copy of that rule,
 // while the shared vocabulary gave every value a tint of its own (New blue, Open gold, Resolved green, Bug red,
 // Feature request green, Normal blue), which `TicketMetaTags` drew as tinted tags.
 import { ReqoreUIProvider } from '@qoretechnologies/reqore';

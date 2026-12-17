@@ -5,7 +5,7 @@
 
 ## Research summary (2026-06-10)
 
-FormEngine was extracted from the IDE's `Options` (`systemOptions.tsx`) on
+FormEngine was extracted from the host's `Options` (`systemOptions.tsx`) on
 **2026-03-18**; both evolved independently since (8 IDE commits). Full diff
 audit found the drift is small — loop fixes, help text, dependencies,
 operators UI, required groups all present on both sides; helpers materially
@@ -29,13 +29,13 @@ identical. The REAL gaps:
 
 - Port the fetch trio verbatim-adapted: IDE `fetchData` → reqraft `query()`
   (same `{data, ok, error}` response shape; reqraft prepends
-  `${instance}api/latest/` like the IDE's `${apiHost}api/latest/`).
-  Normalise the IDE's leading-slash URLs (avoid `api/latest//options/...`).
-- Port the IDE's loading-skeleton branch + the `stretch`/`STRECHABLE_TYPES`
+  `${instance}api/latest/` like the host's `${apiHost}api/latest/`).
+  Normalise the host's leading-slash URLs (avoid `api/latest//options/...`).
+- Port the host's loading-skeleton branch + the `stretch`/`STRECHABLE_TYPES`
   two-liner.
 - **Skip `allowAi`** — IDE-only AI infra; seam pattern exists (expression
   builder's `extraActions`) if ever needed.
-- **Skip `interfaceContext`** — only meaningful through the IDE's template
+- **Skip `interfaceContext`** — only meaningful through the host's template
   fetching, which reqraft's `useTemplates` deliberately stubs.
 
 ## Phases
@@ -45,7 +45,7 @@ identical. The REAL gaps:
       (was declared-but-dead since extraction)
 - [x] Mount fetch (seeds `fixOptions(value, schema)`), refetch-on-change
       (clears value, seeds `fixOptions({}, schema)`) — IDE semantics verbatim
-      (`query()` in place of the IDE's `fetchData`; same response shape)
+      (`query()` in place of the host's `fetchData`; same response shape)
 - [x] Operators fetch (own state — `setOperators` finally exists; the loading
       gate waits for BOTH schemas when both urls are set, per the IDE)
 - [x] Skeleton branch extended with the remote gates; `stretch` +
@@ -75,7 +75,7 @@ identical. The REAL gaps:
       (array or factory receiving `{name, schema, value}`), prepended where
       the IDE renders its `allowAi` AiAssistanceAction. Same pattern as the
       builder's `extraActions`; reqraft stays AI-free.
-- [x] **`useTemplates` opt-in fetching** — ported the IDE's
+- [x] **`useTemplates` opt-in fetching** — ported the host's
       `system/getContextData` fetch + `buildTemplates` (FSM `states` param
       seamed out; structural payload types), gated on a NEW explicit
       `interfaceContext` (FormEngine prop, threaded through). Without a

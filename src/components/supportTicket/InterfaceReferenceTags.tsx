@@ -23,7 +23,7 @@ export interface IInterfaceReferenceTagsProps {
   resolveInterfaceIcon?: TResolveInterfaceIcon;
   /**
    * The word a chip says its reference's kind with, before its name, and in its tooltips ("Workflow", "Data
-   * provider"). A host with its own words for the kinds (the IDE's, in sentence case) passes them; when omitted the
+   * provider"). A host with its own words for the kinds (the host's, in sentence case) passes them; when omitted the
    * kind is said as the reference carries it.
    */
   kindLabel?: (kind: IInterfaceReference['interface_kind']) => string;
@@ -52,8 +52,8 @@ export interface IInterfaceReferenceTagsProps {
   onRemove?: (reference: IInterfaceReference) => void;
   size?: TSizes;
   /** Chip styling. Left out, a reference is a quiet tag with its kind's icon, as the
-   *  support surfaces draw it; tint it only where the colour has a job (Qonsole's purple
-   *  is Qonsole's alone: purple marks a hand-off to Qonsole or AI, never a plain tag). */
+   *  support surfaces draw it; tint it only where the colour has a job (purple
+   *  is kept for a hand-off to Qonsole or AI, never a plain tag). */
   intent?: ComponentProps<typeof ReqoreTag>['intent'];
   customTheme?: ComponentProps<typeof ReqoreTag>['customTheme'];
   /** Resolve a per-reference image — e.g. a qog's trigger-app logo, the way the
@@ -68,7 +68,7 @@ export interface IInterfaceReferenceTagsProps {
    *   `resolveInterfaceIcon`) only when it has neither. This is how chips have
    *   always looked: an app-triggered Qog shows its trigger app's logo.
    * - `true`: the kind's image first, then the reference's own. For a host that
-   *   draws every interface of a kind with one mark (the IDE's green Qog), so a
+   *   draws every interface of a kind with one mark (the host's green Qog), so a
    *   Qog reads as a Qog whatever app triggers it.
    *
    * Either way the kind's font icon shows until the chosen image loads, and

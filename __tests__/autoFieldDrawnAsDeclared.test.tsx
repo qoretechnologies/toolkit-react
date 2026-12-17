@@ -5,7 +5,7 @@
 // first render an untyped field's editor - text, with the field's templates as chips - was handed the
 // value as text, and a rich-text value is a document: `String()` made it `[object Object]`, on screen
 // until the next render. Reqraft's expression builder showed it in an `in(...)` operand holding rich
-// text, in the Qorus IDE's Expression Builder stories.
+// text, in the host's Expression Builder stories.
 import { ReqoreUIProvider } from '@qoretechnologies/reqore';
 import { render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

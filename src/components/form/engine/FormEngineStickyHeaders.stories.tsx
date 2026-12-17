@@ -390,7 +390,7 @@ export const StickyHeadersOnAPhone: Story = {
 };
 
 /**
- * A host's list editor that opens in the card (`cardEditorTypes`), one line per item: the shape of the Qorus IDE's
+ * A host's list editor that opens in the card (`cardEditorTypes`), one line per item: the shape of the host's
  * test Cases field, whose card is a list a few screens long.
  */
 const CaseListStandin = ({ value }: { value?: string[] }) => (
@@ -515,7 +515,7 @@ export const AShortCardNeverPinsItsHeading: Story = {
 
 /**
  * With nothing of the form's pinned above it (the toolbar's pin off, the box headers' off: a host whose form is one
- * long field, as the Qorus IDE's Cases are), the heading pins at the scroller's visible top edge, its padding taken
+ * long field, as the host's Cases are), the heading pins at the scroller's visible top edge, its padding taken
  * off as Reqore takes it off a panel's header.
  */
 export const ALongCardPinsAtTheTopWithNothingAboveIt: Story = {
@@ -555,7 +555,7 @@ export const ALongCardPinsAtTheTopWithNothingAboveIt: Story = {
 };
 
 /**
- * A host editor that pins a band of its own, as the Qorus IDE's open test case pins its case's name and Run case
+ * A host editor that pins a band of its own, as the host's open test case pins its case's name and Run case
  * at the top of the page while the case is read.
  */
 const BandedListStandin = ({ value }: { value?: string[] }) => (
@@ -573,7 +573,7 @@ const BandedListStandin = ({ value }: { value?: string[] }) => (
 /**
  * With every pin of the form's off (its toolbar, its box headers, its card headings), a host editor's own band still
  * pins at the top of the page: nothing between it and the page clips. A box whose header did not pin was clipped by
- * Reqore, and a clipping box is where a sticky element inside it pins, so the IDE's case band scrolled away with
+ * Reqore, and a clipping box is where a sticky element inside it pins, so the host's case band scrolled away with
  * the page when it turned the form's box headers off.
  */
 export const AHostEditorsOwnBandPinsWithTheFormsPinsOff: Story = {

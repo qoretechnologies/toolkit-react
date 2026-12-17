@@ -30,7 +30,7 @@ const DESCRIPTION = 'The **customer’s** full name, from `customer.name`.';
 /** What it says without a host renderer: its words, none of its marks. */
 const PLAIN = 'The customer’s full name, from customer.name.';
 
-/** A host renderer, as the IDE supplies one: it says what it was asked to draw. */
+/** A host renderer, as a host supplies one: it says what it was asked to draw. */
 const hostRender = vi.fn<TMarkdownRenderer>(({ value, compact }) => (
   <div data-drawn={value} data-compact={String(!!compact)} />
 ));

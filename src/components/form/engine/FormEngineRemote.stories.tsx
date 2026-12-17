@@ -1,5 +1,5 @@
 // Coverage for FormEngine's remote-fetch layer (`url` / `customUrl` /
-// `onOptionsLoaded` / `operatorsUrl`), ported from the IDE's Options
+// `onOptionsLoaded` / `operatorsUrl`), ported from the host's Options
 // (systemOptions.tsx). The IDE has NO tests for these paths — all of its 30
 // Options stories pass fixture schemas as props — so this coverage is new,
 // written per the team's port-with-tests method.
@@ -287,7 +287,7 @@ export const UrlChangeResetsValue: Story = {
 /**
  * The `optionActions` seam — per-option injected hover actions, where the IDE
  * renders its `allowAi` AI-assist button. The factory receives the option's
- * name/schema/value (the IDE's `AiAssistanceAction` context).
+ * name/schema/value (the host's `AiAssistanceAction` context).
  */
 export const InjectedOptionActions: Story = {
   args: {
@@ -661,7 +661,7 @@ export const InjectedOptionActionsEditCard: Story = {
 
 /**
  * Opt-in template fetching: `interfaceContext` makes `useTemplates` fetch
- * `system/getContextData` (the IDE's behavior); without it, no request is
+ * `system/getContextData` (the host's behavior); without it, no request is
  * made (the original reqraft stub behavior).
  */
 export const TemplatesFromContext: Story = {

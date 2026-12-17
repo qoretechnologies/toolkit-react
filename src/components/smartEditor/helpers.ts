@@ -2,7 +2,7 @@
 // Generic helpers for the SmartEditor primitive — language-agnostic
 // plain-text ↔ Slate conversion defaults, cursor-position math, and
 // completion-icon mapping. Language-specific behaviour (DPQL's
-// `@field` / `$template` tags, Qonsole's command tokens, …) lives in
+// `@field` / `$template` tags, an assistant's command tokens, …) lives in
 // the wrapper layer's own helpers and overrides these defaults via the
 // `converter` prop on `SmartEditor`.
 

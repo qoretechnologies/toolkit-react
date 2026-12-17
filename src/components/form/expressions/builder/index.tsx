@@ -177,7 +177,7 @@ export interface IExpressionBuilderProps {
    * button itself depends on IDE-only AI infrastructure, so reqraft exposes
    * the slot and the consumer (the IDE) injects it.
    *
-   * Pass a factory to get the per-card context the IDE's AI button needs
+   * Pass a factory to get the per-card context the host's AI button needs
    * (`selectedExpression` — the catalogue schema of the function chosen in
    * that card — and the card's `value`), mirroring how the IDE builds
    * `AiAssistanceAction({ context: selectedExpression, ... })` inline.
@@ -330,7 +330,7 @@ export const Expression = ({
   );
 
   // SEAM (reqraft): resolve the consumer-injected hover actions. A factory
-  // gets this card's context — exactly what the IDE's `AiAssistanceAction`
+  // gets this card's context — exactly what the host's `AiAssistanceAction`
   // captured when it was built inline here.
   const resolvedExtraActions = useMemo<IReqorePanelAction[]>(
     () =>
@@ -842,7 +842,7 @@ export const Expression = ({
   );
 
   // SEAM (reqraft): reqraft's `SelectFormField` calls `onChange(value)` with
-  // the value directly (the IDE's Select used `(name, value)`).
+  // the value directly (the host's Select used `(name, value)`).
   const handleOperatorChange = useCallback(
     (value: unknown) => {
       updateExp(value as string);

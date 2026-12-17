@@ -74,7 +74,7 @@ describe('a lone group of templates', () => {
 });
 
 /*
- * Seen in the IDE's Sheet Contract Review: a host's catalogue lists the row's fields as templates
+ * Seen in the host's Sheet Contract Review: a host's catalogue lists the row's fields as templates
  * (`$record:{pos}` under "Fields of the row") and the expression's language server and its record (`@pos`, under
  * Record fields) list them again, so the picker's first look was two groups holding the same fields rather than the
  * fields. A record field the catalogue already lists is that one field: listed once, where the host lists it.

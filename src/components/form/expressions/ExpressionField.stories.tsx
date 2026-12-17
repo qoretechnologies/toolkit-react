@@ -18,11 +18,11 @@ import { mockExpressions } from './mockExpressions';
 import { IExpression } from './types';
 import { seenCompletionLabels, typeAsAPerson } from '../../../stories/templatePicker';
 
-/** The IDE's AI-assist button, as it renders on every expression card there
+/** The host's AI-assist button, as it renders on every expression card there
  *  (qorus-ide `src/components/AiButton` + `src/constants/effects.ts`
  *  `SynthColorEffect`, resolved): a `ReqoreButton` carrying the Qorus AI
  *  gradient. Only the click is stubbed — the real one opens a Qonsole session,
- *  which is the IDE's to own and the reason the seam exists. */
+ *  which is the host's to own and the reason the seam exists. */
 const IDE_AI_BUTTON_EFFECT: IReqoreEffect = {
   gradient: {
     colors: { 0: '#13163a', 100: '#5c1976' },
@@ -254,7 +254,7 @@ export const NestedOperandKeepsInjectedActions: Story = {
           className: 'expression-ai-assist',
           onClick: fn(),
         },
-        // Always visible here, unlike the IDE's hover-revealed original: the
+        // Always visible here, unlike the host's hover-revealed original: the
         // point of this story is to count which cards received the seam, and
         // hovering a nested card bubbles to the outer one, which would make a
         // hover-gated count ambiguous (and put a hover popover in the snapshot).

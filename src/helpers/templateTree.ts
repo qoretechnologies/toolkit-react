@@ -400,7 +400,7 @@ export const templateTree = (
     .map((row, index) => nodeOf(row, String(index), [], [], wholeRecords));
   /* A field the catalogue already lists as its `$record:{…}` template is that field: listed once, where the host
      lists it and as the host writes it, with what the record says of it where the host says nothing (in
-     the IDE's Sheet Contract Review, "Fields of the row" and Record fields held the same fields). */
+     the host's Sheet Contract Review, "Fields of the row" and Record fields held the same fields). */
   const listed =
     fields && Object.keys(fields).length ?
       recordFieldNodes(roots)

@@ -33,7 +33,7 @@ import { useLoadedImages } from './useLoadedImages';
  * by the composer's "Reference workflows, services and more" action.
  *
  * The host owns the data. Which kinds exist and what lives under one are questions only
- * the surrounding app can answer — the IDE lists them off the customer's live instance,
+ * the surrounding app can answer — a host lists them off the customer's live instance,
  * a story hands over fixtures — so this component takes `kinds` and the selected kind's
  * `items` and does the rest: selection, search, and turning a click into a reference.
  * Nothing here fetches; `kind` is the only contract, and the host maps it onto whatever

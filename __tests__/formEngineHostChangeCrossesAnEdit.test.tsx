@@ -15,11 +15,11 @@ const fetchContext = emptyFetchContext();
  * The form's emit effect runs before its sync-down. In a commit where both the host's value and the form's
  * own copy had changed, the emit sent the form's copy - built before the host's change - and the sync-down
  * then adopted the host's value. The host stored what it was sent, the form emitted what it had adopted, and
- * the two traded places on every commit, forever, synchronously under `act`. The Qorus IDE's OPC UA node
+ * the two traded places on every commit, forever, synchronously under `act`. The host's OPC UA node
  * editor froze its story run this way: a namespace renamed by the host while the form held the old one
  * flipped between the two on every render.
  *
- * The host here is the IDE's kind: it stores only fields that hold a value (an empty field is dropped), so
+ * The host here is a common kind: it stores only fields that hold a value (an empty field is dropped), so
  * the form's rebuild of what it is handed always adds the empty preselected field back and never counts as a
  * mirror.
  */
@@ -76,7 +76,7 @@ const host: {
 };
 
 /**
- * Stores only what holds a value, as the IDE's editors do, and hands it back down - at once, or `echoDelay`
+ * Stores only what holds a value, as the host's editors do, and hands it back down - at once, or `echoDelay`
  * ms after it was told, as a host that stores through a debounce of its own does.
  */
 const Host = ({
@@ -142,7 +142,7 @@ const Host = ({
       value={value as never}
       options={options as never}
       componentOverrides={{ 'probe-text': ProbeText }}
-      // the editor's name, not a type a value is stored as: as the IDE registers its own editors
+      // the editor's name, not a type a value is stored as: as a host registers its own editors
       rendererOnlyUiTypes={['probe-text']}
       // the name's editor is open, as the user's is while they type into it
       initialExpandedOptions={['name']}

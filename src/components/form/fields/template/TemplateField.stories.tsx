@@ -1,12 +1,12 @@
 // Ported from qorus-ide `src/stories/Fields/Template.stories.tsx`
 // (FIELD_STACK_REPORT batch). Adaptations, per the builder-stories pattern:
 // - offline fixtures: `__fixtures__/templates.json` + `multiLevelTemplates.json`
-//   copied verbatim from the IDE's `stories/Data`;
-// - the IDE's `_tests*` helpers are inlined with `@storybook/test` primitives;
+//   copied verbatim from the host's `stories/Data`;
+// - the host's `_tests*` helpers are inlined with `@storybook/test` primitives;
 // - the expression catalogue for the function stories is `mockExpressions`
 //   plus local `substr` / `PLUS-INT` entries (the IDE relies on the live
 //   server catalogue) passed via the `expressions` prop;
-// - the IDE's leaf story components (`LongStringField`, `Number`, `string`)
+// - the host's leaf story components (`LongStringField`, `Number`, `string`)
 //   are local 2-arg wrappers over reqraft's leaf fields, `auto` is the ported
 //   `AutoFormField`.
 import { Meta, StoryObj } from '@storybook/react-vite';

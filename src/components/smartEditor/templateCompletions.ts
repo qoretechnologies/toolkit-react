@@ -152,7 +152,7 @@ export const templateTextInserter: TCompletionInserter = (item, editor, ctx) => 
  *
  * Nothing else is deleted. A pick from the picker opened by a click in the text is asked for by no word, and it
  * took the word before the caret all the same: "SUP-" typed, the text clicked and a field picked read as the chip
- * alone (the IDE's Sheet Contract Review).
+ * alone (the host's Sheet Contract Review).
  */
 export const templateChipInserter: TCompletionInserter = (item, editor, ctx) => {
   const value = item.insertText ?? item.label;

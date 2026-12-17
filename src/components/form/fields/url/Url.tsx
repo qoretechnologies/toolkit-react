@@ -4,7 +4,7 @@
 // address, and the value-splitting (`getProtocol`/`getAddress`) handles `://`
 // inside the address. Seams: the `qorus_instance`-gated remote protocols
 // fetch (`options/remote?list`) is dropped; the `protocols` prop (with the
-// IDE's default list) remains. reqraft API kept: single-arg `onChange(value)`.
+// host's default list) remains. reqraft API kept: single-arg `onChange(value)`.
 import { ReqoreControlGroup, ReqoreP } from '@qoretechnologies/reqore';
 import { memo, useEffect, useState } from 'react';
 import { useUpdateEffect } from 'react-use';
@@ -42,9 +42,9 @@ export const UrlFormField = memo(
     const [protocol, setProtocol] = useState<string>(getProtocol(value));
     const [address, setAddress] = useState<string>(getAddress(value));
 
-    // SEAM: `useUpdateEffect`, not the IDE's mount-firing `useEffect` —
+    // SEAM: `useUpdateEffect`, not the host's mount-firing `useEffect` —
     // onChange stays edge-triggered (the field never rewrites the consumer's
-    // value on mount). The IDE's 2020-era mount emission normalized values
+    // value on mount). The host's 2020-era mount emission normalized values
     // for consumers without a form layer; reqraft's FormEngine owns defaults,
     // and the `url` validator flags protocol-less values instead.
     useUpdateEffect(() => {
@@ -83,7 +83,7 @@ export const UrlFormField = memo(
           ://
         </ReqoreP>
         {/* Rest props (`aria-label`, …) forward to the address input; the
-            IDE's URLField ignores extras. */}
+            host's URLField ignores extras. */}
         <StringFormField
           {...(rest as any)}
           value={address}

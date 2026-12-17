@@ -219,7 +219,7 @@ export interface ITemplateFieldProps extends Partial<
   /**
    * SEAM (reqraft, additive): render expression mode through the
    * `ExpressionField` shell — Visual (the ported builder) + Text (the
-   * net-new DPQL editor) — instead of the IDE's bare builder. FormEngine
+   * net-new DPQL editor) — instead of the host's bare builder. FormEngine
    * turns this on for its (top-level) fields; nested operands (builder
    * arguments, array items) never receive it and stay IDE-verbatim.
    */
@@ -265,7 +265,7 @@ export interface ITemplateFieldProps extends Partial<
   textWidth?: 'field' | 'content';
   /**
    * SEAM (reqraft): host-injected per-card actions for the expression editor
-   * this field renders in expression mode (the IDE's AI-assist button).
+   * this field renders in expression mode (the host's AI-assist button).
    * Declared here — not left to the index signature — so it is destructured
    * out of `rest` and never spread onto a leaf input.
    */
@@ -651,7 +651,7 @@ export const TemplateDropdownSelector = memo(
  *
  * For these the template SELECTOR must not take over: it replaces a control the
  * author can type in with one they can only pick from. A Qorus test assertion's
- * `Value` is the case this was written for — the IDE's own `auto.tsx` already
+ * `Value` is the case this was written for — the host's own `auto.tsx` already
  * renders it as template rich text (type freely, references become chips), and
  * the same field reached through this form engine offered a dropdown and no way
  * to type at all.
@@ -742,7 +742,7 @@ const TemplateFieldImpl = memo(
     /* The type an EXPRESSION must return, and is stored with, is a DATA type.
        `type` above deliberately prefers `ui_type`, because that is what decides
        which editor to render — but a ui_type says how a value is EDITED, not
-       what it is. The IDE's reference fields carry `ui_type: 'test-reference'`
+       what it is. The host's reference fields carry `ui_type: 'test-reference'`
        (a rich-text editor that turns `$.` paths into chips), and feeding that
        to the expression builder asked it for an expression RETURNING
        `test-reference`: no expression returns one, so every choice was refused
@@ -2588,7 +2588,7 @@ const TemplateFieldImpl = memo(
     }
 
     if (effectiveIsFunction && !hasOnlyAllowedValues) {
-      // SEAM (reqraft): `allowTextExpressions` swaps the IDE's bare builder
+      // SEAM (reqraft): `allowTextExpressions` swaps the host's bare builder
       // for the ExpressionField shell (Visual = the same builder, Text = the
       // DPQL editor). `handleExpressionChange` serves both — the shell emits
       // the identical `({ is_expression, value }, remove)` contract.
@@ -2693,7 +2693,7 @@ const TemplateFieldImpl = memo(
         // SEAM (reqraft): the IDE renders a bare `<ReqoreTag label={templateValue}/>`
         // here; reqraft upgrades the read-only template to a proper picker chip —
         // the $-dollar icon + resolved display name + app image, colored by the
-        // IDE's intent scheme. Shared with the compact read-first row.
+        // host's intent scheme. Shared with the compact read-first row.
         return <ReadOnlyTemplateTag value={templateValue} templates={templates} />;
       }
 

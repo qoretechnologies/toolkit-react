@@ -17,7 +17,7 @@ change). On the call the port was judged not a good job.
 
 ## The blocking finding (why it's not a trivial copy)
 
-A verbatim copy of the IDE's `ExpressionBuilder` (1,857 LOC / 9 files) does NOT
+A verbatim copy of the host's `ExpressionBuilder` (1,857 LOC / 9 files) does NOT
 compile against reqraft today, because **reqraft's shared field stack drifted
 from the IDE** ("reqraft wasn't kept up"). Specifically:
 
@@ -39,7 +39,7 @@ builder.** Decision (user, 2026-06-10): **re-port (option 1)**, not augment.
 
 ## What is kept from the from-scratch batch
 
-- `useExpressions.ts` (catalogue hook — close to the IDE's)
+- `useExpressions.ts` (catalogue hook — close to the host's)
 - `useRenderExpression.ts` (Explain seam — matches the planned `onExplain`/LSP)
 - `types.ts`, FormEngine `is_expression` plumbing, validations `isFunction`
 - **`ExpressionField` DPQL text mode** — NET-NEW (the IDE builder is
@@ -65,7 +65,7 @@ builder.** Decision (user, 2026-06-10): **re-port (option 1)**, not augment.
    `TemplateField`'s template-selector default, which reads `type`. reqraft now
    falls back to the catalogue's declared `ui_type`, as the first-argument mount
    and the allowed-values branch already did. Flagged in the Qlip review of
-   #118; matches the IDE's read-only-types direction. The IDE
+   #118; matches the host's read-only-types direction. The IDE
    inherits it, since it renders reqraft's builder.
 4. Brings the deferred machinery (type-mismatch modals, type-compat) — more
    surface to own.
@@ -76,9 +76,9 @@ builder.** Decision (user, 2026-06-10): **re-port (option 1)**, not augment.
 - **A — Field-stack parity.** Port verbatim into reqraft (with their IDE
   tests): `helpers/expressions`, `areQorusTypesCompatible`; export
   `validateField`; bring `SelectFormField` to forward `flat`/`intent`; bring
-  `TemplateField` to the IDE's `allowFunctions`/`isFunction` mechanism.
+  `TemplateField` to the host's `allowFunctions`/`isFunction` mechanism.
   **GATE:** the field-migration stories + jest still pass.
-- **B — Verbatim ExpressionBuilder.** Copy the 9 files + the IDE's stories &
+- **B — Verbatim ExpressionBuilder.** Copy the 9 files + the host's stories &
   tests; fix import paths; seam out AI (off) / render-expression (`onExplain`
   prop) / hints (stub). **GATE:** 1:1 vs `:6007`, ported tests pass.
 - **C — Re-wrap reqraft features.** Visual = ported builder, Text =

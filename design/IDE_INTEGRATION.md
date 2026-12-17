@@ -16,12 +16,12 @@ checklist the IDE-integration PR ticks off so that can't happen.
 
 | Feature that regresses if skipped | Seam (reqraft prop) | What the IDE passes | If skipped |
 |---|---|---|---|
-| **Saved values** (Save-Value button + saved-value suggestions) | `TemplateField` / `AutoFormField` → `menuItems` | The IDE's existing `SaveValueButton` (it carries its own `useQorusStorage('savedValues')` context, so it works as-injected). The inert `allowSaving` / `showSavedValues` props stay for call-site parity. | Field renders, no save button, saved values unreadable — **silent** |
-| **IDE-only field editors** for types reqraft doesn't port: `data-provider` (ConnectorField), `processor-mappings`, `tool-catalog`, `test-cases`, `active-windows`, `collection-documents`, `code-editor`, `option_hash`, the InterfaceSelector family (`mapper`…`value-map`), `connection` | `AutoFormField` → `componentOverrides={{ <type>: Editor }}` (dispatch at AutoFormField.tsx:340) | The IDE's editor component per type | The type renders the `Unknown type!` danger tag — **loud-ish** (visible, not a crash) |
-| **Connection management** (inline create/edit on `connection` fields) | same `componentOverrides` entry for `connection` | The IDE's connection editor (it owns the CRUD/dialog/permissions) | No inline connection actions — **silent** |
+| **Saved values** (Save-Value button + saved-value suggestions) | `TemplateField` / `AutoFormField` → `menuItems` | The host's existing `SaveValueButton` (it carries its own `useQorusStorage('savedValues')` context, so it works as-injected). The inert `allowSaving` / `showSavedValues` props stay for call-site parity. | Field renders, no save button, saved values unreadable — **silent** |
+| **IDE-only field editors** for types reqraft doesn't port: `data-provider` (ConnectorField), `processor-mappings`, `tool-catalog`, `test-cases`, `active-windows`, `collection-documents`, `code-editor`, `option_hash`, the InterfaceSelector family (`mapper`…`value-map`), `connection` | `AutoFormField` → `componentOverrides={{ <type>: Editor }}` (dispatch at AutoFormField.tsx:340) | The host's editor component per type | The type renders the `Unknown type!` danger tag — **loud-ish** (visible, not a crash) |
+| **Connection management** (inline create/edit on `connection` fields) | same `componentOverrides` entry for `connection` | The host's connection editor (it owns the CRUD/dialog/permissions) | No inline connection actions — **silent** |
 | **App-action badges** (app logos/icons on template dropdown rows) | `buildTemplates` payload (`logo` field flows through to `image:` — templates.ts:192) | Nothing extra — feed templates from `system/getContextData` through `buildTemplates`; logos ride along for free | Templates render without app logos — **silent, cosmetic** |
-| **AI assistance** in the ExpressionBuilder | `ExpressionField` → `extraActions` (panel-action array or `({selectedExpression, value}) => actions`) — forwarded to the builder and into every operand row. *Revised 2026-09-07:* the seam was declared on `ExpressionBuilder` only, but hosts mount the `ExpressionField` shell, and the builder's two operand `TemplateField` mounts did not pass it on — so it was unreachable from the component actually used and lost again inside any operand that was itself an expression. Both hops now forward it ([#116](https://github.com/qoretechnologies/toolkit-react/issues/116)). | The IDE's AI action button | No AI action on any expression card — **silent** (this is exactly what happened when qorus-ide adopted the shell) |
-| **Markdown in descriptions** (field descriptions, the template list, and every description's card: a template chip's, a choice's, a schema section's, a DPQL reference's) | `FormEngine` → `markdownRenderer`; outside a form, `MarkdownRendererContext` (exported from the barrel) around the surface | The IDE's own markdown renderer (`renderIdeMarkdown`), so a description reads as the IDE draws markdown everywhere else | Descriptions and their cards show the markdown as written: `**`, backticks - **silent** |
+| **AI assistance** in the ExpressionBuilder | `ExpressionField` → `extraActions` (panel-action array or `({selectedExpression, value}) => actions`) — forwarded to the builder and into every operand row. *Revised 2026-09-07:* the seam was declared on `ExpressionBuilder` only, but hosts mount the `ExpressionField` shell, and the builder's two operand `TemplateField` mounts did not pass it on — so it was unreachable from the component actually used and lost again inside any operand that was itself an expression. Both hops now forward it ([#116](https://github.com/qoretechnologies/toolkit-react/issues/116)). | The host's AI action button | No AI action on any expression card — **silent** (this is exactly what happened when qorus-ide adopted the shell) |
+| **Markdown in descriptions** (field descriptions, the template list, and every description's card: a template chip's, a choice's, a schema section's, a DPQL reference's) | `FormEngine` → `markdownRenderer`; outside a form, `MarkdownRendererContext` (exported from the barrel) around the surface | The host's own markdown renderer (`renderIdeMarkdown`), so a description reads as a host draws markdown everywhere else | Descriptions and their cards show the markdown as written: `**`, backticks - **silent** |
 | **Server-handled expressions** (server decides field/template acceptance per function) | `ExpressionField` → `serverHandled` + `expressionsUrl` (already plumbed) | The live `expressionsUrl`; set `serverHandled` | Offline catalogue only — **silent, degraded** |
 
 ## Notes
@@ -33,14 +33,14 @@ checklist the IDE-integration PR ticks off so that can't happen.
   or one still on its way back, is handed down as the editor reported it - the same object - with `''` and
   `undefined` read as one empty value (`null` is a value of its own); anything else is a change from outside
   and is handed down as it is. Its `onChange` is one function for the life of the field. A host editor that
-  replaces what it holds with any value it is handed that differs - the IDE's rich text does - otherwise lost
+  replaces what it holds with any value it is handed that differs - the host's rich text does - otherwise lost
   what was typed after an emptied value came back a second way (story *Components/Form/Auto ›
   Host Editor Keeps What Is Typed When Its Report Comes Back*).
 - A host's own debounced field tracks its reports as reqraft's fields do: `EmittedValues` / `useEmittedValues`
   (and the `TEmittedValuesEquals` type) are exported from the package root. `record` each report, ask
   `isEcho` once where an incoming `value` is committed (an echo is no change; anything else is), `includes`
   from a render, `settled` for what the parent will hold. Which values are the same is the caller's `equals`
-  (default `Object.is`, under which `''`, `undefined`, `null` and an empty document all differ); the IDE's rich
+  (default `Object.is`, under which `''`, `undefined`, `null` and an empty document all differ); the host's rich
   text passes one that reads them as one empty value (qorus-ide f1c58c2d0).
 - A host's own debounced field keeps the edit it has not reported yet for whoever closes its editor:
   `usePendingEdit(send)` (and the `IPendingEdit` type) is exported from the package root. `hold(value)` where
@@ -103,7 +103,7 @@ checklist the IDE-integration PR ticks off so that can't happen.
 
 - **Open product call (B4):** whether reqraft should ALSO ship a *native*
   saved-values (so non-IDE consumers get it without wiring the seam). The
-  storage primitive exists (`useReqraftStorage` mirrors the IDE's
+  storage primitive exists (`useReqraftStorage` mirrors the host's
   `useQorusStorage` exactly), so it's ~1 day if wanted — but the seam
   above already keeps the IDE whole, so native is a scope question, not a
   blocker.

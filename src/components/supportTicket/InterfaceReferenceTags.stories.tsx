@@ -54,7 +54,7 @@ export const Default: Story = {
   },
 };
 
-/** A host's own words for each kind, in sentence case, as the IDE says them. */
+/** A host's own words for each kind, in sentence case, as a host says them. */
 const KIND_WORDS: Record<string, string> = {
   workflow: 'Workflow',
   service: 'Service',

@@ -1,7 +1,7 @@
 // Ported from qorus-ide `src/stories/Components/ExpressionBuilder.stories.tsx`.
 // Adaptations: import the ported builder from `./index`; drive the catalogue
 // offline via `mockExpressions` (passed as the `expressions` prop) instead of a
-// live server; the IDE's `_testsClickButton` / `_testsSelectItemFromCollection`
+// live server; the host's `_testsClickButton` / `_testsSelectItemFromCollection`
 // helpers are inlined here with `@storybook/test` primitives. The count-based
 // assertions (`.expression`, `.expression-and`, `.expression-or`) are preserved.
 import { StoryObj } from '@storybook/react-vite';
@@ -49,7 +49,7 @@ const waitForText = async (text: string | RegExp, scope: HTMLElement = document.
 };
 
 /**
- * Equivalent of the IDE's `_testsSelectItemFromCollection`: open the operator
+ * Equivalent of the host's `_testsSelectItemFromCollection`: open the operator
  * picker (a `Select` rendered as a button labelled `currentLabel`), then click
  * the target item in the collection modal. The picker has descriptions, so the
  * toolkit `Select` opens a `SelectFieldCollection` modal (not an inline
@@ -651,7 +651,7 @@ export const GroupsCanBeDeleted: Story = {
 /**
  * The `extraActions` seam — how the IDE restores its AI-assist button when it
  * adopts this builder (Phase E). The factory runs per expression card and
- * receives that card's `selectedExpression`, exactly the context the IDE's
+ * receives that card's `selectedExpression`, exactly the context the host's
  * inline `AiAssistanceAction({ context: selectedExpression })` captured.
  */
 export const WithInjectedExtraActions: Story = {
@@ -680,7 +680,7 @@ export const WithInjectedExtraActions: Story = {
   play: async () => {
     await waitFor(() => expect(expressionCount()).toBe(6), { timeout: 10000 });
 
-    // Hover actions mount on hover (same pattern as the IDE's own tests).
+    // Hover actions mount on hover (same pattern as the host's own tests).
     await userEvent.hover(document.querySelectorAll('.expression')[0]);
     await waitFor(() =>
       expect(document.querySelector('.expression-ai-assist')).toBeInTheDocument()
@@ -1727,7 +1727,7 @@ export const ExpressionCanBeUnwrapped: Story = {
 // --- A rich-text operand of a nested `in(...)` ---------------------------------
 
 /**
- * `in`, as the server serves it (qorus Classes/QorusExpressions.qc QO_IN, as the IDE's Expression Builder
+ * `in`, as the server serves it (qorus Classes/QorusExpressions.qc QO_IN, as the host's Expression Builder
  * fixture holds it). Only this story's catalogue has it: added to the shared one, it would change the
  * count every operation picker shows.
  */
@@ -1806,7 +1806,7 @@ export const NestedInListWithARichTextOperand: Story = {
     docs: {
       description: {
         story:
-          "Renders `true in <rich text>` nested in a Logical And, the rich text holding a template. Its list operand is drawn as rich text, the template a chip in it, from its first render: a field was drawn as untyped until it had mounted, and for that first render its text editor was handed the rich text - a document - as text, so it read `[object Object]` (the Qorus IDE's Expression Builder stories).",
+          "Renders `true in <rich text>` nested in a Logical And, the rich text holding a template. Its list operand is drawn as rich text, the template a chip in it, from its first render: a field was drawn as untyped until it had mounted, and for that first render its text editor was handed the rich text - a document - as text, so it read `[object Object]` (the host's Expression Builder stories).",
       },
     },
   },

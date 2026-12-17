@@ -65,7 +65,7 @@ import { FormFieldsSkeleton } from '../../engine/FormFieldsSkeleton';
 import { isUntypedOptionType } from '../../../../helpers/optionUiTypes';
 import { reqraftLabels, useReqraftLabels } from '../../../../helpers/reqraftLabels';
 
-/** UI superset of `TQorusType` — the IDE's `Field/systemOptions` `IQorusType`. */
+/** UI superset of `TQorusType` — the host's `Field/systemOptions` `IQorusType`. */
 export type IQorusType = TQorusType | string;
 
 export interface IAutoFieldProps
@@ -497,7 +497,7 @@ function AutoField<T = any>({
   };
 
   // SEAM (reqraft): consumer-injected editors for types reqraft doesn't
-  // ship (the IDE's processor-mappings, tool-catalog, test-cases,
+  // ship (the host's processor-mappings, tool-catalog, test-cases,
   // active-windows, collection-documents, data-provider, interface
   // selectors, code-editor, …).
   const Override =
@@ -516,7 +516,7 @@ function AutoField<T = any>({
         // The field's SHAPE, which `rest` does not carry: these three are
         // destructured into named props above, so a host editor received a
         // field it could not describe. `arg_schema` is the sub-schema a host
-        // sub-form renders FROM — without it the IDE's test-cases drawer fell
+        // sub-form renders FROM — without it the host's test-cases drawer fell
         // back to humanising each key, so `Path`, `Actual` and `Expected` were
         // asked for with no label of their own and no description, while the
         // text sat one fetch away. `element_type`/`ui_element_type` travel with
@@ -1286,7 +1286,7 @@ function AutoField<T = any>({
             size={rest.size}
             items={types as ISelectFormFieldItem[]}
             /* A count on a fixed list of types says nothing the open list
-               does not; the IDE's picker shows none either. */
+               does not; the host's picker shows none either. */
             hideItemCount
             value={currentInternalType}
             onChange={(value) => {

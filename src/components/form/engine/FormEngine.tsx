@@ -801,7 +801,7 @@ const normalizeEmptyFieldValues = (fields: TQorusForm | TQorusFlatForm | undefin
  * The value as a host can hand it back: each field as its value, and the fields that hold nothing left out.
  *
  * A report of the form's is recognised by what it says, not by how the host writes it back. A host that
- * stores only the fields holding a value (the Qorus IDE's editors) hands a report back without its empty
+ * stores only the fields holding a value (the host's editors) hands a report back without its empty
  * fields; one that stores a field under its own type (the IDE stores what an `int` field reported as a
  * `string`) hands it back with that type. Compared field for field, type and all, the report never came
  * back as itself:
@@ -1376,7 +1376,7 @@ export interface IFormEngineProps extends Omit<IReqoreCollectionProps, 'onChange
    * pinned toolbar and box header, never over them. Off by construction in a nested (`arg_schema`) sub-form: its
    * card sits in the parent's card, whose heading pins instead.
    *
-   * Turn it off where the card's own editor pins a heading of its own that says as much: the Qorus IDE's open test
+   * Turn it off where the card's own editor pins a heading of its own that says as much: the host's open test
    * case pins a band that names the case and leads back to the cases.
    */
   compactStickyCardHeaders?: boolean;
@@ -1423,7 +1423,7 @@ export interface IFormEngineProps extends Omit<IReqoreCollectionProps, 'onChange
   /**
    * SEAM (reqraft): extra hover actions prepended to each option row — where
    * the IDE renders its `allowAi` AI-assist button. A factory receives the
-   * option's name/schema/value (the context the IDE's `AiAssistanceAction`
+   * option's name/schema/value (the context the host's `AiAssistanceAction`
    * captures); the consumer injects the button, reqraft stays AI-free.
    */
   optionActions?: TOptionActions;
@@ -1643,7 +1643,7 @@ export interface IFormEngineProps extends Omit<IReqoreCollectionProps, 'onChange
   expandOptionsRequest?: { options: string[]; key: string | number };
   /**
    * Rows whose editor is always open: the editor is the field's content, not a value to open, change and close (the
-   * IDE's test cases). Each is open as soon as the form holds it, and nothing closes it, neither a click on its
+   * host's test cases). Each is open as soon as the form holds it, and nothing closes it, neither a click on its
    * label, nor Escape, nor another row opening in `expandMode: 'single'`. It draws no Done, no Clear value and no
    * Cancel, so what it holds is kept: a value is changed in the editor itself. The box holding one is open for it,
    * the folded Optional box included, and the row opens whether or not the value holds the field yet: an optional
@@ -2153,7 +2153,7 @@ const FormEngineImpl = ({
   /* The rows flashing, and which time this is. A flash is a CSS animation that plays once when its class is set
      and ends on the row's own background, so nothing takes the class off again: a timer did, 1.4s later, and that
      update came from no event at all, so React reported it (and the context it changed, once for every row reading
-     it) as an update a test had not waited for - a thousand times a story in the IDE's API schema forms.
+     it) as an update a test had not waited for - a thousand times a story in the host's API schema forms.
      `generation` says which time it is, so a row that flashes again starts its animation again (`CompactRow`). */
   const [flash, setFlash] = useState<{ names: string[]; generation: number }>({
     names: [],
@@ -2317,7 +2317,7 @@ const FormEngineImpl = ({
     /* The host changed the value in this same commit (effects run in order, and this one runs before the
        sync-down that takes the change in). The form's copy was made before that change: sent, it overwrote
        the host's change, the sync-down then took the host's value in, and the next commit sent that back -
-       the form and the host traded places on every commit, forever (the Qorus IDE's OPC UA node
+       the form and the host traded places on every commit, forever (the host's OPC UA node
        editor, its namespace flipping between the old and the renamed one). The sync-down below merges the
        change with the form's own edits, and the next commit reports the result. */
     if (isHostsOwnChange()) {
@@ -2402,9 +2402,9 @@ const FormEngineImpl = ({
   }, [optionsLoader, feWords]);
 
   // --- Remote schema fetching, ported from IDE Options (systemOptions.tsx
-  // lines 394-462 + 504-522). reqraft's `query()` replaces the IDE's
+  // lines 394-462 + 504-522). reqraft's `query()` replaces the host's
   // `fetchData` — same `{ data, ok, error }` shape and `api/latest/` prefix;
-  // the IDE's leading-slash URLs are normalised away.
+  // the host's leading-slash URLs are normalised away.
   const getFetchUrl = useCallback(() => customUrl || `options/${url}`, [customUrl, url]);
 
   useMount(() => {
@@ -3546,7 +3546,7 @@ const FormEngineImpl = ({
   /* A row is opened or closed by what the user did to the row as it was drawn, never by flipping whatever the
      state is by the time React applies the update. A toggle read the direction from the latest state: the
      first-required scan opens its row with an update of its own, and a click on that row, drawn closed, landed on
-     top of it and closed the row the user had just opened (the Qorus IDE's Schema "Draft Is Saved").
+     top of it and closed the row the user had just opened (the host's Schema "Draft Is Saved").
      Each of these does nothing to a row already in its state.
 
      A row the user opens or closes is where they have chosen to work: the first-required scan, if it is still
@@ -3769,7 +3769,7 @@ const FormEngineImpl = ({
     }
     /* Read on the form the schema makes: a required field the schema brings is added to the form's value by the
        sync-down, an effect, so the render after the schema arrives. Read before that, the form had no row for it:
-       the scan found nothing to open and was spent, and the field's row stayed closed (the Qorus IDE's pipeline
+       the scan found nothing to open and was spent, and the field's row stayed closed (the host's pipeline
        processor, whose required field mappings arrive with its schema). */
     const formTheSchemaMakes = fixOptions(fixedValue, options, undefined, isRendererOnly);
     if (Object.keys(formTheSchemaMakes || {}).some((name) => !(name in fixedValue))) {
@@ -4037,7 +4037,7 @@ const FormEngineImpl = ({
   );
 
   // Compact "Fields" menu — Select all: add every not-yet-selected, enabled
-  // optional field (mirrors the IDE's handleAddAll).
+  // optional field (mirrors the host's handleAddAll).
   const handleAddAllOptional = useCallback(() => {
     forEach(filteredOptions, (schema, optionName) => {
       if (!schema?.disabled) {
@@ -4047,7 +4047,7 @@ const FormEngineImpl = ({
   }, [JSON.stringify(filteredOptions), handleAddOptionalFieldChange]);
 
   // Default fields: drop user-added optionals, keep required/preselected/valued,
-  // clear the required-only filter (mirrors the IDE's handleResetToDefault).
+  // clear the required-only filter (mirrors the host's handleResetToDefault).
   const handleResetToDefaultFields = useCallback(() => {
     setLocalValue(({ fields }) => {
       const current = (fields || {}) as TQorusForm;
@@ -4726,7 +4726,7 @@ const FormEngineImpl = ({
        * arrives — and the search row is rendered only when this is true
        * (`CompactToolbar`). A form whose value lands after its first render
        * therefore ADDED a 38px row to its header a beat later, and everything
-       * below it moved. Measured on the Qorus IDE's test editor, on the nested
+       * below it moved. Measured on the host's test editor, on the nested
        * sub-form of a case: 33 elements jumped down 51px in one frame, on every
        * cold load.
        *
@@ -5664,7 +5664,7 @@ const FormEngineImpl = ({
                           stickyHeader={stickyBoxHeaders}
                           stickyHeaderOffset={stickyBoxHeaders ? boxStickyOffset : undefined}
                           // A box whose own header stays put still lets what is inside it pin: a card's
-                          // heading, or a host editor's own band (the IDE's open test case).
+                          // heading, or a host editor's own band (the host's open test case).
                           $letPin={!stickyBoxHeaders}
                           collapseButtonProps={{ flat: true, minimal: true, size: 'small' }}
                           collapsible

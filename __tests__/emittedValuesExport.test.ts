@@ -1,6 +1,6 @@
 // Copyright 2026 Qore Technologies, s.r.o.
 // What a debounced field has reported and not yet heard back is public: a host's own field tracks its reports
-// as reqraft's own fields do (the Qorus IDE's rich text, which lost what was typed to the echo of a report).
+// as reqraft's own fields do (the host's rich text, which lost what was typed to the echo of a report).
 // Imported from the package root, as a host imports it - a deep import into `dist/` is a dependency on the
 // file layout, not on the API.
 import { act, renderHook } from '@testing-library/react';
@@ -9,7 +9,7 @@ import { EmittedValues, TEmittedValuesEquals, useEmittedValues } from '../src';
 
 const document = (text: string) => [{ type: 'paragraph', children: [{ text }] }];
 
-/** As the IDE's rich text reads values: '', undefined, null and an empty document are one empty value. */
+/** As the host's rich text reads values: '', undefined, null and an empty document are one empty value. */
 const sameText: TEmittedValuesEquals<unknown> = (a, b) => {
   const text = (value: unknown) =>
     Array.isArray(value) ?

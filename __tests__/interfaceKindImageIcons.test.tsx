@@ -1,6 +1,6 @@
 // Copyright 2026 Qore Technologies, s.r.o.
 // The support surfaces draw an interface kind with an image when the host gives
-// one (the IDE's green Qog), with the kind's font icon while it loads and instead
+// one (the host's green Qog), with the kind's font icon while it loads and instead
 // of it when it fails.
 import { ReqoreUIProvider } from '@qoretechnologies/reqore';
 import { act, render } from '@testing-library/react';

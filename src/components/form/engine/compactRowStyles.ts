@@ -112,7 +112,7 @@ export const PANEL_LEFT_CSS = `calc(${LABEL_COL} + ${COMPACT_ROW_PAD_X + COMPACT
 
 // Glass sticky header: override `.reqore-panel-title` (the surface ReqorePanel
 // gives its sticky header) with a translucent theme tint + a moderate blur, the
-// way the IDE's DashboardModule overrides its own header. `translateZ(0)`
+// way the host's DashboardModule overrides its own header. `translateZ(0)`
 // promotes the header to its own GPU layer, which stops the backdrop-filter
 // repaint flicker on scroll. `$headerBg` is a pre-mixed translucent color so
 // content blurs softly through.
@@ -161,7 +161,7 @@ export const StyledCompactPanel = styled(ReqorePanel)<{
         }
       `
     : $letPin ?
-      /* With no pins of its own the form still lets a host editor's own band pin (the IDE's open test case pins
+      /* With no pins of its own the form still lets a host editor's own band pin (the host's open test case pins
          one in the Cases field), so the wrapper is no scrollport either way; \`clip\` keeps the horizontal guard
          the \`hidden\` gave. */
       css`
@@ -370,7 +370,7 @@ export const StyledStatusBox = styled(ReqorePanel)<{
   $calm?: boolean;
   /**
    * The box's own header does not pin, but what is inside it may: an open card's heading, or a host editor's own
-   * band (the IDE's open test case). Reqore clips the wrapper of a panel whose header does not pin, and a clipping
+   * band (the host's open test case). Reqore clips the wrapper of a panel whose header does not pin, and a clipping
    * box is the scrollport a sticky element inside it pins to, so the wrapper stays unclipped vertically; `clip`
    * keeps the horizontal guard the `hidden` gave. Nothing in a box reaches past its corners for the clip to cut.
    */

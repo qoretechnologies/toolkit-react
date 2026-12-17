@@ -5,7 +5,7 @@
  * consumer that mounted reported "loading" for at least one async turn even
  * when the response was sitting in the query cache. `FormEngine` renders its
  * `options-loading-skeleton` whenever any of its sources says that, so every
- * form appearing on an IDE page flashed a skeleton whether or not anything was
+ * form appearing on a host's page flashed a skeleton whether or not anything was
  * actually being fetched.
  *
  * Measured in the live IDE on a fully warm SECOND visit to one alert-rule page:

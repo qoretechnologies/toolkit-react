@@ -34,7 +34,7 @@ export const MARKDOWN_TEMPLATES = {
   ],
 } as IReqoreFormTemplates;
 
-/** A host that draws markdown, as the IDE does: its renderer on the context (`MarkdownRendererContext`). */
+/** A host that draws markdown, as a host does: its renderer on the context (`MarkdownRendererContext`). */
 export const withHostMarkdown = (Story: () => JSX.Element) => (
   <MarkdownRendererContext.Provider value={defaultMarkdownRenderer}>
     <Story />

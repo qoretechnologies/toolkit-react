@@ -20,11 +20,11 @@ export * from './fields/object/Object';
 export * from './fields/radio-group/RadioGroup';
 export * from './fields/rich-text/RichText';
 // What a debounced field has reported and not yet heard back, so the echo of a report is not taken for a
-// change: a host's own field (the Qorus IDE's rich text) tracks its reports as reqraft's own fields do.
+// change: a host's own field (the host's rich text) tracks its reports as reqraft's own fields do.
 export { EmittedValues, useEmittedValues } from './fields/emittedValues';
 export type { TEmittedValuesEquals } from './fields/emittedValues';
 // The edit a debounced field has not reported yet, kept for whoever closes its editor: a read-first row's Done
-// sends it, Cancel and Escape drop it. A host's own field (the Qorus IDE's rich text) takes part as reqraft's do.
+// sends it, Cancel and Escape drop it. A host's own field (the host's rich text) takes part as reqraft's do.
 // A host that submits a form makes a scope around it and flushes it before it reads the value
 // (`usePendingEdits`, `PendingEditsContext`, `flushPendingEdits`), so no field loses its last edit to a submit.
 export {

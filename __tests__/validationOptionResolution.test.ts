@@ -5,7 +5,7 @@
  * Moved from qorus-ide, which owned `getUnresolvedRequiredOptions` and its own
  * copy of the validator until the two were consolidated into this file's
  * subject. The last two of these tests are the regression that forced the
- * consolidation: they were written against the IDE's copy on the same day the
+ * consolidation: they were written against the host's copy on the same day the
  * identical defect was fixed in this one, and neither suite could see the
  * other.
  */

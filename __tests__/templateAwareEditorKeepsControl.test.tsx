@@ -6,7 +6,7 @@
  * already turns a reference into a chip as the author types, that is not merely
  * redundant: it swaps a typable control for a pick-only one.
  *
- * Reported on a Qorus test assertion's `Value`. The IDE's own `auto.tsx`
+ * Reported on a Qorus test assertion's `Value`. The host's own `auto.tsx`
  * renders that field (`test-reference`) as template rich text — type freely,
  * references become chips — and a Qog action option gets exactly that. The same
  * field reached through this form engine offered a dropdown and no way to type.
@@ -27,7 +27,7 @@ const TEMPLATES = {
   ],
 };
 
-/** Stands in for the host's own editor (the IDE's `TestReferenceField`). */
+/** Stands in for the host's own editor (a `TestReferenceField`). */
 const HostEditor = (props: any) => (
   <div data-testid='host-editor' data-allow-templates={String(!!props.allowTemplates)} />
 );

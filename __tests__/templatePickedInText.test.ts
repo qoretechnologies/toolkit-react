@@ -8,7 +8,7 @@ import type { ISlateElement } from '../src/components/smartEditor/types';
 import { getTemplateTagStyle } from '../src/helpers/templates';
 
 /**
- * Seen in the IDE's Qonsole › Sheet Contract Review › Added Whole Number With Text Around A Field: in a value's
+ * Seen in a host's sheet contract review, on a whole number with text around a field: in a value's
  * text, `@` typed opens the list of the fields and templates, and Enter picks one - but the `@`
  * stayed in front of the chip, and on the Expression tab the chip was gray where the Value tab drew it blue.
  */
@@ -62,7 +62,7 @@ describe('a template picked from the list typing opens in a text', () => {
     expect(pick('a@b.com @po')).toEqual({ text: 'a@b.com ', chips: ['$record:{pos}'] });
   });
 
-  /* The IDE's Sheet Contract Review: `SUP-` typed, the text clicked and a field picked from the picker that opened
+  /* The host's Sheet Contract Review: `SUP-` typed, the text clicked and a field picked from the picker that opened
      at the caret read as the chip alone - "SUP-" was deleted, as if it were what the pick was asked for by. Only a
      reference being written (a `$` or an `@` and what follows it) is what a pick takes the place of. */
   it.each([

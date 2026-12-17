@@ -222,7 +222,7 @@ round-trips a full `IDataSchemaDefinition`.
       tested via stories here.)
 - [x] 2026-06-11 follow-ups: now 8/8 plays (Sandboxed +
       WithValidationBanner via FIELD_STACK phase 3; ReadOnly zero-inputs
-      play restored); the IDE's 3 schemaDefinition jest suites ported to
+      play restored); the host's 3 schemaDefinition jest suites ported to
       `__tests__/schemaDefinition/` (~37 tests) — the "no separate jest
       file" note above is superseded.
 - [ ] **STOP — user verifies in browser** before commit

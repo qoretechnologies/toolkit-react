@@ -228,7 +228,7 @@ export const SplitSend: Story = {
  * - `toolbarStart` — after `+` on the left
  * - `footerActions` — after `toolbarStart`
  * - `rightActions` — just left of Send
- * - `aboveInput` — on top of the editor, inside the bar (Qonsole's reference chips)
+ * - `aboveInput` — on top of the editor, inside the bar (an assistant's reference chips)
  * - `belowInput` — under the whole bar
  */
 const slotTag = (name: string) => <ReqoreTag label={name} size='small' intent='info' />;

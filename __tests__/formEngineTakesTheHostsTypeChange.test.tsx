@@ -16,7 +16,7 @@ const fetchContext = emptyFetchContext();
 /**
  * A type the host changes is taken, even where the value the field holds stays the same.
  *
- * The Qorus IDE's sheet review: an added field is a whole number holding the record's field `pos`, and is then
+ * The host's sheet review: an added field is a whole number holding the record's field `pos`, and is then
  * made true or false. The host hands down the same `pos`, now typed `bool`. Since 9cd612cc the form recognises
  * its own report coming back by its values only, so it took that for its own report and kept the field an
  * `int`: opened, the field showed `pos` as text on its Value tab, where a true or false field showed the field it
@@ -118,7 +118,7 @@ describe('what the host changed beside a value, as the form takes it in', () => 
   });
 
   it('keeps its own type where the host writes the type it always writes', () => {
-    // a host that stores what an `int` field reports as a `string`, as the Qorus IDE's editors do
+    // a host that stores what an `int` field reports as a `string`, as the host's editors do
     const same = takeHostsAttributes(
       { value: { type: 'string', value: POS } } as never,
       ours as never,

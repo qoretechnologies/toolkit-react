@@ -245,7 +245,7 @@ export const Json: Story = {
     docs: {
       description: {
         story:
-          'With `textEditing` on, as only a host that also has a guided editor of the same source does (the IDE\'s schema builders): Renders the Object field with a JSON string value. Switching to Text mode, editing the JSON and clicking Save fires onChange with the new JSON serialization, and the rows of the Editor tab show the new value.',
+          'With `textEditing` on, as only a host that also has a guided editor of the same source does (the host\'s schema builders): Renders the Object field with a JSON string value. Switching to Text mode, editing the JSON and clicking Save fires onChange with the new JSON serialization, and the rows of the Editor tab show the new value.',
       },
     },
   },
@@ -305,7 +305,7 @@ export const Yaml: Story = {
     docs: {
       description: {
         story:
-          'With `textEditing` on, as only a host that also has a guided editor of the same source does (the IDE\'s schema builders): Renders the Object field with a YAML string value. Switching to Text mode, editing the YAML and clicking Save fires onChange with the new YAML serialization.',
+          'With `textEditing` on, as only a host that also has a guided editor of the same source does (the host\'s schema builders): Renders the Object field with a YAML string value. Switching to Text mode, editing the YAML and clicking Save fires onChange with the new YAML serialization.',
       },
     },
   },
@@ -352,7 +352,7 @@ export const YamlToJson: Story = {
     docs: {
       description: {
         story:
-          'With `textEditing` on, as only a host that also has a guided editor of the same source does (the IDE\'s schema builders): Renders the Object field with a YAML input value and JSON output — editing the YAML in Text mode and saving fires onChange with the equivalent JSON string.',
+          'With `textEditing` on, as only a host that also has a guided editor of the same source does (the host\'s schema builders): Renders the Object field with a YAML input value and JSON output — editing the YAML in Text mode and saving fires onChange with the equivalent JSON string.',
       },
     },
   },
@@ -399,7 +399,7 @@ export const NativeToYaml: Story = {
     docs: {
       description: {
         story:
-          'With `textEditing` on, as only a host that also has a guided editor of the same source does (the IDE\'s schema builders): Renders the Object field with a native object value and YAML output — editing in Text mode and saving fires onChange with the YAML serialization.',
+          'With `textEditing` on, as only a host that also has a guided editor of the same source does (the host\'s schema builders): Renders the Object field with a native object value and YAML output — editing in Text mode and saving fires onChange with the YAML serialization.',
       },
     },
   },

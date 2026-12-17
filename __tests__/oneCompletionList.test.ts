@@ -42,7 +42,7 @@ const openingTags = (text: string, name: string): string[] => {
 /** The template control: a Reqore dropdown whose popover is the template picker, and lists no items of its own. */
 const TEMPLATE_BROWSER = 'components/form/fields/template/TemplateBrowser.tsx';
 
-/** The editor that passes a caller's `tags` on, for a host that is not a template list (Qonsole's input). */
+/** The editor that passes a caller's `tags` on, for a host that is not a template list (an assistant's chat input). */
 const TAGS_PASSED_THROUGH = new Set(['components/smartEditor/SmartEditor.tsx']);
 
 /**

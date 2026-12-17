@@ -4,7 +4,7 @@
  * the status box it sits in. A row inside a pinned card is revealed clear of the card's heading too.
  *
  * The story gate is `Form/Engine/Sticky Headers · A Long Card Keeps Its Heading While Its Body Is Read` (the
- * Qorus IDE's Cases card lost its pinned heading when it became a read-first card).
+ * host's Cases card lost its pinned heading when it became a read-first card).
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import {

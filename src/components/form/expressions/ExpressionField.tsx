@@ -103,7 +103,7 @@ export interface IExpressionFieldProps {
    * SEAM (reqraft): the builder's `extraActions` slot, forwarded. Hosts mount
    * this shell, not the builder, so a seam that stops at the builder is
    * unreachable from the component they actually use — which is how the
-   * IDE's AI-assist button vanished the moment it adopted the shell. Same
+   * host's AI-assist button vanished the moment it adopted the shell. Same
    * contract as `IExpressionBuilderProps['extraActions']`: a panel-action
    * array, or a factory that receives each card's `selectedExpression` and
    * `value`.

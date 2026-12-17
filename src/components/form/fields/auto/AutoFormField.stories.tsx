@@ -1,7 +1,7 @@
 // Stories for the ported AutoFormField (FIELD_STACK_REPORT batch).
 // Two groups:
 // 1. The reqraft behavioral stories from the original field-migration batch
-//    (Empty…ViaFormEngine) — kept, adapted to the IDE's 4-arg
+//    (Empty…ViaFormEngine) — kept, adapted to the host's 4-arg
 //    `onChange(name, value, type, canBeNull)` API.
 // 2. Ported from qorus-ide `src/stories/Fields/Auto.stories.tsx` — offline
 //    (templates fixture instead of `useTemplates`, no `InterfacesProvider`).
@@ -226,7 +226,7 @@ export const ConcreteString: Story = {
   },
   async play({ canvasElement, args }) {
     const canvas = within(canvasElement);
-    // string renders the IDE's LongString field — a textarea. The verbatim
+    // string renders the host's LongString field — a textarea. The verbatim
     // dispatcher also spreads `rest` onto its wrapper control group, so the
     // aria-label lands twice — narrow to the textarea.
     const input = await waitFor(
@@ -930,7 +930,7 @@ const HOST_EDITOR_PAUSE = 1000;
 const STORE_EMPTY_AS_UNDEFINED = 'story-store-empty-as-undefined';
 
 /**
- * A host editor as the Qorus IDE's rich text is one (`componentOverrides`): it keeps what is typed, reports it
+ * A host editor as the host's rich text is one (`componentOverrides`): it keeps what is typed, reports it
  * after a pause, and takes any value it is handed that differs from what it holds for a change from outside,
  * putting it in place of what it holds.
  */
@@ -995,7 +995,7 @@ export const HostEditorKeepsWhatIsTypedWhenItsReportComesBack: Story = {
     docs: {
       description: {
         story:
-          'Renders a field drawn by a host editor (`componentOverrides`) that, as the Qorus IDE\'s rich text does, keeps what is typed, reports it after a pause and takes any other value it is handed for a change from outside. The field is emptied - it reports "" - and the form, as a form engine does once it has stored it, hands the empty value back again as undefined, after a 1 is typed and before it is reported. The 1 stays and is then reported: the field hands a host editor its own report back as it reported it, so an empty value stored a second way is no change. It was taken for one, and the 1 was wiped (the IDE\'s test-case Value, under load).',
+          'Renders a field drawn by a host editor (`componentOverrides`) that, as the host\'s rich text does, keeps what is typed, reports it after a pause and takes any other value it is handed for a change from outside. The field is emptied - it reports "" - and the form, as a form engine does once it has stored it, hands the empty value back again as undefined, after a 1 is typed and before it is reported. The 1 stays and is then reported: the field hands a host editor its own report back as it reported it, so an empty value stored a second way is no change. It was taken for one, and the 1 was wiped (the host\'s test-case Value, under load).',
       },
     },
   },

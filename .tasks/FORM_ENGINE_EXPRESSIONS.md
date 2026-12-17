@@ -117,7 +117,7 @@ server decision — held behind `useRenderExpression`, does not block.
       with AND/OR separators + Add condition + per-condition remove; per-
       level `main:darken:${level}` tint. Picker always keeps the selected
       expression even when its return type doesn't match the filter.
-- [x] Stories rewritten to mirror the IDE's expression stories using the
+- [x] Stories rewritten to mirror the host's expression stories using the
       **`.expression` count** convention + the `.expression-and/or`
       interaction (1→2→3). 11/11 play tests pass; verified visually vs `:6009`.
 - [x] **Live story** (`ExpressionField › Live`, `tags: ['!test']`,
@@ -161,7 +161,7 @@ server decision — held behind `useRenderExpression`, does not block.
       as flat siblings), each operand column `flex: 1 1 200px` (nested
       expressions `1 1 100%`), field now `fluid` (fills its column). Result:
       operands fill the row evenly with roomy fields, operator words centered
-      in the gap — matches the IDE's refinement. eslint clean, 12/12 play
+      in the gap — matches the host's refinement. eslint clean, 12/12 play
       tests, full suite 188/189.
 
 ### Phase 4 — Explain + validation + polish — DONE pending verify

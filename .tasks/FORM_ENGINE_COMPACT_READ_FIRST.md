@@ -207,7 +207,7 @@ and `FormEngine.stories.tsx`. **Not committed** (awaiting user go-ahead).
 
 **Layout rework (v2) — after visual review vs the IDE.** The first cut reused the classic
 `ReqoreCollection` card-per-field layout (`flat:false` + darkened `customTheme`), which looked heavy and
-unlike the IDE's restyled rows. Reworked to a **dedicated compact render path** (`renderCompact` /
+unlike the host's restyled rows. Reworked to a **dedicated compact render path** (`renderCompact` /
 `renderCompactRow`, early-return before the collection): **flat two-column rows** (label | value | action,
 thin dividers) inside collapsible `ReqorePanel` groups with `✓ all set` / `⚠ N to resolve` badges, the
 completion meter, invalid message, and the more-options adder. Styling via theme-aware `styled-components`.
@@ -216,7 +216,7 @@ pass in `test-storybook`. Still **engine-only** — the hero strip / chips / too
 (Phase 3).
 
 **Polish + "Minimal" decision items (v3).** After visual review against the IDE:
-- **Completion bar** → replaced `ReqoreProgress` with the IDE's inline `label | track | %` strip
+- **Completion bar** → replaced `ReqoreProgress` with the host's inline `label | track | %` strip
   (`StyledCompletion*`).
 - **Group display** → engine gained a `groups?: Record<string, IFormEngineGroup>` prop (label/icon/subtitle/
   sort), keyed by the raw `group` key. `getOptionGroup` now returns the raw key; new `getOptionGroupLabel`
@@ -230,9 +230,9 @@ pass in `test-storybook`. Still **engine-only** — the hero strip / chips / too
   `precheck` green (**jest 182/182**), **29/29** `test-storybook` (incl. the toolbar test).
 
 **"Full" toolbar (v4) — the IDE "Fields" dropdown.** Consolidated the toolbar into a `ReqoreDropdown`
-matching the IDE's Fields menu (edit-mode only): **Required only** toggle, **Select all** (`handleAddAllOptional`),
+matching the host's Fields menu (edit-mode only): **Required only** toggle, **Select all** (`handleAddAllOptional`),
 **Default fields** (`handleResetToDefaultFields` — drop user-added optionals, keep required/preselected/
-loaded values, clear the filter; mirrors the IDE's `handleResetToDefault`), and a searchable add-optional
+loaded values, clear the filter; mirrors the host's `handleResetToDefault`), and a searchable add-optional
 list (the standalone bottom adder was removed). Row search box kept. New play test `CompactFieldsMenu`
 (Select-all adds an optional → Default-fields removes it); `CompactRequiredOnlyAndSearch` updated to toggle
 via the dropdown. Verified: `precheck` green (**jest 182/182**), **30/30** `test-storybook`.

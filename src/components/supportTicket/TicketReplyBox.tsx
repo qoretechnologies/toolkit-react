@@ -12,7 +12,7 @@ import { fileToAttachment as defaultFileToAttachment } from './fileToAttachment'
 import { IAttachmentUpload } from './meta';
 
 /**
- * A ticket reply is not a hand-off to Qonsole, so it does not wear Qonsole's look: no purple
+ * A ticket reply is not a hand-off to Qonsole, so it does not wear an assistant's look: no purple
  * bar, no purple send (a purple button means "this hands the
  * work to Qonsole / AI" and nothing else). The bar keeps the composer's shape with the theme's
  * own neutral edge (its `main`, a step lighter — how Reqore draws its dividers), and sending
@@ -58,16 +58,16 @@ export interface ITicketReplyBoxProps {
   /** Staff surface: split the send button so it also offers "Add internal note"
    *  (customer composers omit it and just send a reply). */
   allowInternalNote?: boolean;
-  /** Extra attach-menu entries beyond "Upload files" — e.g. the IDE's screenshot /
+  /** Extra attach-menu entries beyond "Upload files" — e.g. the host's screenshot /
    *  region capture. Receives the composer's `addFiles`. With any entry the attach
    *  control becomes a dropdown; otherwise it's a plain button. */
   attachMenuItems?: (addFiles: (files: File[]) => void) => TAttachMenuItems;
-  /** Extra footer controls left of the send button — e.g. the IDE's
+  /** Extra footer controls left of the send button — e.g. the host's
    *  reference-interfaces toggle. */
   footerActions?: ReactNode;
   /** Rendered on top of the editor, inside the bar — e.g. reference chips. */
   aboveInput?: ReactNode;
-  /** Rendered below the editor — e.g. the IDE's interface-reference picker. */
+  /** Rendered below the editor — e.g. the host's interface-reference picker. */
   belowInput?: ReactNode;
   /** Editor flavour. Helpdesk uses the rich, Qonsole-style editor by default; pass
    *  `plain` for a simple textarea (e.g. deterministic play tests). */

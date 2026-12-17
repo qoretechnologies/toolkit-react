@@ -187,7 +187,7 @@ manually; codifying them is the point of this task.
 Reviewer: "the design could be improved … so that it matches the IDE more
 (eg the screenshot)".
 
-**The IDE's design tokens (confirmed — `qorus-ide/src/constants/util.ts`
+**The host's design tokens (confirmed — `qorus-ide/src/constants/util.ts`
 `defaultReqoreTheme`, applied app-wide via `ReqoreUIProvider` in
 `src/index.tsx`):**
 - `main: '#121212'` (app surface)
@@ -199,10 +199,10 @@ Reviewer: "the design could be improved … so that it matches the IDE more
 
 **The mismatch:** our `styling.ts` **hardcodes** its own surfaces instead
 of inheriting the ambient theme:
-- `SMART_EDITOR_POPOVER_CUSTOM_THEME.main = '#1a1a1a'` (vs the IDE's
+- `SMART_EDITOR_POPOVER_CUSTOM_THEME.main = '#1a1a1a'` (vs the host's
   `#121212`)
 - gradient `#160437` etc.
-- focused row / chips use generic `info` (blue) — the IDE's brand accent is
+- focused row / chips use generic `info` (blue) — the host's brand accent is
   **QorusPurple `#762f7e` (custom1)**, which is why our blue-accented
   dropdown reads as "not quite the IDE".
 
@@ -237,8 +237,8 @@ reqraft to one consumer). Instead:
   against the screenshot and nudge spacing.
 
 **Why we can do this without reviewer back-and-forth:** the design target is
-the IDE's own published theme tokens (`defaultReqoreTheme`) — not a
-subjective choice. "Match the IDE" = "inherit the IDE's theme + use its
+the host's own published theme tokens (`defaultReqoreTheme`) — not a
+subjective choice. "Match the IDE" = "inherit the host's theme + use its
 intent palette", which is objectively defined in `constants/util.ts`. The
 only subjective polish (exact padding/row height) we tune against the
 screenshot.

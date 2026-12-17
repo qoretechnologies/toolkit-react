@@ -88,7 +88,7 @@ describe('the type the form hands the expression editor', () => {
   });
 
   it('is the schema type in COMPACT mode too', async () => {
-    /* The read-first rows are what the IDE's assertion drawer renders, and they
+    /* The read-first rows are what the host's assertion drawer renders, and they
        resolve their own type rather than going through
        `getOptionFieldStorageType`. Testing only the default layout said the
        decision was right while the compact row kept handing the field `hash` —

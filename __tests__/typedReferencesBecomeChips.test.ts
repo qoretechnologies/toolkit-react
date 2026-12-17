@@ -1,6 +1,6 @@
 // Copyright 2026 Qore Technologies, s.r.o.
 // A reference typed out in full is drawn as its chip once it has been typed, as one picked from the completion list
-// is: the Qorus IDE's test case typed `@create + 1` as its expected value, and `@create` stayed text.
+// is: the host's test case typed `@create + 1` as its expected value, and `@create` stayed text.
 import { describe, expect, it } from 'vitest';
 import { dpqlSlateConverter } from '../src/components/dpqlEditor/dpqlHelpers';
 import { rechipTypedReferences } from '../src/components/smartEditor/typedReferences';

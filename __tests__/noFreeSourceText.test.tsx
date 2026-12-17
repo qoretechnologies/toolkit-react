@@ -4,7 +4,7 @@
  * in. A hash or a list with no schema is edited as rows - a name and a typed value
  * each, or a value each for a list, a record or a list in a value being rows of its own - and Reqraft
  * offers no "Text" tab to write it as source. The one exception
- * is a host editing a source it also has a guided editor of the same thing for (the IDE's DB and API schema
+ * is a host editing a source it also has a guided editor of the same thing for (the host's DB and API schema
  * builders), which turns the text route on itself (`textEditing`); Reqraft never does.
  */
 import { ReqoreUIProvider } from '@qoretechnologies/reqore';

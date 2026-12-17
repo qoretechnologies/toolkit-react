@@ -1,6 +1,6 @@
 import { useFormValueLabel } from '../../engine/valueLabel';
 // Ported verbatim from qorus-ide `src/components/Field/arrayAuto.tsx`
-// (FIELD_STACK_REPORT batch) — the panel-per-item list editor the IDE's auto
+// (FIELD_STACK_REPORT batch) — the panel-per-item list editor the host's auto
 // field renders for typed lists (each item is a full
 // `TemplateField component={auto}` with templates and expressions).
 //
@@ -8,7 +8,7 @@ import { useFormValueLabel } from '../../engine/valueLabel';
 // (tags + renderItem seam), which `Field.tsx` — reqraft's dispatcher — keeps
 // using. The ported auto field uses THIS one, matching the IDE 1:1.
 //
-// Seams: `IField`/`IFieldChange` types folded in locally; the IDE's debug
+// Seams: `IField`/`IFieldChange` types folded in locally; the host's debug
 // `console.log`s removed; `StyledPairField` return-type annotation dropped.
 import {
   ReqoreButton,

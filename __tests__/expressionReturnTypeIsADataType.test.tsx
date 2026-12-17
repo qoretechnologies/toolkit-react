@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
  * and nothing returns one, so no expression could be chosen. The saved draft
  * then carried `"type": "test-reference"` on the expression itself.
  *
- * `test-reference` is the IDE's rich-text reference editor: a statement about
+ * `test-reference` is the host's rich-text reference editor: a statement about
  * how a value is EDITED. `TemplateField` picks its editor with
  * `ui_type || type`, which is right for rendering, and the same value was being
  * handed to the expression builder as the type an expression must RETURN.

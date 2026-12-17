@@ -14,7 +14,7 @@ const fetchContext = emptyFetchContext();
  *
  * A click on a row was a toggle that read its direction from the latest state. The first-required scan opens its
  * row with an update of its own; a click on that row, still drawn closed, landed on top of it and closed the row
- * the user had just opened, in the same task (the Qorus IDE's Schema "Draft Is Saved", whose read-first form
+ * the user had just opened, in the same task (the host's Schema "Draft Is Saved", whose read-first form
  * turns the first-required step on). Now a click on a row drawn closed opens it whatever update is pending, and
  * Done, Cancel and the label close it.
  */

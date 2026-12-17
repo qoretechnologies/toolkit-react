@@ -3,7 +3,7 @@
  * An open field's card pins its header while its long body is read.
  *
  * A card is the shape a complex field opens into: a heading (the field's name, its badges and its actions) over an
- * editor as tall as what it holds. The IDE's test Cases field is one, with a case list a few screens long. Scrolled
+ * editor as tall as what it holds. The host's test Cases field is one, with a case list a few screens long. Scrolled
  * into it, the heading had left the screen, and with it the name of what the reader was looking at and its actions.
  *
  * The rule is the one every pinned heading in the Qore apps follows (Reqore's
@@ -28,7 +28,7 @@ export const CARD_HEADER_TALL_SCREENS = 1.5;
 /**
  * Where a pinned card header is drawn, in the card's own stacking context (the card isolates itself while it pins):
  * above every pinned caption a host's editor draws in the card's body, so the body scrolls under its heading. The
- * IDE's case diagram pins its lane headings at 31 and its case band at 40. Isolated, the number reaches nothing
+ * host's case diagram pins its lane headings at 31 and its case band at 40. Isolated, the number reaches nothing
  * outside the card, which stays under the form's toolbar and box headers.
  */
 export const CARD_HEADER_PIN_Z_INDEX = 50;

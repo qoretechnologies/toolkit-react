@@ -1454,7 +1454,7 @@ export const CompactRowReleasesItsOpeningFloor: Story = {
 // language" — and the form used to ask it as two unrelated rows one above the
 // other. `absorb_fields` lets the editor take the language into its own
 // container so the pair reads as the single element it is.
-/** A language to write code in, with its logo, as the IDE gives each language choice. */
+/** A language to write code in, with its logo, as a host gives each language choice. */
 const LANGUAGE_CHOICE_OPTIONS = {
   language: {
     type: 'string',
@@ -1823,7 +1823,7 @@ export const CompactRowAbsorbsLanguage: Story = {
     componentOverrides: { 'code-editor': CodeEditorStandinNoSyntax },
     value: {
       language: { type: 'string', value: 'qore' },
-      // real Qore, as the IDE holds it
+      // real Qore, as a host holds it
       source: {
         type: 'string',
         value:
@@ -4946,7 +4946,7 @@ export const CompactReadOnlyValues: Story = {
       behaviour: { icon: 'FlashlightLine', sort: 1 },
     },
     readOnly: true,
-    // the host's code editor, as the IDE gives Monaco: it draws code read-only too
+    // the host's code editor, as a host gives Monaco: it draws code read-only too
     componentOverrides: { 'code-editor': CodeEditorStandinNoSyntax },
   },
   play: async () => {
@@ -9212,7 +9212,7 @@ export const CompactAutoFocusPickOneFirstQuestion: Story = {
 
 /**
  * A host editor that cannot draw its control on the first frame — it resolves
- * its catalogue first, the way the IDE's connection and interface selectors do.
+ * its catalogue first, the way the host's connection and interface selectors do.
  * The row the engine opens is empty for the first commits, and the control is
  * the LAST thing to arrive.
  */
@@ -9230,7 +9230,7 @@ const LateMountingEditor = () => {
 const CompactLateEditorSchema = {
   connection: {
     type: 'string',
-    // A host `ui_type`: the editor is injected, exactly as the IDE injects its
+    // A host `ui_type`: the editor is injected, exactly as a host injects its
     // connection and interface selectors.
     ui_type: 'late-editor',
     display_name: 'Connection',
@@ -9276,9 +9276,9 @@ export const CompactAutoFocusLateMountingEditor: Story = {
   },
 };
 
-// A required field that arrives with the schema, the Qorus IDE's pipeline processor: the processor is chosen, and
+// A required field that arrives with the schema, the host's pipeline processor: the processor is chosen, and
 // the schema that arrives after the form mounts makes its field mappings required. The host waits behind the
-// skeleton and hands the value through `fixOptions`, as the IDE's read-first options form does.
+// skeleton and hands the value through `fixOptions`, as the host's read-first options form does.
 const ArrivingProcessorSchema: IOptionsSchema = {
   processor: {
     type: 'string',
@@ -11547,7 +11547,7 @@ export const AValueThatMentionsATemplateReadsAsOne: Story = {
         type: 'string',
         display_name: 'Skip when',
         // help in the author's words: what the option does and how to fill it in, never its grammar (the
-        // Qorus IDE's CaseDrawer gets the same words)
+        // host's CaseDrawer gets the same words)
         short_desc: 'Skip this case when the condition holds',
         desc: 'Choose a value this case captures and what it must be. When that holds, the whole case (its setup, checks and clean-up) is skipped instead of run. Leave it empty to always run the case.',
         supports_templates: true,
@@ -12043,7 +12043,7 @@ export const CompactTextRowOpensItsTextBox: Story = {
 };
 
 /**
- * A select's choices in groups, as the IDE's assertion-kind picker lists its kinds: the most used first, then by what
+ * A select's choices in groups, as the host's assertion-kind picker lists its kinds: the most used first, then by what
  * is checked, and the whole-run checks last and folded. The field says how its groups are drawn
  * (`allowed_values_groups`: a place and a fold each), each value which groups it is in (`groups`), and a search finds a
  * value inside a folded group: the group opens while the search runs.
@@ -13655,7 +13655,7 @@ export const ValueToExpressionAndVisual: Story = {
     await waitFor(() => expect(pickerLabels()).toEqual(expect.arrayContaining(['pos', 'bezeichnung'])));
     await userEvent.keyboard('{Escape}');
     /* Listed on keyboard focus too, and put away by Escape alone, with reqore 0.78.5 (#708): checked where
-       that reqore is used, in its own tests and the Qorus IDE's review stories. */
+       that reqore is used, in its own tests and the host's review stories. */
     await chooseTab(optionRow('quantity'), 'visual');
     await waitFor(() => expect(optionRow('quantity').querySelector('.expression')).toBeTruthy());
   },
@@ -15836,7 +15836,7 @@ export const AHostEditorOpensAsTheCard: Story = {
     docs: {
       description: {
         story:
-          "Renders a form whose host edits a sheet contract with an editor of its own and names it among the editors that open in the card (`cardEditorTypes`). Clicked, the row opens its editor in the card below it, the full width of the form, not in the row's value column (the Qorus IDE's sheet contract opened in the row, about 240px wide).",
+          "Renders a form whose host edits a sheet contract with an editor of its own and names it among the editors that open in the card (`cardEditorTypes`). Clicked, the row opens its editor in the card below it, the full width of the form, not in the row's value column (the host's sheet contract opened in the row, about 240px wide).",
       },
     },
   },
@@ -16755,10 +16755,10 @@ export const ARowStacksOnAPhone: Story = {
   },
 };
 
-/* A click on a row while the form is opening it (the Qorus IDE's Schema "Draft Is Saved"). A read-first
+/* A click on a row while the form is opening it (the host's Schema "Draft Is Saved"). A read-first
    form with `autoFocusFirstRequired` opens its first row that needs an answer with an update of its own. A click on
    that row, still drawn closed, landed on top of the update: a toggle read its direction from the latest state, and
-   closed the row the user had just opened. On a busy page (the IDE's suite, a slow machine) a user's click lands
+   closed the row the user had just opened. On a busy page (the host's suite, a slow machine) a user's click lands
    just there, between the form's update and its next drawing. */
 
 const DRAWN_CLOSED_OPTIONS = {
@@ -16790,7 +16790,7 @@ export const AClickOnARowAsTheFormOpensItKeepsItOpen: Story = {
     docs: {
       description: {
         story:
-          'Renders a read-first form opened from a button, whose first row, Display name, needs an answer (`autoFocusFirstRequired`). Coming into the form from the keyboard opens that row, with an update of the form\'s own; in the same moment, before the form is drawn again, Display name - still drawn closed - is clicked, as a user on a busy page clicks it. The row opens, and stays open with the caret in it. Before, the click closed the row the form had just opened: a click was a toggle that read its direction from the latest state, not from the row it was made on (the Qorus IDE\'s Schema "Draft Is Saved").',
+          'Renders a read-first form opened from a button, whose first row, Display name, needs an answer (`autoFocusFirstRequired`). Coming into the form from the keyboard opens that row, with an update of the form\'s own; in the same moment, before the form is drawn again, Display name - still drawn closed - is clicked, as a user on a busy page clicks it. The row opens, and stays open with the caret in it. Before, the click closed the row the form had just opened: a click was a toggle that read its direction from the latest state, not from the row it was made on (the host\'s Schema "Draft Is Saved").',
       },
     },
   },
@@ -16834,10 +16834,10 @@ export const AClickOnARowAsTheFormOpensItKeepsItOpen: Story = {
 };
 
 /* ------------------------------------------------------------------------------------------------
- * a field whose editor is always open (`alwaysExpandedOptions`, the IDE's test cases)
+ * a field whose editor is always open (`alwaysExpandedOptions`, the host's test cases)
  * ---------------------------------------------------------------------------------------------- */
 
-/** A host's list editor that opens in the card, one line per item: the shape of the IDE's test Cases field. */
+/** A host's list editor that opens in the card, one line per item: the shape of the host's test Cases field. */
 const AlwaysOpenCasesStandin = ({ value }: { value?: string[] }) => (
   <div className='always-open-cases' style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
     {(value ?? []).map((name) => (
@@ -16872,7 +16872,7 @@ export const AFieldThatIsAlwaysOpen: Story = {
     docs: {
       description: {
         story:
-          'A compact form whose Cases list (a host editor drawn in the card) and Note are named in `alwaysExpandedOptions`, and an Owner row that is not. Cases and Note are open from the start and draw no Done (✓), no Clear value (bin) and no Cancel: the editor is the field\'s content. Opening Owner (one row at a time, the default) leaves both open; a click on Note\'s label and Escape in it leave it open with what was typed. Owner keeps its Done. The IDE\'s test Cases field drew the engine\'s bin and ✓ on a list that is the page.',
+          'A compact form whose Cases list (a host editor drawn in the card) and Note are named in `alwaysExpandedOptions`, and an Owner row that is not. Cases and Note are open from the start and draw no Done (✓), no Clear value (bin) and no Cancel: the editor is the field\'s content. Opening Owner (one row at a time, the default) leaves both open; a click on Note\'s label and Escape in it leave it open with what was typed. Owner keeps its Done. The host\'s test Cases field drew the engine\'s bin and ✓ on a list that is the page.',
       },
     },
   },

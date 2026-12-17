@@ -32,7 +32,7 @@ const values: Record<string, IQorusFormField> = (() => {
   return merged;
 })();
 
-// Fill the available width (the IDE form panel context); no artificial cap.
+// Fill the available width (a host's form panel); no artificial cap.
 // Focus uses the richer demo schema (named groups, a one-of required group,
 // complex nested fields) to show full engine parity.
 const focusOptions = getFocusDemoOptions();

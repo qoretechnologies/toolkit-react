@@ -11,7 +11,7 @@ const fetchContext = emptyFetchContext();
  * A required field that arrives with the schema is the row the first-required scan opens, though the form
  * adds it to its value only one render after the schema (the rebuild for a new schema is an effect).
  *
- * The Qorus IDE's pipeline processor form: the value holds the processor, the schema arrives
+ * The host's pipeline processor form: the value holds the processor, the schema arrives
  * after the form mounts and makes a field mapping required; the scan ran on the value as it was before the
  * rebuild, found nothing to open, and was spent - the mappings row stayed closed, its "Field mappings
  * required" panel never shown.
@@ -62,7 +62,7 @@ const Form = ({
 );
 
 /**
- * The Qorus IDE's read-first options form: it waits behind the skeleton until the schema arrives, hands the
+ * The host's read-first options form: it waits behind the skeleton until the schema arrives, hands the
  * value through `fixOptions` (so the value already holds the schema's required fields when the schema reaches
  * the form, a render before the form takes the schema in) and asks for both the row and the caret.
  */

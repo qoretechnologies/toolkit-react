@@ -86,14 +86,14 @@ phases. **No commits until user verifies.**
       Explanation are scoped to **Text mode** (where the DpqlEditor has none).
       ExpressionField play tests updated to assert the builder rendered.
 - [x] **Danger-border fix (done 2026-06-10):** three parts —
-      (1) ported the IDE's `validations` **`'expression'` case** (reads the
+      (1) ported the host's `validations` **`'expression'` case** (reads the
       catalogue from `field.expressions`); (2) `FormEngine.isOptionValid` now
       passes `isFunction` from the field value's `is_expression` (the per-field
       red intent used the base-type check); (3) `ExpressionField` defaults
       `returnType` to `'auto'` so a valid expression card renders `muted` not
       `danger`. Verified: the FormEngine expression field is no longer red.
       eslint clean, jest 267/267, full suite 192/193 (pre-existing flaky only).
-- [x] **Oversized chips/pickers fix (2026-06-10):** root cause — the IDE's
+- [x] **Oversized chips/pickers fix (2026-06-10):** root cause — the host's
       `Select` spreads `{...rest}` into its rendered ReqoreButton/Dropdown/Tag,
       so the builder's verbatim `size='tiny'` reaches ReQore; reqraft's
       `SelectFormField` accepted `size` in its interface but **never forwarded
@@ -103,18 +103,18 @@ phases. **No commits until user verifies.**
       compact, operand rows no longer wrap — density matches the IDE.
       jest 267/267, full suite 192/193 (pre-existing flaky only).
 - Known seam: reqraft's `SelectFormField` still doesn't rest-spread like the
-      IDE's — `flat`/`intent`/`size` are forwarded explicitly; any other
+      host's — `flat`/`intent`/`size` are forwarded explicitly; any other
       pass-through prop the verbatim IDE markup relies on needs the same
       treatment if a gap shows up.
 - [x] **Type-picker parity (2026-06-10):** `AutoFormField` now matches the
-      IDE's AutoField — unresolved type shows **`auto`** as the selected picker
+      host's AutoField — unresolved type shows **`auto`** as the selected picker
       label (not a "Select a type" placeholder; `auto` is not a pickable item
-      so the badge count stays identical to the IDE's 9/14), and the hint is
-      the IDE's orange minimal `ReqoreTag` **"Please select data type"**
+      so the badge count stays identical to the host's 9/14), and the hint is
+      the host's orange minimal `ReqoreTag` **"Please select data type"**
       (was a grey info tag). The 3 AutoFormField story assertions updated.
-- [x] **AI-assist slot (2026-06-10):** the IDE's purple hover button on each
+- [x] **AI-assist slot (2026-06-10):** the host's purple hover button on each
       expression card is `AiAssistanceAction` → `AiButton` (sends the selected
-      expression's context to the IDE's AI chat). It was one of the three
+      expression's context to the host's AI chat). It was one of the three
       deliberate port seams — `AiButton` depends on IDE-only infrastructure
       (AI context, SystemStore, QonsoleStore, Creator-WS) that reqraft doesn't
       have. Added **`extraActions?: IReqorePanelAction[]`** to the ported
@@ -122,7 +122,7 @@ phases. **No commits until user verifies.**
       the IDE renders the AI action) so the IDE injects its AiButton at
       Phase E. jest 267/267, full suite 192/193 (pre-existing flaky only).
 - [x] **`extraActions` upgraded to a factory (2026-06-10):** a static array
-      could not reproduce the IDE's button — the IDE builds
+      could not reproduce the host's button — the IDE builds
       `AiAssistanceAction({ context: selectedExpression })` *inline per card*.
       The seam now also accepts
       `(ctx: { selectedExpression?, value? }) => IReqorePanelAction[]`,

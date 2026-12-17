@@ -44,7 +44,7 @@ export const pictureBesideTheName = (
   return {
     image: undefined,
     /* A plain picture in a square, scaled to fit: logos are not square (Qore 106x128, Python 129x128, Java
-       96x128), and a reqore icon fills its width and clips what is taller, as the IDE's radio field found. */
+       96x128), and a reqore icon fills its width and clips what is taller, as the host's radio field found. */
     labelDetail: (
       <span
         className={`${CHOICE_PICTURE_CLASS} ${CHOICE_PICTURE_CLASS}-${state}`}

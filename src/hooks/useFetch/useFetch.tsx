@@ -56,7 +56,7 @@ export function useFetch<T>({
      response was sitting in the cache — and `FormEngine` renders its
      `options-loading-skeleton` whenever any of its sources says that. So each
      form appearing on a page flashed a skeleton whether or not anything was
-     actually fetched, which is what the repeated skeletons on an IDE page are:
+     actually fetched, which is what the repeated skeletons on a host's page are:
      measured on a fully warm SECOND visit to one page, three skeleton waves
      against two requests, the last wave with no request anywhere near it.
      Seeded from the query cache instead, so a resource already in hand renders

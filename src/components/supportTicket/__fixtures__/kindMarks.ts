@@ -15,7 +15,7 @@ export const STORY_APP_LOGO = `data:image/svg+xml;utf8,${encodeURIComponent(
 /** An image that can never load (malformed data URI). */
 export const STORY_BROKEN_IMAGE = 'data:image/png;base64,not-an-image';
 
-/** The IDE's resolver: a Qog is its green mark (font icon fallback); the rest, font icons. */
+/** The host's resolver: a Qog is its green mark (font icon fallback); the rest, font icons. */
 export const storyKindMark = (kind: string): TInterfaceKindIcon =>
   kind === 'fsm' || kind === 'qog' ?
     { icon: 'FlowChart', image: STORY_QOG_IMAGE }

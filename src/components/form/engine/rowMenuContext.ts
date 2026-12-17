@@ -19,7 +19,7 @@ import {
  * why: *"this row already has a menu, so they reuse it rather than adding a
  * second one beside it."* An EDITOR could not reach that menu, so an editor
  * with affordances of its own had no choice but to draw a second ⋮ inside the
- * value cell. The IDE's template field does exactly that, and the two menus
+ * value cell. The host's template field does exactly that, and the two menus
  * ended up side by side on one control, at slightly different widths.
  *
  * `optionActions` does not solve it: that seam is host configuration, resolved

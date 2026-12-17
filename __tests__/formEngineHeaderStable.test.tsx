@@ -38,7 +38,7 @@ const searchRows = (container: HTMLElement) =>
  * The search row was rendered only when `size(availableOptions) > 1`, and
  * `availableOptions` is keyed off the value — so a form that mounted before its
  * data landed drew a thin header, then added a 38px row when the values turned
- * up. Everything below it moved. Measured on the Qorus IDE's test editor, on
+ * up. Everything below it moved. Measured on the host's test editor, on
  * the nested sub-form of a test case: 33 elements jumped down 51px in one
  * frame, on every cold load.
  *

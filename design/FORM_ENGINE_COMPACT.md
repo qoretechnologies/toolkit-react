@@ -32,7 +32,7 @@ layout (templates, `on_change`, validation, dependents). Nothing about the schem
   "Show less"). Clicking a value chip (or the row itself) opens the full nested editor — the
   preview is read-first, with the tree's expand/collapse summaries owning their own clicks.
   `ReqraftCollapsibleContent` ([`src/components/collapsible/CollapsibleContent.tsx`](../src/components/collapsible/CollapsibleContent.tsx))
-  is a standalone, exported, theme-aware toolkit component (extracted from the IDE's chat-bubble
+  is a standalone, exported, theme-aware toolkit component (extracted from the host's chat-bubble
   `CollapsibleContent` fade-reveal) so the same affordance can be reused elsewhere; the fade colour
   defaults to the Reqore theme surface (overridable via `fadeColor`).
 - **Inline editing for scalars, card for complex fields.** Clicking a row mounts the real field
@@ -46,7 +46,7 @@ layout (templates, `on_change`, validation, dependents). Nothing about the schem
   `handleValueChange` → debounced `onChange` pipeline in both paths — the engine never persists;
   *when* to apply the emitted value (immediate vs batched commit) is the consumer's contract.
 - **Completion meter + Incomplete/Ready status.** A single inline bar at the top — Incomplete/Ready status |
-  `N / M fields set` | track (fills remaining) | `%` — matching the IDE's restyled completion strip.
+  `N / M fields set` | track (fills remaining) | `%` — matching the host's restyled completion strip.
   The badge is the IDE restyled-hero convention (`RestyledFields`): a minimal small `ReqoreTag`,
   **Incomplete** (warning) while any field is invalid, required-unset or needs attention, **Ready**
   (success) once everything validates — driven by the same validity data as the invalid-fields
@@ -55,7 +55,7 @@ layout (templates, `on_change`, validation, dependents). Nothing about the schem
   means unsaved changes — the batched mode's per-row chip, and nothing else. Unsaved-change state is
   that chip and the per-row **↺** / "Revert all changes". (`VariantCalmTable`'s meter uses the same
   two words.) (Product save convention for
-  context: creator forms auto-save to a *draft* via the IDE's `useInterfaceDraft` — debounced
+  context: creator forms auto-save to a *draft* via the host's `useInterfaceDraft` — debounced
   auto-draft + explicit Submit — so compact inline edits are draft-persisted by the consumer with no
   extra engine work.)
 - **Toolbar.** A search box (filter rows by label) plus a **Fields** dropdown (`ReqoreDropdown`,
@@ -187,7 +187,7 @@ layout (templates, `on_change`, validation, dependents). Nothing about the schem
   (`getOptionGroup` / `getOptionGroupLabel`).
 - **Dedicated layout.** Compact does **not** reuse the classic `ReqoreCollection` card-per-field layout —
   it renders its own flat rows (label | value | action, zebra blocks + spacing) so it reads like the
-  IDE's restyled creator rather than a wall of cards. The classic always-expanded path is untouched.
+  host's restyled creator rather than a wall of cards. The classic always-expanded path is untouched.
 - **Choices, however they are written.** An `allowed_values` entry is read the same way everywhere it is
   drawn, compared or validated (`allowedValueOf` / `allowedValueName` in `src/helpers/allowedValues.ts`): its
   value from its envelope (`{value: {type, value}}`, what the server sends), a bare value (`{value: 'x'}`) or

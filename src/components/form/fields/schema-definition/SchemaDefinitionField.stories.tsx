@@ -71,7 +71,7 @@ export const Empty: Story = {
 // calls in `args`).
 const starterDefinition = createStarterDefinition('example_schema');
 
-/** The one-table starter seed the IDE's Empty story opens with. */
+/** The one-table starter seed the host's Empty story opens with. */
 export const Starter: Story = {
   args: {
     value: starterDefinition,

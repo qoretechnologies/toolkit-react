@@ -112,7 +112,7 @@ describe('getDataProviderPreview', () => {
 
   it("describes the provider by its own description: the last step's", () => {
     // descriptions[0] is the name's, each later entry the next path step's,
-    // and the IDE's picker shows the last one as the provider's description
+    // and the host's picker shows the last one as the provider's description
     expect(
       getDataProviderPreview({
         ...stored,

@@ -80,7 +80,7 @@ describe('a record or a list given as its own YAML source', () => {
     expect(objectDataOf('plain words', 'object')).toBe('plain words');
   });
 
-  it('is drawn as its rows, as the IDE hands a list over', () => {
+  it('is drawn as its rows, as a host hands a list over', () => {
     const { container } = render(
       <ReqoreUIProvider>
         <FetchContext.Provider value={emptyFetchContext()}>

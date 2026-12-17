@@ -491,7 +491,7 @@ export const SelectFormField = memo(
 
       return (
         <ReqoreButton
-          // Pass-through parity with the IDE's Select: unknown caller props
+          // Pass-through parity with the host's Select: unknown caller props
           // (className, id, tooltip, …) reach ReQore; the computed props
           // below stay authoritative.
           {...(rest as any)}
