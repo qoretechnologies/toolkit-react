@@ -14,6 +14,7 @@ import { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, fn, waitFor } from 'storybook/test';
 import { FormEngine, IFormEngineProps, IOptions } from './FormEngine';
+import { PINNED_OVERLAP_PX } from './compactRowStyles';
 
 /** The scroller the form is pinned against — one element, padded like a real host. */
 const SCROLLER = 'sticky-story-scroller';
@@ -559,6 +560,61 @@ export const AShortCardNeverPinsItsHeading: Story = {
 
     expect(getComputedStyle(cardName(card)).position).not.toBe('sticky');
     expect(cardName(card).getBoundingClientRect().bottom).toBeLessThan(pinLine());
+  },
+};
+
+/**
+ * Pinned chrome stacks with no seam: each pin's `top` is the height of what is pinned above it, measured, and a
+ * height is rarely a whole number of pixels. Rounded to the nearest pixel, a 72.6px toolbar put the box header 0.4px
+ * below it, and every row scrolled under them showed through that sliver as a line across the form. Each `top` is
+ * rounded down, so a pin overlaps the one above it by less than a pixel and never leaves a gap. Flush in layout is
+ * not flush on screen at a fractional zoom, where each pinned layer is rounded to device pixels on its own, so a
+ * pinned header also paints its surface over the edge above it (`PINNED_OVERLAP_PX`).
+ */
+export const PinnedHeadersLeaveNoSeam: Story = {
+  args: casesArgs(80),
+  parameters: {
+    // Interaction-only: the pinned toolbar, box header and card name are pictured by
+    // `ALongCardKeepsItsHeadingWhileItsBodyIsRead`; here they are a fraction of a pixel taller.
+    qlip: { skip: true },
+    docs: {
+      description: {
+        story:
+          'The long form with an open Cases card, its toolbar and the Set box’s header each made a fraction of a pixel taller than a whole pixel. Scrolled into the card, the box header sits flush under the toolbar and the card’s name flush under the box header, with no gap for the rows under them to show through, and the box header paints its surface a little over the toolbar’s edge, so a zoomed view does not open one either.',
+      },
+    },
+  },
+  play: async () => {
+    const card = await casesCard();
+    await waitFor(() => expect(card.getAttribute('data-pins-header')).toBe('true'));
+    /* A height that is not a whole number of pixels, as a toolbar's or a header's often is at another width. */
+    const fractional = (element: HTMLElement) => {
+      element.style.minHeight = `${Math.round(element.getBoundingClientRect().height) + 0.6}px`;
+    };
+    fractional(toolbar());
+    fractional(boxHeader('Set'));
+    await scrollTo(scroller().scrollTop + card.getBoundingClientRect().top - pinLine() + 600);
+    /* One more pixel, so every pin has measured the new heights. */
+    await scrollTo(scroller().scrollTop + 1);
+
+    await waitFor(() => {
+      const bar = toolbar().getBoundingClientRect();
+      const box = boxHeader('Set').getBoundingClientRect();
+      const name = cardName(card).getBoundingClientRect();
+      // the heights this checks are not whole pixels, or it checks nothing
+      expect(bar.height % 1).toBeGreaterThan(0.1);
+      expect(box.height % 1).toBeGreaterThan(0.1);
+      // flush: no gap, and no more than a fraction of a pixel of overlap
+      expect(box.top - bar.bottom).toBeLessThanOrEqual(0);
+      expect(box.top - bar.bottom).toBeGreaterThan(-1);
+      expect(name.top - box.bottom).toBeLessThanOrEqual(0);
+      expect(name.top - box.bottom).toBeGreaterThan(-1);
+    });
+    /* And the box header paints its own surface a little over the toolbar's edge: flush in layout, the two are still
+       rounded to device pixels each on its own at a fractional zoom, which opened a row between them. */
+    const boxStyle = getComputedStyle(boxHeader('Set'));
+    expect(boxStyle.boxShadow).toContain(`0px -${PINNED_OVERLAP_PX}px 0px 0px`);
+    expect(boxStyle.boxShadow).toContain(boxStyle.backgroundColor);
   },
 };
 

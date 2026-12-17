@@ -56,6 +56,7 @@ import { FieldMessageOffers, IFieldMessageOffer } from './FieldMessageOffers';
 import { ReadReveal } from './ReadReveal';
 import {
   CARD_GAP,
+  PINNED_OVERLAP_PX,
   MONO_FONT_STACK,
   StyledActionSlot,
   StyledCardHeading,
@@ -2143,6 +2144,8 @@ export const CompactRow = memo(
                   top: cardPin.top,
                   zIndex: CARD_HEADER_PIN_Z_INDEX,
                   background: `linear-gradient(${cHover}, ${cHover}) ${pinnedHeaderSurface}`,
+                  // over the edge of the box header pinned above it, as that one paints over the toolbar's
+                  boxShadow: `0 -${PINNED_OVERLAP_PX}px 0 ${pinnedHeaderSurface}`,
                   paddingBottom: CARD_GAP,
                   marginBottom: -CARD_GAP,
                 }

@@ -420,7 +420,15 @@ export const StyledStatusBox = styled(ReqorePanel)<{
      so an unpinned box is pixel-identical to before.
 
      Calm boxes carry no tint, so the pinned header is just the panel surface
-     the caller passes as \`$surface\`. */
+     the caller passes as \`$surface\`.
+
+     A calm header that pins also paints 2px of that surface above itself, over
+     the last of the toolbar pinned above it (the same surface). The two meet
+     exactly, but drawn at a fractional scale (a 125% or 150% zoom, a scaled
+     capture) each pinned layer is rounded to whole device pixels on its own,
+     and the row between them showed whatever scrolled under them: a line of
+     the card across the form. Calm only: a classic header sits inside its
+     box's border, which this would paint over. */
   ${({ $surface, $accent, $bg, $calm }) =>
     $surface ?
       css`
@@ -428,6 +436,13 @@ export const StyledStatusBox = styled(ReqorePanel)<{
           background-color: ${$bg || $surface};
           ${$bg || $calm ? '' : `background-image: linear-gradient(${$accent}1f, ${$accent}1f);`}
         }
+        ${$calm ?
+          css`
+            &&& > .reqore-panel-title[data-pins-header='true'] {
+              box-shadow: 0 -${PINNED_OVERLAP_PX}px 0 ${$surface};
+            }
+          `
+        : ''}
       `
     : ''}
 `;
@@ -544,6 +559,11 @@ export const StyledClusterNode = styled.span<{ $color: string; $filled: boolean;
 
 /** The room between an open card's heading and its body. */
 export const CARD_GAP = 8;
+/**
+ * How far a pinned header paints over the edge of the one pinned above it: at a fractional scale each pinned layer
+ * is rounded to device pixels on its own, and a header that only met the one above left a row between them open.
+ */
+export const PINNED_OVERLAP_PX = 2;
 
 export const StyledEditCard = styled.div<{
   $bg: string;

@@ -2050,7 +2050,10 @@ const FormEngineImpl = ({
            after it has measured, so the toolbar was not sticky yet when this first read it. */
         const says = header.getAttribute('data-pins-header');
         const pinned = says !== null ? says === 'true' : getComputedStyle(header).position === 'sticky';
-        const next = pinned ? Math.round(header.getBoundingClientRect().height) : 0;
+        /* Rounded down: a box header that overlaps the toolbar's last fraction of a pixel covers nothing of it,
+           and one rounded to the nearest pixel could pin up to half a pixel below it, a sliver every row scrolled
+           under them showed through as a line across the form. */
+        const next = pinned ? Math.floor(header.getBoundingClientRect().height) : 0;
         return prev === next ? prev : next;
       });
     read();

@@ -84,10 +84,12 @@ export const measureCardHeaderPin = (card: HTMLElement, hostOffset = 0): ICardHe
   }
   /* A sticky `top` counts from the scrollport's content box, inside its padding; the pinned headers above report
      theirs in the same terms (Reqore takes the padding off), so the two compose. With nothing pinned above it, the
-     heading pins at the host's line, which in a padded scrollport is a `top` below zero. */
+     heading pins at the host's line, which in a padded scrollport is a `top` below zero. Rounded down, as the box
+     header's under the toolbar is: under a fraction of a pixel of overlap, never a gap above it for the body to show
+     through. */
   return {
     pins: true,
-    top: Math.round(getPinnedChromeHeight(card, hostOffset - inset)),
+    top: Math.floor(getPinnedChromeHeight(card, hostOffset - inset)),
   };
 };
 
