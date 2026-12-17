@@ -2,8 +2,10 @@
 /**
  * Reqraft is an open-source library for Qorus: what it says in its sources, stories, tests and docs is read by
  * anyone. Qorus and its products (the Qorus IDE, Qonsole, Qogs, Qlip) may be named where they explain a component;
- * what is truly internal may not: people and personas, private issues and PRs, visual review builds, review, board,
- * queue and decision ids, chats and internal hosts. A reason stays (what a component does and why); where it came from does not. The gate is
+ * what is truly internal may not: a product's own screens and internals ("the IDE's service page", "an IDE drawer",
+ * "as the IDE draws it": say what a host does instead), people and personas, private issues and PRs, visual review
+ * builds, review, board, queue and decision ids, chats and internal hosts. A reason stays (what a component does and
+ * why); where it came from does not. The gate is
  * `__tests__/publicText.test.ts`; `node scripts/publicTextGate.mjs <files>` lists what a file still names.
  */
 import { execSync } from 'node:child_process';
@@ -22,6 +24,12 @@ export const DENIED = [
   ['a review, board or queue id', /\br-(?:qs|ed)-\d+\b|\bt-\d{2,3}\b|\bboard (?:[a-z]?\d+|t-\d+)\b|(?<![#'"`\w])f[1-9]\d\b(?![\w-])|\bqueue items?\b/gi],
   ['an internal decision id', /\bdecisions? \d{2,3}\b/gi],
   ['a chat or a host', /qorus-ide-(?:c2|ec|\d+)\b|\blibrary chat\b|\b(?:drake|spinster)\b|hq\.qoretechnologies|\bhq\b/gi],
+  // A product is named; what is inside it is not: its screens, its code, what it does with a component. The reason
+  // is said of a host ("a host's drawer", "as a host does"), which is what a reader of the library is.
+  [
+    "a product's screen or internals",
+    /\b(?:IDE|Qonsole)\\?['’]s\s+\w+|\bas (?:the|an?) IDE\b|\bIDE (?:drawer|page|panel|screen|editor|dialog|view|tab|sidebar|toolbar|form|banner|list|table|card|menu|button)s?\b/g,
+  ],
 ];
 
 /** Where people are named only as made-up data, not as the people who built the library. */
