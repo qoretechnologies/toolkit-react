@@ -1224,7 +1224,7 @@ export const DoneStraightAfterTypingKeepsTheEdit: Story = {
     await typeAndDone('name', 'production');
     await typeAndDone('port', '1883');
     await expect(canvasElement.textContent).not.toContain('A value is required');
-    await waitFor(() => expect(canvasElement.textContent).toContain('2/2 set'));
+    await waitFor(() => expect(canvasElement.textContent).toContain('Everything required is set'));
   },
 };
 
@@ -1272,7 +1272,7 @@ export const CompactRowStaysInItsBoxWhileOpen: Story = {
     );
     fireEvent.change(input!, { target: { value: 'session' } });
     // filled in, it stays put, the editor still open, and nothing says where it goes
-    await waitFor(() => expect(canvasElement.textContent).toContain('1/2 set'));
+    await waitFor(() => expect(canvasElement.textContent).toContain('1 of 2 set'));
     expect(canvasElement.querySelector('.readfirst-row-editing')).toBeTruthy();
     expect(canvasElement.textContent).not.toContain('when you close it');
     fireEvent.click(canvasElement.querySelector<HTMLElement>('.options-readfirst-done')!);
@@ -1288,7 +1288,7 @@ export const CompactRowStaysInItsBoxWhileOpen: Story = {
       return el!;
     });
     fireEvent.change(path, { target: { value: '/' } });
-    await waitFor(() => expect(canvasElement.textContent).toContain('2/2 set'));
+    await waitFor(() => expect(canvasElement.textContent).toContain('Everything required is set'));
     expect(canvasElement.querySelector('.readfirst-row-editing')).toBeTruthy();
     expect(canvasElement.textContent).not.toContain('Moves to');
   },
@@ -2206,7 +2206,7 @@ export const AFirstPageSaysItIsSet: Story = {
     docs: {
       description: {
         story:
-          'The first page of an editor with two pages, every field set, and the host\'s "Next: add its steps" under it. The page is set, not the editor finished, so the host gives the form its own word for its complete state (`readinessLabels={{ complete: "This page is set" }}`): the readiness line says "This page is set · 4/4 set" where it said "Ready", and a reader no longer takes the editor for done. A form given no words of its own says "Ready" as before.',
+          'The first page of an editor with two pages, every field set, and the host\'s "Next: add its steps" under it. The page is set, not the editor finished, so the host gives the form its own word for its complete state (`readinessLabels={{ complete: "This page is set" }}`): the readiness line says "This page is set" where it said "Everything required is set", and a reader no longer takes the editor for done. A form given no words of its own says "Everything required is set" as before.',
       },
     },
   },
@@ -2220,9 +2220,8 @@ export const AFirstPageSaysItIsSet: Story = {
     await waitFor(() => expect(status.textContent).toBe('This page is set'));
     await expect(
       canvasElement.querySelector('.options-readfirst-completion')!.textContent,
-      'the line says the page is set, not that the editor is ready'
-    ).not.toContain('Ready');
-    await expect(canvasElement.querySelector('.options-readfirst-completion')!.textContent).toContain('4/4 set');
+      'the line says the page is set, not that everything required is'
+    ).toBe('This page is set');
   },
 };
 
@@ -3340,7 +3339,7 @@ export const CompactLockedRequiredNeedsNoAttention: Story = {
     docs: {
       description: {
         story:
-          'Renders a check whose Expected value, Minimum and Maximum are required but apply only once a kind is picked. Until then they are not in the form at all (a field that cannot be used yet is left out, not shown waiting): nothing needs attention, and the header reads Ready.',
+          'Renders a check whose Expected value, Minimum and Maximum are required but apply only once a kind is picked. Until then they are not in the form at all (a field that cannot be used yet is left out, not shown waiting): nothing needs attention, and the readiness line says everything required is set.',
       },
     },
   },
@@ -3360,10 +3359,10 @@ export const CompactLockedRequiredNeedsNoAttention: Story = {
     }
     await _testsWaitForTextToNotExist('Needs attention');
     await _testsWaitForTextToNotExist('To fill in');
-    // Nothing the author can fill in is missing, so the form is Ready — the
-    // locked fields do not apply until a kind is picked.
-    await _testsWaitForText('Ready');
-    await _testsWaitForTextToNotExist('Incomplete');
+    // Nothing the author can fill in is missing, so everything required is
+    // set — the locked fields do not apply until a kind is picked.
+    await _testsWaitForText('Everything required is set');
+    await _testsWaitForTextToNotExist('to fill in');
   },
 };
 
@@ -3375,7 +3374,7 @@ export const CompactUnlockedRequiredNeedsAttention: Story = {
     docs: {
       description: {
         story:
-          'Renders the same check with the kind set to Between. Every field that kind unlocks is required and empty, so Expected value, Minimum and Maximum are all listed under "Needs attention" and the header reads Incomplete (never Draft: nothing has been changed).',
+          'Renders the same check with the kind set to Between. Every field that kind unlocks is required and empty, so Expected value, Minimum and Maximum are all listed under "Needs attention" and the readiness line counts them as to fill in (never Draft: nothing has been changed).',
       },
     },
   },
@@ -3387,7 +3386,11 @@ export const CompactUnlockedRequiredNeedsAttention: Story = {
   },
   play: async () => {
     await _testsWaitForText(FIRST_BOX);
-    await _testsWaitForText('Incomplete');
+    await waitFor(() =>
+      expect(document.querySelector('.options-readfirst-completion')?.textContent).toMatch(
+        /^3 to fill in →/
+      )
+    );
     await _testsWaitForTextToNotExist('Draft');
     const attention = [...document.querySelectorAll('.options-readfirst-group')].find((group) =>
       FIRST_BOX_PREFIX.test(group.textContent || '')
@@ -3423,7 +3426,7 @@ export const CompactReasonBesideItsDash: Story = {
     docs: {
       description: {
         story:
-          'Renders a check whose Expected value is empty, with the reason its host gives for it. The row shows no value, a dash, and beside it the reason, which wraps in its own space. The reason starts on the dash\'s line rather than below it, where the dash read as a bullet with its text on the next line. The readiness line counts it: "Incomplete · 1 need attention".',
+          'Renders a check whose Expected value is empty, with the reason its host gives for it. The row shows no value, a dash, and beside it the reason, which wraps in its own space. The reason starts on the dash\'s line rather than below it, where the dash read as a bullet with its text on the next line. The readiness line counts it: "1 need attention".',
       },
     },
   },
@@ -4260,7 +4263,7 @@ const assertPanelPropsFitNarrowWidth = async (canvasElement: HTMLElement) => {
     ) ?? null,
     'the Docs action'
   );
-  inside(form.querySelector('.options-readfirst-completion'), 'the completion meter');
+  inside(form.querySelector('.options-readfirst-completion'), 'the readiness line');
   // Every row's label and value.
   const rows = [...form.querySelectorAll<HTMLElement>('.readfirst-row')];
   expect(rows.length).toBeGreaterThan(0);
@@ -4407,7 +4410,7 @@ export const CompactOutsideAttention: Story = {
     docs: {
       description: {
         story:
-          'A compact form whose fields are all set, while its host has found one thing wrong outside them (an API operation whose path names a parameter the table under the form does not declare). The readiness line says "Incomplete · 1 need attention", not "Ready", and its link takes the reader to the problem, since no field of the form needs anything.',
+          'A compact form whose fields are all set, while its host has found one thing wrong outside them (an API operation whose path names a parameter the table under the form does not declare). The readiness line says "1 need attention → · 2 of 2 set", not "Everything required is set", and its link takes the reader to the problem, since no field of the form needs anything.',
       },
     },
   },
@@ -4424,12 +4427,12 @@ export const CompactOutsideAttention: Story = {
     outsideAttention: { count: 1, onReveal: revealOutside },
   },
   play: async () => {
-    const status = await waitFor(() => {
-      const element = document.querySelector('.options-readfirst-status');
+    const line = await waitFor(() => {
+      const element = document.querySelector('.options-readfirst-completion');
       expect(element).toBeTruthy();
       return element!;
     });
-    await waitFor(() => expect(status.textContent).toBe('Incomplete'));
+    await waitFor(() => expect(line.textContent).toBe('1 need attention →·2 of 2 set'));
     const link = document.querySelector<HTMLElement>('.options-readfirst-attention-link')!;
     await expect(link.textContent).toContain('1 need attention');
     await fireEvent.click(link);
@@ -4449,11 +4452,11 @@ export const CompactOutsideAttentionIsNotComplete: Story = {
     docs: {
       description: {
         story:
-          'A compact form whose two fields are both set while its host has found one thing missing outside them. The readiness line reads "Incomplete · 2/2 set · 67% · 1 need attention", never 100%, and the meter is not full: the outside problem takes its own amber share of the track.',
+          'The classic look of a compact form whose two fields are both set while its host has found one thing missing outside them. The readiness line reads "Incomplete · 2 of 2 set · 67% · 1 need attention", never 100%, and the meter is not full: the outside problem takes its own amber share of the track. (The calm look draws no meter: `Compact Outside Attention`.)',
       },
     },
   },
-  args: CompactOutsideAttention.args,
+  args: { ...CompactOutsideAttention.args, appearance: 'classic' },
   play: async () => {
     const pct = await waitFor(() => {
       const element = document.querySelector<HTMLElement>('.options-readfirst-pct');
@@ -4475,7 +4478,7 @@ export const CompactReadOnly: Story = {
     docs: {
       description: {
         story:
-          'Renders the Compact fixture with readOnly enabled — no completion meter, no Needs attention / Set / Optional boxes and no required asterisks; every set field is one flat list of inert rows: nothing is a button, a click opens nothing, and a value that does not fit its line wraps instead of being cut.',
+          'Renders the Compact fixture with readOnly enabled — no readiness line, no Needs attention / Set / Optional boxes and no required asterisks; every set field is one flat list of inert rows: nothing is a button, a click opens nothing, and a value that does not fit its line wraps instead of being cut.',
       },
     },
     chromatic: { disable: true },
@@ -4486,7 +4489,7 @@ export const CompactReadOnly: Story = {
   },
   play: async () => {
     await _testsWaitForText('order-fulfilment');
-    // Nothing that reports progress: no meter, no Incomplete/Ready, no boxes.
+    // Nothing that reports progress: no readiness line, no boxes.
     expect(document.querySelector('.options-readfirst-completion')).toBeNull();
     expect(document.querySelector('.options-readfirst-group')).toBeNull();
     await _testsWaitForTextToNotExist('Incomplete');
@@ -4630,9 +4633,13 @@ export const CompactBasic: Story = {
     value: basicFormValue,
   },
   play: async () => {
-    // Unresolved required/invalid fields → the header says Incomplete. Never
-    // "Draft": nobody has changed this form, and Draft means unsaved changes.
-    await _testsWaitForText('Incomplete');
+    // Unresolved required/invalid fields → the readiness line links to what needs
+    // attention. Never "Draft": nobody has changed this form, and Draft means
+    // unsaved changes.
+    await waitFor(() =>
+      expect(document.querySelector('.options-readfirst-attention-link')).toBeTruthy()
+    );
+    await _testsWaitForTextToNotExist('Everything required is set');
     await _testsWaitForTextToNotExist('Draft');
     // Several asserted/clicked fields (Disabled option, …) are empty optionals in
     // the collapsed Optional box — open it so they're on screen.
@@ -4924,7 +4931,7 @@ export const CompactReadOnlyValues: Story = {
     docs: {
       description: {
         story:
-          'Read-only as a fact sheet, not a disabled editor: no completion meter, no Needs attention / Set / Optional boxes, no required asterisks; an optional field nobody set is not listed, a required one nobody set is listed and says "Required · not set"; every value is drawn in full in its row — long text wrapped under a Show more cap, the whole code block, every field of the hash, the chosen option with its description — and no row is a control: nothing is a button, and a click opens nothing.',
+          'Read-only as a fact sheet, not a disabled editor: no readiness line, no Needs attention / Set / Optional boxes, no required asterisks; an optional field nobody set is not listed, a required one nobody set is listed and says "Required · not set"; every value is drawn in full in its row — long text wrapped under a Show more cap, the whole code block, every field of the hash, the chosen option with its description — and no row is a control: nothing is a button, and a click opens nothing.',
       },
     },
     chromatic: { disable: true },
@@ -5404,7 +5411,7 @@ export const CompactSensitive: Story = {
 };
 
 // `rules: ['valid_identifier']` flows from the schema into validation: a bad
-// identifier marks the form invalid (banner + Incomplete status).
+// identifier marks the form invalid (banner + "1 need attention" on the readiness line).
 export const CompactValidIdentifierRule: Story = {
   parameters: {
     // Interaction-only: the play assertions are the guard, and the end state
@@ -5437,8 +5444,12 @@ export const CompactValidIdentifierRule: Story = {
     await _testsWaitForText('Variable name');
     await _testsWaitForText('1-bad-identifier');
     // The rules-driven validation marks the form as needing attention — the
-    // dedicated "Needs attention" box (and the header link) signal it.
-    await _testsWaitForText('Incomplete');
+    // dedicated "Needs attention" box (and the readiness line's link) signal it.
+    await waitFor(() =>
+      expect(document.querySelector('.options-readfirst-completion')?.textContent).toContain(
+        '1 need attention →'
+      )
+    );
     await _testsWaitForText(FIRST_BOX);
   },
 };
@@ -6442,7 +6453,7 @@ export const CompactHostOwnedScrollPaddedHost: Story = {
 
     // The toolbar pins to the host's VISIBLE top edge, not to its padding box.
     // Measure the STICKY ELEMENT — the panel title. The "Filter fields..." input
-    // lives inside that header below the completion meter, so it sits ~69px
+    // lives inside that header with the readiness line, so it sits lower
     // lower by design; asserting on it measures the header's own internals and
     // says nothing about where the header pinned.
     const stickyHeader = wraps[0].firstElementChild!.querySelector(
@@ -7842,12 +7853,16 @@ export const CompactRequiredGroups: Story = {
     value: {} as IOptions,
   },
   play: async () => {
-    // All three members show the required placeholder + the Incomplete status. The two
+    // All three members show the required placeholder, and the line has one to fill in. The two
     // contiguous members (byHost/byFile in Connection) cluster into a rail, which
     // carries the grouping in place of a chip; only the lone member (byUrl in
     // General) keeps a "One of" chip — so exactly one chip, not three.
     await _testsWaitForTextsCount('—', undefined, 3);
-    await _testsWaitForText('Incomplete');
+    await waitFor(() =>
+      expect(document.querySelector('.options-readfirst-completion')?.textContent).toContain(
+        'to fill in'
+      )
+    );
     await _testsWaitForTextsCount('One of', undefined, 1);
 
     // The chip is a ReqoreDropdown listing the siblings; selecting one flashes
@@ -7902,11 +7917,11 @@ export const CompactRequiredGroups: Story = {
     await _testsClickButton({ selector: '.options-readfirst-done' });
     await _testsWaitForText('https://example.com');
 
-    // One fulfilled member satisfies the group → the status flips to Ready and the
+    // One fulfilled member satisfies the group → everything required is set.
     // Once satisfied: the filled member keeps a chip saying what it is set instead of; the
     // empty siblings show their "Covered by 'By URL'" note INLINE (not a chip), and no "One of"
     // remains. So exactly one required-group chip stays (the coverer's).
-    await _testsWaitForText('Ready');
+    await _testsWaitForText('Everything required is set');
     await _testsWaitForTextsCount('Covered by “By URL”', undefined, 2);
     await _testsWaitForText('Instead of 2 others');
     await _testsWaitForTextToNotExist('One of');
@@ -9826,7 +9841,7 @@ export const CompactAddedListRowOpensItsRequiredField: Story = {
     docs: {
       description: {
         story:
-          'Clicks "Add new item" on a list-of-hash option and shows the new row with its required "Scheme Type" field already open. Rows that were already in the value stay collapsed — only the row just added is opened. The line counts the list\'s new, empty item at once ("0/1 set · 1 need attention"), while the list stays in Set as long as the person is at work in it; a click beside the form moves it to Needs attention, the same row, with the item just added still open.',
+          'Clicks "Add new item" on a list-of-hash option and shows the new row with its required "Scheme Type" field already open. Rows that were already in the value stay collapsed — only the row just added is opened. The line counts the list\'s new, empty item at once ("1 need attention → · 0 of 1 set"), while the list stays in Set as long as the person is at work in it; a click beside the form moves it to Needs attention, the same row, with the item just added still open.',
       },
     },
   },
@@ -9880,7 +9895,7 @@ export const CompactAddedListRowOpensItsRequiredField: Story = {
     /* Its new item is empty, so the list needs attention, and the line says so at once. The person is at work in
        the list (the Add button they pressed has the focus), so it stays where it is until they leave it. */
     await waitFor(() => expect(line()).toContain('1 need attention'));
-    expect(line()).toContain('0/1 set');
+    expect(line()).toContain('0 of 1 set');
     expect(boxOf()).toMatch(/^Set/);
     expect(listRow()).toBe(listRowBefore);
 
@@ -9927,13 +9942,16 @@ const MovesBoxWhenLeftForm = ({
 };
 
 /**
- * The readiness line joins its pieces with one separator each: none starts or ends the line, two never touch, no
- * piece carries a dot of its own, and an offer to go to what is left ("1 to fill in →") ends the line (a form
- * that is not calm pins its percentage after it). A dot written into each piece read "· 0/5 set ·  5 to fill in →
- * · 0%", the dots hugging one neighbour and one hanging after the arrow.
+ * The readiness line joins its pieces with one separator each: none starts or ends the line, two never touch, and no
+ * piece carries a dot of its own. An offer to go to what is left ("1 to fill in →") starts the calm line, before how
+ * much is set, and ends the classic one (which pins its percentage after it). A dot written into each piece read
+ * "· 0/5 set ·  5 to fill in → · 0%", the dots hugging one neighbour and one hanging after the arrow.
  */
-const expectReadinessLineIsJoined = (root: ParentNode) => {
-  const line = root.querySelector('.options-readfirst-status')?.parentElement;
+const expectReadinessLineIsJoined = (root: ParentNode, calm = true) => {
+  const line =
+    calm ?
+      root.querySelector('.options-readfirst-completion')
+    : root.querySelector('.options-readfirst-status')?.parentElement;
   expect(line, 'the readiness line is drawn').toBeTruthy();
   const items = Array.from(line!.children) as HTMLElement[];
   const isSeparator = (item?: HTMLElement) => !!item?.classList.contains('options-readfirst-separator');
@@ -9950,7 +9968,9 @@ const expectReadinessLineIsJoined = (root: ParentNode) => {
     }
   });
   const offer = items.findIndex((item) => item.textContent?.includes('→'));
-  if (offer >= 0) {
+  if (offer >= 0 && calm) {
+    expect(offer, 'the offer to go to what is left starts the line').toBe(0);
+  } else if (offer >= 0) {
     expect(
       items.slice(offer + 1).every((item) => item.classList.contains('options-readfirst-pct')),
       'the offer to go to what is left ends the line'
@@ -9967,7 +9987,8 @@ const expectReadinessLineIsJoined = (root: ParentNode) => {
 const typeThenLeaveTheRow = async (
   canvasElement: HTMLElement,
   focusIn: (box: HTMLElement) => Promise<void>,
-  leave: (nameRow: HTMLElement) => Promise<void>
+  leave: (nameRow: HTMLElement) => Promise<void>,
+  calm = true
 ) => {
   const textBox = () =>
     canvasElement.querySelector<HTMLInputElement | HTMLTextAreaElement>(
@@ -9990,14 +10011,14 @@ const typeThenLeaveTheRow = async (
   // the empty required title is still to fill in; the name is set
   await expect(boxOf('title')).not.toMatch(/^Set/);
   await expect(boxOf('name')).toMatch(/^Set/);
-  // and the line says so in pieces joined once each, the offer to fill it in last
-  expectReadinessLineIsJoined(canvasElement);
+  // and the line says so in pieces joined once each, the offer to fill it in where its look puts it
+  expectReadinessLineIsJoined(canvasElement, calm);
 
   await focusIn(box);
   await waitFor(() => expect(document.activeElement).toBe(box));
   await userEvent.keyboard('O');
   // one character, and the title is set: the line counts it, and it stays where it is, the caret in it
-  await waitFor(() => expect(line()).toContain('2/2 set'));
+  await waitFor(() => expect(line()).toContain(calm ? 'Everything required is set' : '2 of 2 set'));
   await expect(boxOf('title')).not.toMatch(/^Set/);
   await expect(textBox()).toBe(box);
   await expect(document.activeElement).toBe(box);
@@ -10007,7 +10028,7 @@ const typeThenLeaveTheRow = async (
   await expect(boxOf('title')).not.toMatch(/^Set/);
   await expect(document.activeElement).toBe(box);
   await expect(box.selectionStart).toBe('Order sync'.length);
-  await expect(line()).toContain('Ready');
+  await expect(line()).toContain(calm ? 'Everything required is set' : 'Ready');
 
   // left for the Name row: the title moves to Set, the same field, and the press on Name opened it
   await leave(canvasElement.querySelector<HTMLElement>('.readfirst-row[data-field="name"]')!);
@@ -10020,14 +10041,14 @@ const typeThenLeaveTheRow = async (
       )
     ).toBeTruthy()
   );
-  // and nothing is left to fill in: no such box, and the line says the form is ready
+  // and nothing is left to fill in: no such box, and the line says so
   await expect(
     Array.from(canvasElement.querySelectorAll('.options-readfirst-group .reqore-panel-title')).map(
       (title) => (title.textContent ?? '').trim()
     )
   ).not.toContainEqual(expect.stringMatching(/^(To fill in|Needs attention)/));
-  await expect(line()).toContain('Ready');
-  expectReadinessLineIsJoined(canvasElement);
+  await expect(line()).toContain(calm ? 'Everything required is set' : 'Ready');
+  expectReadinessLineIsJoined(canvasElement, calm);
   await expect(canvasElement.querySelector('[data-field="title"]')?.textContent).toContain('Order sync');
 };
 
@@ -10072,7 +10093,8 @@ export const CompactRowMovesBoxWhenLeftClassic: Story = {
     await typeThenLeaveTheRow(
       canvasElement,
       (box) => userEvent.click(box),
-      (nameRow) => userEvent.click(nameRow)
+      (nameRow) => userEvent.click(nameRow),
+      false
     );
     // the classic rows' hairline: under each closed row but the last in its box (Title, closed, is last now); the
     // open row (Name) is its own band and draws none
@@ -10447,7 +10469,7 @@ export const CompactToolbarHidden: Story = {
     docs: {
       description: {
         story:
-          "Renders a compact form with `compactToolbar={false}` — the completion meter, search, field picker and help button are all gone, and the header carries only the consumer's own `compactPanelProps.actions`; the rows themselves are untouched.",
+          "Renders a compact form with `compactToolbar={false}` — the readiness line, search, field picker and help button are all gone, and the header carries only the consumer's own `compactPanelProps.actions`; the rows themselves are untouched.",
       },
     },
   },
@@ -10479,7 +10501,7 @@ export const CompactToolbarTrimmed: Story = {
     docs: {
       description: {
         story:
-          'Renders a compact form with `compactToolbar={{ completion: false, help: false }}` — the keys listed turn their parts off (no meter, no help button) while the unlisted ones keep their defaults (search and the field picker still render), proving the object form merges over all-on rather than replacing it.',
+          'Renders a compact form with `compactToolbar={{ completion: false, help: false }}` — the keys listed turn their parts off (no readiness line, no help button) while the unlisted ones keep their defaults (search and the field picker still render), proving the object form merges over all-on rather than replacing it.',
       },
     },
   },

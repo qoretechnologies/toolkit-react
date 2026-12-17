@@ -30,9 +30,10 @@ const sortModes = (
   { value: 'invalid', label: words.sortInvalid, tooltip: words.sortInvalidTooltip },
 ];
 
-// "Focus" header: a summary line ({pct}% complete · {set}/{total} set ·
-// {attention} need attention →) above a SEGMENTED meter — a green run (set) then
-// an amber run (needs attention) then the empty remainder.
+// The classic "Focus" header (and the calm look's concise one): a summary line
+// (Incomplete · {set} of {total} set · {attention} need attention → {pct}%) above
+// a SEGMENTED meter — a green run (set) then an amber run (needs attention) then
+// the empty remainder.
 const StyledCompletion = styled.div<{ $calm?: boolean }>`
   display: flex;
   flex-flow: column;
@@ -55,26 +56,18 @@ const StyledCompletionLine = styled.div`
   gap: 6px;
   flex-wrap: wrap;
 `;
+// The classic look's meter. The calm look draws none: it repeated the count beside it.
 const StyledMeter = styled.div<{
   $set: number;
   $attention: number;
   $track: string;
   $set_c: string;
   $att_c: string;
-  /** Calm: a short meter beside the summary instead of a full-width bar. */
-  $calm?: boolean;
 }>`
   position: relative;
   height: 4px;
-  border-radius: ${({ $calm }) => ($calm ? 2 : 3)}px;
+  border-radius: 3px;
   width: 100%;
-  ${({ $calm }) =>
-    $calm ?
-      css`
-        flex: 1 1 160px;
-        max-width: 360px;
-      `
-    : ''}
   overflow: hidden;
   background: ${({ $track }) => $track};
   /* No per-segment radius — the container's overflow:hidden + radius rounds only
@@ -99,7 +92,7 @@ const StyledMeter = styled.div<{
     background: ${({ $att_c }) => $att_c};
   }
 `;
-// One shared text size for the whole summary line, so "Incomplete", "1/6 set" and
+// One shared text size for the whole summary line, so "Incomplete", "1 of 6 set" and
 // "N need attention" all read at the same scale (no chips, no size jumps).
 const StyledSummary = styled.span<{ $color?: string }>`
   font-size: 13px;
@@ -113,6 +106,22 @@ const StyledAttentionLink = styled.span<{ $color: string }>`
   white-space: nowrap;
   &:hover {
     text-decoration: underline;
+  }
+`;
+/*
+ * Calm: where the form stands, in one quiet line under the filter, at the size of the fields' own text: what needs
+ * attention (a link to it), what is still to fill in, then how much is set ("2 need attention → · 46 of 48 set"); with
+ * nothing outstanding, "Everything required is set". No status word, no meter and no percentage: they repeated the
+ * count and competed with the fields.
+ */
+const StyledCalmLine = styled.div`
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 0 2px;
+  & > span {
+    font-size: 14px;
   }
 `;
 // The percentage, pushed to the far right of the summary line.
@@ -200,9 +209,6 @@ export const CompactToolbar = memo((reqoreProps: Partial<IReqoreControlGroupProp
   // the summary's words in shades that read (the meter keeps the intents themselves)
   const inks = React.useMemo(() => getCompactToolbarInks(theme), [theme]);
   const cTrack = `${cText}1f`;
-  // Calm: what is done is grey — finished work needs nobody — and only the
-  // outstanding part (the amber run, the "need attention" link) is coloured.
-  const cDone = calm ? `${cText}8c` : cSuccess;
   // The GREEN run is what is done, not merely what has a value: a field that is
   // set but flagged belongs to the amber run, and counting it twice pushed that
   // run off the end of the track.
@@ -215,6 +221,66 @@ export const CompactToolbar = memo((reqoreProps: Partial<IReqoreControlGroupProp
   // to fill in, so the track shows them as not done yet, without amber.
   const attentionPct = whole ? ((fieldAttentionFaultCount + outsideAttentionCount) / whole) * 100 : 0;
   const shownPct = attentionCount ? Math.min(Math.round(setPct), 99) : completion.pct;
+
+  const calmPieces = [
+    // amber only for what is a fault; a new form's required fields are the next step, in the quiet colour
+    attentionFaultCount ?
+      <StyledAttentionLink key='attention' $color={cWarning} {...attentionToggleProps}>
+        {feWords.needAttention(attentionFaultCount)}
+      </StyledAttentionLink>
+    : null,
+    attentionCount > attentionFaultCount ?
+      attentionFaultCount ?
+        <StyledSummary key='to-fill-in' $color={cQuiet}>
+          {feWords.toFillInCount(attentionCount - attentionFaultCount)}
+        </StyledSummary>
+      : <StyledAttentionLink key='to-fill-in' $color={cQuiet} {...attentionToggleProps}>
+          {feWords.toFillIn(attentionCount)}
+        </StyledAttentionLink>
+    : null,
+    // a value that fails its check, with nothing counted as needing attention, still keeps the form from being set
+    invalidCount && !attentionCount ?
+      <StyledSummary key='incomplete' className='options-readfirst-status' $color={cQuiet}>
+        {readinessLabels?.incomplete ?? feWords.incomplete}
+      </StyledSummary>
+    : null,
+    completion.total ?
+      <StyledSummary key='set' $color={cQuiet}>
+        {feWords.setOfTotal(completion.done, completion.total)}
+      </StyledSummary>
+    : null,
+  ].filter(Boolean);
+  // As the classic line, none in a read-only form (below).
+  const calmLine =
+    calm &&
+    parts.completion &&
+    parts.completion !== 'concise' &&
+    (completion.total || completion.shown) &&
+    !readOnly ?
+      <StyledCalmLine className='options-readfirst-completion'>
+        {invalidCount || attentionCount ?
+          // one separator between two pieces, its own item so the line's gap puts the same space on both sides
+          calmPieces.flatMap((piece, index) =>
+            index ?
+              [
+                <StyledSummary
+                  key={`separator-${index}`}
+                  className='options-readfirst-separator'
+                  aria-hidden
+                  $color={cQuiet}
+                >
+                  ·
+                </StyledSummary>,
+                piece,
+              ]
+            : [piece]
+          )
+        : <StyledSummary className='options-readfirst-status' $color={cQuiet}>
+            {readinessLabels?.complete ?? feWords.allRequiredSet}
+          </StyledSummary>
+        }
+      </StyledCalmLine>
+    : null;
 
   return (
     <ReqoreControlGroup
@@ -230,7 +296,10 @@ export const CompactToolbar = memo((reqoreProps: Partial<IReqoreControlGroupProp
           form nobody can fill in is a progress report on somebody else's
           work. The read view lists what is set, and that is the whole
           answer. */}
-      {parts.completion && (completion.total || completion.shown) && !readOnly ?
+      {parts.completion &&
+      (completion.total || completion.shown) &&
+      !readOnly &&
+      (!calm || parts.completion === 'concise') ?
         <StyledCompletion className='options-readfirst-completion' $calm={calm}>
           {parts.completion === 'concise' ?
             attentionCount ?
@@ -250,12 +319,8 @@ export const CompactToolbar = memo((reqoreProps: Partial<IReqoreControlGroupProp
           : <StyledCompletionLine>
             <StyledSummary
               className='options-readfirst-status'
-              // Calm: the word in the text colour. "Ready" is not a healthy
-              // figure to celebrate in green, and "Incomplete" is said in amber
-              // by the link beside it — only the outstanding part is coloured.
               $color={
-                calm ? cText
-                : invalidCount || attentionFaultCount ? inks.warning
+                invalidCount || attentionFaultCount ? inks.warning
                 : attentionCount ? cText
                 : inks.success
               }
@@ -284,26 +349,15 @@ export const CompactToolbar = memo((reqoreProps: Partial<IReqoreControlGroupProp
                  A form of empty optional fields counts nothing: it is Ready, with no "0/0 set"
                  and no meter that reads as nothing done. */
               completion.total ?
-                <StyledSummary key='set' style={calm ? { color: cQuiet } : { opacity: inks.countOpacity }}>
+                <StyledSummary key='set' style={{ opacity: inks.countOpacity }}>
                   {feWords.setOfTotal(completion.done, completion.total)}
-                </StyledSummary>
-              : null,
-              /* Calm: the percentage is one more quiet figure on the line, not a large bold
-                 number pinned to the far edge (that one stays last, below). */
-              completion.total && calm ?
-                <StyledSummary key='pct' className='options-readfirst-pct' style={{ color: cQuiet }}>
-                  {shownPct}%
                 </StyledSummary>
               : null,
               /* Amber only for what is a fault. A new form's required fields are still to
                  fill in, which is the next step, not a warning: they are counted apart,
                  in the quiet colour. */
               attentionFaultCount ?
-                <StyledAttentionLink
-                  key='attention'
-                  $color={calm ? cWarning : inks.warning}
-                  {...attentionToggleProps}
-                >
+                <StyledAttentionLink key='attention' $color={inks.warning} {...attentionToggleProps}>
                   {feWords.needAttention(attentionFaultCount)}
                 </StyledAttentionLink>
               : null,
@@ -326,13 +380,13 @@ export const CompactToolbar = memo((reqoreProps: Partial<IReqoreControlGroupProp
                   key={`separator-${index}`}
                   className='options-readfirst-separator'
                   aria-hidden
-                  style={calm ? { color: cQuiet } : { opacity: inks.countOpacity }}
+                  style={{ opacity: inks.countOpacity }}
                 >
                   ·
                 </StyledSummary>,
                 piece,
               ])}
-            {completion.total && !calm ?
+            {completion.total ?
               <StyledPct className='options-readfirst-pct'>{shownPct}%</StyledPct>
             : null}
           </StyledCompletionLine>}
@@ -342,9 +396,8 @@ export const CompactToolbar = memo((reqoreProps: Partial<IReqoreControlGroupProp
               $set={setPct}
               $attention={attentionPct}
               $track={cTrack}
-              $set_c={cDone}
+              $set_c={cSuccess}
               $att_c={cWarning}
-              $calm={calm}
             />
           : null}
         </StyledCompletion>
@@ -470,6 +523,7 @@ export const CompactToolbar = memo((reqoreProps: Partial<IReqoreControlGroupProp
           </ReqoreControlGroup>
         </ReqoreControlGroup>
       : null}
+      {calmLine}
     </ReqoreControlGroup>
   );
 });

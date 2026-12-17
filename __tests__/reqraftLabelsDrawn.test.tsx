@@ -74,7 +74,7 @@ describe('a calm form', () => {
     calmForm();
     await waitFor(() => expect(document.body.textContent).toContain('Required · add a value'));
     expect(document.body.textContent).toContain('To fill in');
-    expect(document.body.textContent).toContain('1/2 set');
+    expect(document.body.textContent).toContain('1 of 2 set');
     expect(document.body.textContent).toContain('1 to fill in →');
   });
 

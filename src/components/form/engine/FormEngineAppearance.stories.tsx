@@ -443,7 +443,7 @@ export const Calm: Story = {
     docs: {
       description: {
         story:
-          'The default appearance (calm) over the same filled form, with no `appearance` passed: the sections are plain panels on the theme’s panel surface with label/value rows split by hairlines, labels gray, group headings in sentence case, the count a quiet number, help text on the panel surface, no dot on a healthy row, No as a word, and a short meter whose done part is gray.',
+          'The default appearance (calm) over the same filled form, with no `appearance` passed: the sections are plain panels on the theme’s panel surface with label/value rows split by hairlines, labels gray, group headings in sentence case, the count a quiet number, help text on the panel surface, no dot on a healthy row, No as a word, and under the filter one grey line, "Everything required is set", with no meter and no percentage.',
       },
     },
   },
@@ -510,14 +510,17 @@ export const Calm: Story = {
     expect(row('remote')!.textContent).toContain('No');
     expect(row('remote')!.querySelector('.reqore-tag')).toBeNull();
 
-    // The readiness line: the word in the text color, the meter's done part gray.
+    // The readiness line, under the filter: one grey sentence, no meter and no percentage.
     const status = document.querySelector<HTMLElement>('.options-readfirst-status')!;
-    expect(status.textContent).toBe('Ready');
+    expect(status.textContent).toBe('Everything required is set');
     expect(isGrey(getComputedStyle(status).color)).toBe(true);
-    const bar = document.querySelector<HTMLElement>('.options-readfirst-completion-bar')!;
-    expect(isGrey(getComputedStyle(bar, '::before').backgroundColor)).toBe(true);
-    expect(bar.getBoundingClientRect().width).toBeLessThanOrEqual(361);
-    expect(bar.getBoundingClientRect().height).toBe(4);
+    expect(getComputedStyle(status).fontSize).toBe('14px');
+    expect(document.querySelector('.options-readfirst-completion-bar')).toBeNull();
+    expect(document.querySelector('.options-readfirst-pct')).toBeNull();
+    const filter = document.querySelector<HTMLElement>('.options-readfirst-search')!;
+    expect(status.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      filter.getBoundingClientRect().bottom
+    );
 
     expectToolbarGlassOverHost();
   },
@@ -534,7 +537,7 @@ export const CalmNeedsAttention: Story = {
     docs: {
       description: {
         story:
-          'A form after a submit attempt (`revealRequired`) in the calm look: the Needs attention section carries one amber dot and a word, each empty required field says **Required · add a value** in amber where its value would be (no red asterisk, no red message), and only the outstanding part of the meter is colored. Opening a required field shows the same words under the editor as plain amber text.',
+          'A form after a submit attempt (`revealRequired`) in the calm look: the Needs attention section carries one amber dot and a word, each empty required field says **Required · add a value** in amber where its value would be (no red asterisk, no red message), and the readiness line under the filter reads "3 need attention → · 1 of 4 set", only the link amber. Opening a required field shows the same words under the editor as plain amber text.',
       },
     },
   },
@@ -560,12 +563,15 @@ export const CalmNeedsAttention: Story = {
     // The amber word is the row's one signal: no dot beside it.
     expectNoDot('display_name');
 
-    // Only the outstanding part of the readiness line is colored.
-    const status = document.querySelector<HTMLElement>('.options-readfirst-status')!;
-    expect(status.textContent).toBe('Incomplete');
-    expect(isGrey(getComputedStyle(status).color)).toBe(true);
+    // Only the outstanding part of the readiness line is colored, and it says no word for the state.
+    const completion = document.querySelector<HTMLElement>('.options-readfirst-completion')!;
+    expect(completion.textContent).not.toContain('Incomplete');
     const link = document.querySelector<HTMLElement>('.options-readfirst-attention-link')!;
+    expect(link.textContent).toBe('3 need attention →');
     expect(isGrey(getComputedStyle(link).color)).toBe(false);
+    const count = [...completion.children].at(-1) as HTMLElement;
+    expect(count.textContent).toMatch(/^\d+ of \d+ set$/);
+    expect(isGrey(getComputedStyle(count).color)).toBe(true);
 
     // Inside an open required field the requirement is plain amber text.
     await _testsClickText('Name');
@@ -1003,7 +1009,7 @@ export const CalmOnAPhone: Story = {
     docs: {
       description: {
         story:
-          'The calm look on a 390px phone: the readiness meter wraps under its words, each row stacks its value under its name inside the section, and nothing scrolls sideways.',
+          'The calm look on a 390px phone: the readiness line under the filter wraps where it must, each row stacks its value under its name inside the section, and nothing scrolls sideways.',
       },
     },
   },

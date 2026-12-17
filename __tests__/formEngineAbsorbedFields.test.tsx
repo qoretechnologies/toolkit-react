@@ -73,12 +73,20 @@ describe('a field that absorbs a sibling', () => {
     expect(rowFor(container, 'other')).toBeTruthy();
   });
 
-  it('still counts the absorbed field in the completion meter', async () => {
-    // The meter reads the options, not the rows — three fields are set, and
-    // absorbing one must not make the form look less complete than it is.
-    const { container } = renderForm();
+  it('still counts the absorbed field in the completion count', async () => {
+    // The count reads the options, not the rows — three fields are set, and
+    // absorbing one must not make the form look less complete than it is. The
+    // classic look prints the count of a complete form; the calm one says only
+    // that everything required is set.
+    const { container } = render(
+      <ReqoreUIProvider>
+        <FetchContext.Provider value={fetchContext}>
+          <FormEngine compact appearance='classic' name='iface' value={VALUE} options={OPTIONS} onChange={vi.fn()} />
+        </FetchContext.Provider>
+      </ReqoreUIProvider>
+    );
 
-    await waitFor(() => expect(container.textContent).toContain('3/3 set'));
+    await waitFor(() => expect(container.textContent).toContain('3 of 3 set'));
   });
 
   it('renders the absorbed control inside its host when the host is opened', async () => {

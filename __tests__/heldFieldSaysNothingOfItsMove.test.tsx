@@ -64,14 +64,14 @@ describe('an open field held in its box', () => {
     const { container } = render(<Form />);
     await fill(container, 'first', 'a');
     // set, and still open where it was opened, with nothing under it saying where it goes
-    await waitFor(() => expect(container.textContent).toContain('1/2 set'));
+    await waitFor(() => expect(container.textContent).toContain('1 of 2 set'));
     expect(container.querySelector('[data-field="first"].readfirst-row-editing')).toBeTruthy();
     expect(container.textContent).not.toContain(NOTE);
     close(container, 'first');
     await waitFor(() => expect(container.querySelector('.readfirst-row-editing')).toBeNull());
 
     await fill(container, 'second', 'b');
-    await waitFor(() => expect(container.textContent).toContain('2/2 set'));
+    await waitFor(() => expect(container.textContent).toContain('Everything required is set'));
     await waitFor(() => expect(container.querySelector('.readfirst-row-editing')).toBeTruthy());
     expect(container.textContent).not.toContain(NOTE);
   });
@@ -80,7 +80,7 @@ describe('an open field held in its box', () => {
     const { container } = render(<Form expandMode='multi' />);
     await fill(container, 'first', 'a');
     await fill(container, 'second', 'b');
-    await waitFor(() => expect(container.textContent).toContain('2/2 set'));
+    await waitFor(() => expect(container.textContent).toContain('Everything required is set'));
     await waitFor(() => expect(container.querySelectorAll('.readfirst-row-editing').length).toBe(2));
     expect(container.textContent).not.toContain(NOTE);
   });

@@ -68,7 +68,10 @@ describe('a warning that asks for nothing', () => {
       await waitFor(() =>
         expect(boxLabelled(container, 'To fill in')?.textContent).toContain('Collections')
       );
-      expect(container.textContent).toContain('Incomplete');
+      // the readiness line counts it as one to fill in (the classic one also says "Incomplete")
+      expect(container.querySelector('.options-readfirst-completion')?.textContent).toContain(
+        '1 to fill in'
+      );
     }
   );
 

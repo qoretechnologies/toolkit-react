@@ -26,11 +26,22 @@ const schema = {
   timeout: { type: 'int', display_name: 'Timeout', default_value: 30 },
 } as unknown as IOptionsSchema;
 
-const renderForm = (value: Record<string, unknown>, readOnly = false) =>
+const renderForm = (
+  value: Record<string, unknown>,
+  readOnly = false,
+  appearance?: 'calm' | 'classic'
+) =>
   render(
     <ReqoreUIProvider>
       <FetchContext.Provider value={fetchContext}>
-        <FormEngine compact name='workflow' options={schema} value={value as never} readOnly={readOnly} />
+        <FormEngine
+          compact
+          name='workflow'
+          appearance={appearance}
+          options={schema}
+          value={value as never}
+          readOnly={readOnly}
+        />
       </FetchContext.Provider>
     </ReqoreUIProvider>
   );
@@ -46,11 +57,12 @@ test('a default nobody set is a row of the form, showing its value', async () =>
   expect(document.querySelector('.form-default-notes, .form-default-note')).toBeNull();
 });
 
-test('a default counts in the meter as the value it is', async () => {
-  renderForm({ name: { type: 'string', value: 'orders' }, timeout: { type: 'int', value: 30 } });
+test('a default counts as the value it is', async () => {
+  // the classic look prints the count of a complete form
+  renderForm({ name: { type: 'string', value: 'orders' }, timeout: { type: 'int', value: 30 } }, false, 'classic');
 
   await waitFor(() =>
-    expect(document.querySelector('.options-readfirst-completion')?.textContent).toContain('3/3 set')
+    expect(document.querySelector('.options-readfirst-completion')?.textContent).toContain('3 of 3 set')
   );
 });
 

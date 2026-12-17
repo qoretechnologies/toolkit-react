@@ -186,7 +186,7 @@ describe('a locked required field and the completeness status', () => {
     return container.querySelector('.options-readfirst-completion')!.textContent || '';
   };
 
-  it('reads Ready, and reports the form valid, when only locked fields are empty', async () => {
+  it('says everything required is set, and reports the form valid, when only locked fields are empty', async () => {
     // The kind is optional and unset, so nothing the author can fill in is
     // missing: the locked fields do not apply. Incomplete with nothing under
     // "Needs attention" would ask for something the form does not let them do.
@@ -206,8 +206,7 @@ describe('a locked required field and the completeness status', () => {
       </ReqoreUIProvider>
     );
     const text = await header(container);
-    expect(text).toContain('Ready');
-    expect(text).not.toContain('Incomplete');
+    expect(text).toBe('Everything required is set');
     expect(text).not.toContain('need attention');
     expect(text).not.toContain('to fill in');
     await waitFor(() => expect(onValidityChange).toHaveBeenLastCalledWith(true, expect.anything()));
@@ -236,11 +235,11 @@ describe('a locked required field and the completeness status', () => {
         </FetchContext.Provider>
       </ReqoreUIProvider>
     );
-    expect(await header(container)).toContain('Ready');
+    expect(await header(container)).toBe('Everything required is set');
     await waitFor(() => expect(onValidityChange).toHaveBeenLastCalledWith(true, expect.anything()));
   });
 
-  it('reads Incomplete once the dependency unlocks an empty required field', async () => {
+  it('counts the field to fill in once the dependency unlocks an empty required field', async () => {
     const onValidityChange = vi.fn();
     const { container } = render(
       <ReqoreUIProvider>
@@ -257,8 +256,8 @@ describe('a locked required field and the completeness status', () => {
       </ReqoreUIProvider>
     );
     const text = await header(container);
-    expect(text).toContain('Incomplete');
-    expect(text).not.toContain('Ready');
+    expect(text).toContain('to fill in');
+    expect(text).not.toContain('Everything required is set');
     expect(text).not.toContain('Draft');
     await waitFor(() =>
       expect(onValidityChange).toHaveBeenLastCalledWith(false, expect.anything())

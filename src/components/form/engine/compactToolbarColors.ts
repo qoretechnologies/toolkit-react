@@ -11,7 +11,7 @@ export interface ICompactToolbarInks {
   success: string;
   /** "Incomplete" and "N need attention": the warning intent in a shade that reads. */
   warning: string;
-  /** The "· 4/6 set" count, a softer shade of the text: as soft as it still reads. */
+  /** The "· 4 of 6 set" count, a softer shade of the text: as soft as it still reads. */
   countOpacity: number;
 }
 

@@ -301,8 +301,13 @@ export interface IFormEngineLabels {
   sortInvalidTooltip: string;
   incomplete: string;
   ready: string;
+  /**
+   * The calm readiness line when nothing in the form needs anything (a host's `readinessLabels.complete` replaces it):
+   * "Everything required is set".
+   */
+  allRequiredSet: string;
   needAttention: (count: number) => string;
-  /** The readiness line's count of what is set, of what the form needs: "3/7 set". */
+  /** The readiness line's count of what is set, of what the form needs: "3 of 7 set". */
   setOfTotal: (set: number, total: number) => string;
   /**
    * The readiness line's link to the required fields nobody has been to yet: the next step, not a fault, so it is
@@ -779,8 +784,9 @@ export const DEFAULT_REQRAFT_LABELS: IReqraftLabels = {
     sortInvalidTooltip: 'Fields needing attention first',
     incomplete: 'Incomplete',
     ready: 'Ready',
+    allRequiredSet: 'Everything required is set',
     needAttention: (count) => `${count} need attention →`,
-    setOfTotal: (set, total) => `${set}/${total} set`,
+    setOfTotal: (set, total) => `${set} of ${total} set`,
     requiredFieldsLeft: (count) => `${count} required ${count === 1 ? 'field' : 'fields'} left`,
     itemsToCheck: (count) => `${count} ${count === 1 ? 'item' : 'items'} to check`,
     toFillIn: (count) => `${count} to fill in →`,
