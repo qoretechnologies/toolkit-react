@@ -1,11 +1,6 @@
-import {
-  ReqoreColumn,
-  ReqoreColumns,
-  ReqoreMessage,
-  useReqoreProperty,
-} from '@qoretechnologies/reqore';
+import { ReqoreColumn, ReqoreMessage, ReqoreSegmentedControl } from '@qoretechnologies/reqore';
 import { IReqoreMessageProps } from '@qoretechnologies/reqore/dist/components/Message';
-import { ComponentProps } from 'react';
+import { useState } from 'react';
 import styled from 'styled-components';
 import LongStringFormField, { ILongStringFormFieldProps } from '../long-string/LongString';
 import { useMarkdownRenderer } from '../../../Description/markdownRendererContext';
@@ -14,16 +9,28 @@ import { useReqraftLabels } from '../../../../helpers/reqraftLabels';
 
 export interface IMarkdownFormFieldProps extends ILongStringFormFieldProps {
   /**
-   * Hide the live preview regardless of the available width.
-   *
-   * The preview is dropped on its own below tablet width; this forces it off
-   * for a host that knows its container is narrow even on a wide viewport.
+   * No preview: the field is its editor alone, with no Write | Preview switch. For a host that shows the rendered
+   * text elsewhere.
    */
   hidePreview?: boolean;
 }
 
-const StyledWrapper = styled(ReqoreColumns)<ComponentProps<typeof ReqoreColumns>>`
+/** What a markdown field shows: the text it is written in, or that text rendered. */
+type TMarkdownView = 'write' | 'preview';
+
+/** The switch above, the editor or the preview under it, as wide as the field. */
+const StyledMarkdownField = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   width: 100%;
+  min-width: 0;
+`;
+
+/** The switch sits at the field's right edge, over the end of the editor. */
+const StyledSwitch = styled.div`
+  display: flex;
+  justify-content: flex-end;
 `;
 
 const StyledLongStringWrapper = styled(ReqoreColumn)`
@@ -33,34 +40,29 @@ const StyledLongStringWrapper = styled(ReqoreColumn)`
   }
 `;
 
-const StyledPreviewColumn = styled(ReqoreColumn)`
-  width: 100%;
-  min-width: 0;
-`;
-
 const StyledPreviewWrapper = styled(ReqoreMessage)<IReqoreMessageProps>`
   & div div {
     justify-content: start;
   }
 `;
 
+/**
+ * A markdown field: its text, and a Write | Preview switch to read that text rendered in the editor's place. The
+ * preview was drawn beside the editor, which halved the column and did not fit a phone, where it was dropped; the
+ * switch gives every width both, at the full width of the field.
+ */
 export const MarkdownFormField = ({ hidePreview, ...rest }: IMarkdownFormFieldProps) => {
   const fieldWords = useReqraftLabels().fields;
   // The shared context is empty unless a host supplied a renderer. The row
-  // inset deliberately draws nothing in that case; the field's live preview
-  // cannot — a blank preview beside the editor is worse than reqraft's own
-  // CommonMark — so it falls back to the built-in view.
+  // inset deliberately draws nothing in that case; the field's preview
+  // cannot -- a blank preview is worse than reqraft's own CommonMark -- so it
+  // falls back to the built-in view.
   const renderMarkdown = useMarkdownRenderer() ?? defaultMarkdownRenderer;
-  // Side-by-side needs room for both halves. `ReqoreColumns` would stack them
-  // instead of dropping one, which on a phone means scrolling past a second
-  // copy of the text you are still typing -- so below tablet width the editor
-  // simply takes the whole field.
-  const isMobileOrTablet = useReqoreProperty('isMobileOrTablet');
-  const showPreview = !hidePreview && !isMobileOrTablet;
-  // An empty field has nothing to preview: the editor takes the row instead of half of it beside an empty band. The
-  // editor stays where it is in the tree when the preview comes, so the first letter typed keeps the caret.
+  const [view, setView] = useState<TMarkdownView>('write');
+  // An empty field has nothing to preview: its Preview is off, and a field emptied while previewed shows its editor.
   const hasSomethingToPreview =
     typeof rest.value === 'string' ? rest.value.trim() !== '' : rest.value != null;
+  const shown: TMarkdownView = hasSomethingToPreview ? view : 'write';
 
   const editor = (
     <StyledLongStringWrapper flexFlow='column'>
@@ -68,21 +70,37 @@ export const MarkdownFormField = ({ hidePreview, ...rest }: IMarkdownFormFieldPr
     </StyledLongStringWrapper>
   );
 
-  if (!showPreview) {
+  if (hidePreview) {
     return editor;
   }
 
   return (
-    <StyledWrapper columnsGap='10px'>
-      {editor}
-      {hasSomethingToPreview ? (
-        <StyledPreviewColumn>
-          <StyledPreviewWrapper size='small' aria-label={fieldWords.preview} flat fluid>
-            {renderMarkdown({ value: rest.value ?? '', compact: true })}
-          </StyledPreviewWrapper>
-        </StyledPreviewColumn>
-      ) : null}
-    </StyledWrapper>
+    <StyledMarkdownField className='reqraft-markdown-field'>
+      <StyledSwitch>
+        <ReqoreSegmentedControl
+          // the field's own control size: one height with the form's other controls
+          size={rest.size}
+          fitSize
+          value={shown}
+          onChange={(value) => setView(value === 'preview' ? 'preview' : 'write')}
+          items={[
+            { value: 'write', label: fieldWords.write },
+            {
+              value: 'preview',
+              label: fieldWords.preview,
+              disabled: !hasSomethingToPreview,
+              tooltip: hasSomethingToPreview ? undefined : fieldWords.nothingToPreview,
+            },
+          ]}
+        />
+      </StyledSwitch>
+      {shown === 'write' ?
+        editor
+      : <StyledPreviewWrapper size='small' aria-label={fieldWords.preview} flat fluid>
+          {renderMarkdown({ value: rest.value ?? '', compact: true })}
+        </StyledPreviewWrapper>
+      }
+    </StyledMarkdownField>
   );
 };
 

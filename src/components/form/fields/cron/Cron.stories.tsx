@@ -43,7 +43,7 @@ export const Default: Story = {
     docs: {
       description: {
         story:
-          'Renders the Cron field with a "1 1 1 1 1" schedule split across the Minute / Hour / Day / Month / Weekday inputs. Typing into a segment fires onChange with the recomposed expression; the clear button resets the value.',
+          'Renders the Cron field with a "1 1 1 1 1" schedule: five boxes, each under its name (Minute, Hour, Day, Month, Weekday), and under them what the schedule reads as, with the clear at the end of that line. Typing into a box fires onChange with the recomposed expression; the clear empties the value, and the story ends on the empty field: five named boxes and no reading line.',
       },
     },
   },

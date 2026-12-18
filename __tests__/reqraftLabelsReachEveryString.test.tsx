@@ -72,7 +72,8 @@ describe("a field of no fixed type, a cron field and a timeout, in the host's wo
     setReqraftLabels({ fields: { cronParts: { minute: 'Minute (de)', hour: 'Stunde' } } });
     const onChange = vi.fn();
     drawn(<CronFormField value='1 2 3 4 5' onChange={onChange} />);
-    expect(screen.getByPlaceholderText('Stunde')).toBeTruthy();
+    // the name over its box
+    expect(screen.getByText('Stunde')).toBeTruthy();
     act(() => {
       screen.getByLabelText('Stunde').focus();
     });

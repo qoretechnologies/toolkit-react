@@ -2053,7 +2053,7 @@ export const OneRhythm: Story = {
     docs: {
       description: {
         story:
-          'Renders a calm form with six fields open and two read. Every open editor is one height (32px): text, a long text, a number, a date, the choices and the color picker’s inputs. A number and a date take a short width (a number at most 200px, a date as wide as its words), text takes the value column. Labels read at 14px; a binary value reads in the code face, while a hash’s host reads in the row’s own type.',
+          'Renders a calm form with six fields open and two read. Every open editor is one height (32px): text, a long text, a number, a date, the choices and the color picker’s inputs. A number and a date take a short width (a number at most 200px, a date as wide as its words), text takes the value column. Labels read at 14px; a binary value reads in the code face, while a hash’s host reads in the row’s own type, its keys starting where the row’s other values do.',
       },
     },
   },
@@ -2080,6 +2080,16 @@ export const OneRhythm: Story = {
       return value!;
     });
     expect(isMonospace(host)).toBe(false);
+
+    // a hash read in its row has no heading of its own (its name is the row's label): its keys start where the
+    // row's other values do
+    const keys = row('connection')!.querySelector<HTMLElement>('.schema-view-fields')!;
+    expect(
+      Math.abs(
+        (keys.firstElementChild as HTMLElement).getBoundingClientRect().left -
+          payload.getBoundingClientRect().left
+      )
+    ).toBeLessThanOrEqual(1);
   },
 };
 
@@ -2104,6 +2114,163 @@ export const OneRhythmOnAPhone: Story = {
           Math.abs(controlsOf(field)[0].getBoundingClientRect().width - columnWidth)
         ).toBeLessThanOrEqual(40);
       }
+      await waitFor(() =>
+        expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+          document.documentElement.clientWidth
+        )
+      );
+    });
+  },
+};
+
+/* --------------------------------------------------------------------------
+ * The editors that were their own layouts: markdown, cron, a hash, any
+ * ------------------------------------------------------------------------ */
+
+const EDITORS_OPTIONS = {
+  readme: { type: 'string', ui_type: 'markdown', display_name: 'Read me' },
+  schedule: { type: 'string', ui_type: 'cron', display_name: 'Schedule' },
+  endpoint: {
+    type: 'hash',
+    display_name: 'Endpoint',
+    arg_schema: {
+      host: { type: 'string', display_name: 'Host' },
+      port: { type: 'int', display_name: 'Port' },
+      secure: { type: 'bool', display_name: 'Secure' },
+    },
+  },
+  sample: { type: 'any', display_name: 'Sample value' },
+};
+
+const EDITORS_OPEN = ['readme', 'schedule', 'endpoint', 'sample'];
+
+const EDITORS_ARGS: Partial<IFormEngineProps> = {
+  options: EDITORS_OPTIONS as never,
+  groups: undefined,
+  alwaysExpandedOptions: EDITORS_OPEN,
+  value: {
+    readme: { type: 'string', value: '# Order sync\n\nRuns every night after the **warehouse** export.' },
+    schedule: { type: 'string', value: '0 0 * * *' },
+    endpoint: {
+      type: 'hash',
+      value: {
+        host: { type: 'string', value: 'example.com' },
+        port: { type: 'int', value: 443 },
+        secure: { type: 'bool', value: true },
+      },
+    },
+    sample: { type: 'string', value: 'hello' },
+  } as never,
+};
+
+/** Waits for every editor of the story to be open. */
+const editorsOpen = () =>
+  waitFor(
+    () => {
+      for (const field of EDITORS_OPEN) {
+        expect(openField(field)).toBeTruthy();
+      }
+    },
+    { timeout: 15000 }
+  );
+
+/**
+ * The four editors at one control height: the markdown switch over its editor, ending where it ends; the cron's
+ * five boxes in a line, each under its name, with its reading as a line under them (no band).
+ */
+const expectEditorsInRhythm = (height: number) => {
+  const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThanOrEqual(1);
+
+  const readme = openField('readme')!;
+  const switcher = readme.querySelector<HTMLElement>('[role="radiogroup"]')!.getBoundingClientRect();
+  const editor = readme.querySelector<HTMLElement>('textarea')!.getBoundingClientRect();
+  near(switcher.height, height);
+  expect(switcher.bottom).toBeLessThanOrEqual(editor.top);
+  near(switcher.right, editor.right);
+
+  const schedule = openField('schedule')!;
+  const names = [...schedule.querySelectorAll<HTMLElement>('.reqraft-cron-part-name')];
+  const boxes = [...schedule.querySelectorAll<HTMLElement>('input')];
+  expect(names.map((name) => name.textContent)).toEqual(['Minute', 'Hour', 'Day', 'Month', 'Weekday']);
+  expect(boxes).toHaveLength(5);
+  boxes.forEach((box, index) => {
+    const drawn = box.closest<HTMLElement>('.reqore-control')!.getBoundingClientRect();
+    near(drawn.height, height);
+    // one line, each box under its own name
+    near(drawn.top, boxes[0].closest<HTMLElement>('.reqore-control')!.getBoundingClientRect().top);
+    expect(names[index].getBoundingClientRect().bottom).toBeLessThanOrEqual(drawn.top);
+    near(names[index].getBoundingClientRect().left, drawn.left);
+  });
+  // every name whole: none is cut to fit its box
+  for (const name of names) {
+    expect(name.scrollWidth, `${name.textContent}: whole`).toBeLessThanOrEqual(name.clientWidth);
+  }
+  // the boxes take the field's width, no more; its clear is at the end of the line that reads the schedule
+  const cron = schedule.querySelector<HTMLElement>('.reqraft-cron-parts')!.getBoundingClientRect();
+  near(boxes[0].closest<HTMLElement>('.reqore-control')!.getBoundingClientRect().left, cron.left);
+  near(boxes[4].closest<HTMLElement>('.reqore-control')!.getBoundingClientRect().right, cron.right);
+  // the names a size smaller where the field is under 300px of its own width (a phone), 11px
+  for (const name of names) {
+    const fontSize = parseFloat(getComputedStyle(name).fontSize);
+    if (cron.width < 300) {
+      expect(fontSize, `${name.textContent}: small`).toBe(11);
+    } else {
+      expect(fontSize, `${name.textContent}: its size`).toBeGreaterThan(11);
+    }
+  }
+  const reading = schedule.querySelector<HTMLElement>('.reqraft-cron-reading')!;
+  expect(reading.classList.contains('options-field-message-line')).toBe(true);
+  expect(reading.textContent).toMatch(/12:00/);
+  const clear = schedule.querySelector<HTMLElement>('.reqraft-cron-clear')!.getBoundingClientRect();
+  near(clear.right, cron.right);
+  expect(clear.top).toBeGreaterThanOrEqual(boxes[0].getBoundingClientRect().bottom);
+
+  // the hash's keys: a name column of their own inside the field, every name on one edge, every value on another
+  const endpoint = openField('endpoint')!;
+  const keyRows = ['host', 'port', 'secure'].map(
+    (key) => endpoint.querySelector<HTMLElement>(`[data-field="${key}"]`)!
+  );
+  const lefts = (selector: string) =>
+    keyRows.map((keyRow) => keyRow.querySelector<HTMLElement>(selector)!.getBoundingClientRect().left);
+  const nameLefts = lefts('.options-readfirst-label-text');
+  const valueLefts = lefts('.options-readfirst-valuetext');
+  nameLefts.forEach((left) => near(left, nameLefts[0]));
+  valueLefts.forEach((left) => near(left, valueLefts[0]));
+  expect(nameLefts[0]).toBeGreaterThanOrEqual(editor.left - 1);
+  expect(valueLefts[0]).toBeGreaterThan(nameLefts[0]);
+};
+
+export const EditorsKeepTheRhythm: Story = {
+  args: EDITORS_ARGS,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders a calm form with four editors open that used to have layouts of their own, at one control height (32px). The markdown text has a Write | Preview switch over its editor, ending where the editor ends. The cron schedule is five boxes across the field, each under its name, with what it reads as ("At 12:00 AM") on a line under them and its clear at that line’s end. The hash’s keys sit in a name column of their own, and the value of any type is written as text.',
+      },
+    },
+  },
+  play: async () => {
+    await editorsOpen();
+    await waitFor(() => expectEditorsInRhythm(32), { timeout: 10000 });
+  },
+};
+
+export const EditorsKeepTheRhythmOnAPhone: Story = {
+  args: EDITORS_ARGS,
+  parameters: {
+    qlip: { viewport: PHONE_VIEWPORT },
+    docs: {
+      description: {
+        story:
+          'The same four editors on a phone (390px), at Reqore’s normal control height (38px): the switch over the markdown editor, the cron’s five boxes still in one line under their whole names, and nothing runs off the screen.',
+      },
+    },
+  },
+  play: async () => {
+    await _testsWithViewport(PHONE_VIEWPORT.width, PHONE_VIEWPORT.height, async () => {
+      await editorsOpen();
+      await waitFor(() => expectEditorsInRhythm(38), { timeout: 10000 });
       await waitFor(() =>
         expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
           document.documentElement.clientWidth

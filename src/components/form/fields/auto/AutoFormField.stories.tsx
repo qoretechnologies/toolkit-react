@@ -15,6 +15,8 @@ import jsyaml from 'js-yaml';
 import { useEffect, useState } from 'react';
 
 import { StoryMeta } from '../../../../types';
+import { PHONE_VIEWPORT } from '../../../../stories/tracking';
+import { _testsWithViewport } from '../../../../stories/Tests/utils';
 import { buildTemplates } from '../../../../helpers/templates';
 import { defaultQorusTypes } from '../../../../hooks/useQorusTypes';
 import { FormEngine } from '../../engine/FormEngine';
@@ -128,6 +130,23 @@ const expectUncovered = async (control: HTMLElement) => {
     );
     await expect(hit !== null && (hit === control || control.contains(hit))).toBe(true);
   }
+};
+
+/** A field that offers types of its own: its picker and the value it is writing, as drawn. */
+const typedRow = async (canvasElement: HTMLElement) => {
+  const row = await waitFor(
+    () => {
+      const found = canvasElement.querySelector<HTMLElement>('.auto-field-typed-row');
+      expect(found).toBeTruthy();
+      return found!;
+    },
+    { timeout: 10000 }
+  );
+  const picker = row.querySelector<HTMLElement>('[aria-haspopup]')!;
+  const value = [...row.querySelectorAll<HTMLElement>('input, textarea, [contenteditable="true"]')].find(
+    (element) => !picker.contains(element)
+  )!;
+  return { picker: picker.getBoundingClientRect(), value: value.getBoundingClientRect() };
 };
 
 const expectOffered = async (popover: HTMLElement, labels: string[]) => {
@@ -290,11 +309,16 @@ export const AllowedTypesSubset: Story = {
     docs: {
       description: {
         story:
-          'Renders AutoFormField with allowedTypes restricted to Integer and Text. The type picker offers exactly those 2 types, with no item count, and the field can be typed into meanwhile without being asked for a data type.',
+          'Renders AutoFormField with allowedTypes restricted to Integer and Text: the type picker first, the value beside it on one line. The picker offers exactly those 2 types, with no item count, and the field can be typed into meanwhile without being asked for a data type.',
       },
     },
   },
   async play({ canvasElement }) {
+    // the picker first, then the value, on one line
+    const { picker, value } = await typedRow(canvasElement);
+    await expect(Math.abs(picker.top - value.top)).toBeLessThanOrEqual(2);
+    await expect(picker.right).toBeLessThanOrEqual(value.left);
+
     await expect(within(canvasElement).queryByText('Please select data type')).not.toBeInTheDocument();
     const popover = await openTypePicker(canvasElement);
     await expectOffered(popover, ['Integer', 'Text']);
@@ -655,6 +679,59 @@ export const AutoDoesNotChangeTypeBackToAuto: Story = {
     await closeTypePicker(popover);
     const editor = await within(canvasElement).findByDisplayValue('test');
     await expectUncovered(editor);
+  },
+};
+
+/** Two allowed types, given after the field is drawn (a host that loads them). */
+const TYPES_GIVEN_LATER = [
+  { name: 'int', display_name: 'Integer' },
+  { name: 'string', display_name: 'Text' },
+] as const;
+
+export const AllowedTypesOnAPhone: Story = {
+  render(args) {
+    const [value, setValue] = useState<any>(args.value);
+    const [allowedTypes, setAllowedTypes] = useState<typeof args.allowedTypes>(undefined);
+    useEffect(() => {
+      const timer = setTimeout(() => setAllowedTypes([...TYPES_GIVEN_LATER]), 300);
+      return () => clearTimeout(timer);
+    }, []);
+    return (
+      <AutoFormField
+        {...args}
+        allowedTypes={allowedTypes}
+        value={value}
+        onChange={(name, value, type, canBeNull) => {
+          args.onChange?.(name, value, type, canBeNull);
+          setValue(value);
+        }}
+      />
+    );
+  },
+  parameters: {
+    qlip: { viewport: PHONE_VIEWPORT },
+    docs: {
+      description: {
+        story:
+          'The field of two allowed types on a phone (390px), its types given after it is drawn: the type picker, once it is there, stacks over the value, which takes the whole width, and nothing runs off the screen.',
+      },
+    },
+  },
+  async play({ canvasElement }) {
+    await _testsWithViewport(PHONE_VIEWPORT.width, PHONE_VIEWPORT.height, async () => {
+      await waitFor(
+        async () => {
+          const { picker, value } = await typedRow(canvasElement);
+          expect(picker.bottom).toBeLessThanOrEqual(value.top);
+        },
+        { timeout: 10000 }
+      );
+      await waitFor(() =>
+        expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+          document.documentElement.clientWidth
+        )
+      );
+    });
   },
 };
 

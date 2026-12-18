@@ -63,8 +63,11 @@ export interface IFieldLabels {
   /** The control of a field that can be null. */
   setAsNull: string;
   unsetNull: string;
-  /** The rendered half of a markdown field. */
+  /** A markdown field's switch: its text as written, and that text rendered. */
+  write: string;
   preview: string;
+  /** Why a markdown field's Preview is off: it holds nothing yet. */
+  nothingToPreview: string;
   /** An object written as text: keep or drop what was typed. */
   save: string;
   discard: string;
@@ -141,7 +144,9 @@ export const DEFAULT_FIELD_LABELS: IFieldLabels = {
   unknownType: 'Unknown type!',
   setAsNull: 'Set as null',
   unsetNull: 'Unset null',
+  write: 'Write',
   preview: 'Preview',
+  nothingToPreview: 'Nothing to preview yet',
   save: 'Save',
   discard: 'Discard',
   notValid: (format) => `Not a valid ${format}`,

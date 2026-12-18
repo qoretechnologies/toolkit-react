@@ -258,7 +258,8 @@ const StyledFields = styled.div<{ $flush?: boolean }>`
   /* The supporting fields step in under the heading, so the heading keeps the
      left edge to itself. This is the half that answers "the name is written in
      the position of the label": with the labels indented, it no longer is.
-     Named values have no heading to step in under, so they keep the edge. */
+     Named values have no heading to step in under, so they keep the edge, and so
+     does a calm form's hash read in its row: its name is the row's label. */
   padding-left: ${({ $flush }) => ($flush ? '0' : '14px')};
   display: grid;
   grid-template-columns: var(${LABEL_COL_VAR}, 140px) minmax(0, 1fr);
@@ -574,6 +575,7 @@ const SchemaRecord = ({
   colors,
   skipKey,
   name,
+  underHeading,
 }: {
   record: Record<string, unknown>;
   schema: IQorusFormSchema;
@@ -587,6 +589,8 @@ const SchemaRecord = ({
    * shown alone.
    */
   name?: string;
+  /** A list item's heading is drawn above the fields, so they step in under it. */
+  underHeading?: boolean;
 }) => {
   // The SAME host renderer the row above uses for a `code-editor` field. Read
   // from context rather than threaded through props: a nested level is arbitrarily
@@ -600,6 +604,10 @@ const SchemaRecord = ({
   const labelOpacity = useReadableOpacity(0.55);
   const keys = orderedKeys(record, schema).filter((key) => key !== skipKey);
   const named = name !== undefined;
+  // Fields step in only under a heading. A calm form's hash has none: read in its row, its keys start where the
+  // row's other values do (the classic look keeps its step).
+  const calm = useIsCalmForm();
+  const flush = named || (calm && !underHeading);
 
   if (named && !keys.length) {
     return (
@@ -615,7 +623,7 @@ const SchemaRecord = ({
   return (
     <StyledFields
       className={`schema-view-fields${named ? ' schema-view-named-value' : ''}`}
-      $flush={named}
+      $flush={flush}
     >
       {keys.map((key) => {
         const fieldSchema = schema[key] as TQorusFormFieldSchema | undefined;
@@ -784,6 +792,7 @@ const SchemaLevel = ({
       <>
         {inner.map((item, index) => {
           const record = unwrap(item);
+          const identity = isRecord(record) ? recordIdentity(record, schema, formatValue) : undefined;
           return (
             <StyledItem key={index} className='schema-view-item'>
               <StyledMarker $color={colors.muted}>{index + 1}.</StyledMarker>
@@ -794,7 +803,6 @@ const SchemaLevel = ({
                 {isRecord(record) ?
                   <>
                     {(() => {
-                      const identity = recordIdentity(record, schema, formatValue);
                       if (!identity) {
                         return null;
                       }
@@ -830,6 +838,7 @@ const SchemaLevel = ({
                       showTypes={showTypes}
                       colors={colors}
                       skipKey={titleKeyFor(record, schema)}
+                      underHeading={Boolean(identity)}
                     />
                   </>
                 : <StyledRowValue $color={colors.key}>

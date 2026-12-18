@@ -5,12 +5,14 @@ import { useFormValueLabel } from '../../engine/valueLabel';
 // swaps) so it stays in sync with the IDE. Intentionally-unported IDE types
 // and the full seam list live in `.tasks/FIELD_STACK_REPORT.md`.
 import {
+  NARROW_CONTAINER_BREAKPOINT_PX,
   ReqoreButton,
   ReqoreControlGroup,
   ReqoreErrorBoundary,
   ReqoreMessage,
   ReqoreTag,
 } from '@qoretechnologies/reqore';
+import { useNarrowContainer } from '@qoretechnologies/reqore/dist/hooks/useNarrowContainer';
 import { IReqoreEffect } from '@qoretechnologies/reqore/dist/components/Effect';
 import { IReqoreFormTemplates } from '@qoretechnologies/reqore/dist/components/Textarea';
 import { IWithReqoreSize } from '@qoretechnologies/reqore/dist/types/global';
@@ -244,6 +246,31 @@ export const resolveAutoFieldTypes = (
     : defaultInternalType || type;
 
   return { type, internalType };
+};
+
+/** The picker and value's line takes the field's width, so its own width is what decides whether they fit. */
+const TYPED_ROW_STYLE = { width: '100%', minWidth: 0 };
+
+interface ITypedValueRowProps {
+  picker: React.ReactNode;
+  children: React.ReactNode;
+}
+
+/**
+ * A field that offers types of its own: its picker, then its value, on one line where its own width has room for
+ * both, stacked where it does not (a phone, a narrow column). A component of its own, so it measures its line from
+ * the moment it is drawn: a field gains its picker once its type is set or it is no longer null.
+ */
+const TypedValueRow = ({ picker, children }: ITypedValueRowProps) => {
+  const [rowRef, narrow] = useNarrowContainer(NARROW_CONTAINER_BREAKPOINT_PX);
+  return (
+    <div ref={rowRef} className='auto-field-typed-row' style={TYPED_ROW_STYLE}>
+      <ReqoreControlGroup fluid vertical={narrow} verticalAlign='flex-start'>
+        {picker}
+        {children}
+      </ReqoreControlGroup>
+    </div>
+  );
 };
 
 function AutoField<T = any>({
@@ -1280,23 +1307,28 @@ function AutoField<T = any>({
   return (
     <ReqoreErrorBoundary>
       <ReqoreControlGroup {...rest} className={`auto-field-group`} vertical fluid>
-        {showPicker && (
-          <SelectFormField
-            fixed
-            flat
-            minimal={rest.minimal}
-            size={rest.size}
-            items={types as ISelectFormFieldItem[]}
-            /* A count on a fixed list of types says nothing the open list
-               does not; the host's picker shows none either. */
-            hideItemCount
-            value={currentInternalType}
-            onChange={(value) => {
-              handleTypeChange(name, value as IQorusType);
-            }}
-          />
-        )}
-        {renderField(currentInternalType)}
+        {showPicker ?
+          <TypedValueRow
+            picker={
+              <SelectFormField
+                fixed
+                flat
+                minimal={rest.minimal}
+                size={rest.size}
+                items={types as ISelectFormFieldItem[]}
+                /* A count on a fixed list of types says nothing the open list
+                   does not; the host's picker shows none either. */
+                hideItemCount
+                value={currentInternalType}
+                onChange={(value) => {
+                  handleTypeChange(name, value as IQorusType);
+                }}
+              />
+            }
+          >
+            {renderField(currentInternalType)}
+          </TypedValueRow>
+        : renderField(currentInternalType)}
         {renderAllowedValues(currentInternalType)}
         {canBeNull && (
           <ReqoreButton

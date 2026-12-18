@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { markdown } from '../../../../../mock/fields';
 import { StoryMeta } from '../../../../types';
 import { MarkdownFormField } from './Markdown';
+import { PHONE_VIEWPORT } from '../../../../stories/tracking';
+import { _testsWithViewport } from '../../../../stories/Tests/utils';
 
 const meta = {
   component: MarkdownFormField,
@@ -31,32 +33,48 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+const writeSegment = (canvasElement: HTMLElement) =>
+  within(canvasElement).getByRole('radio', { name: 'Write' });
+const previewSegment = (canvasElement: HTMLElement) =>
+  within(canvasElement).getByRole('radio', { name: 'Preview' });
+
 export const Default: Story = {
   args: {
     'aria-label': 'MarkdownEditor',
   },
-  // A desktop: the preview is drawn beside the editor only above reqore's tablet width (1200px), and the
-  // story run's default viewport is 1200px wide. Reqore answers media queries in a story run since 0.78.
-  globals: { viewport: { value: 'desktop1440' } },
   parameters: {
-    viewport: {
-      options: { desktop1440: { name: 'Desktop', styles: { width: '1440px', height: '900px' } } },
-    },
     docs: {
       description: {
         story:
-          'Renders the Markdown field pre-populated with the sample markdown fixture — the editor and the live preview render side by side, the preview showing the rendered document (headings, bold) rather than the source.',
+          'Renders the Markdown field with the sample markdown: a Write | Preview switch at its right edge over the editor, which takes the whole width. Preview shows the rendered document (headings, bold) in the editor’s place; Write brings the editor back with the text unchanged.',
       },
     },
   },
   async play({ canvasElement, args }) {
     const canvas = within(canvasElement);
     const editor = canvas.getByLabelText('MarkdownEditor');
-    const preview = canvas.getByLabelText('Preview');
 
-    await expect(editor).toBeInTheDocument();
-    await expect(preview).toBeInTheDocument();
     await expect(editor).toHaveValue(args.value);
+    await expect(writeSegment(canvasElement)).toHaveAttribute('aria-checked', 'true');
+    await expect(canvas.queryByLabelText('Preview')).toBeNull();
+    // the editor takes the field's whole width: nothing beside it
+    const field = canvasElement.querySelector<HTMLElement>('.reqraft-markdown-field')!;
+    await expect(editor.getBoundingClientRect().width).toBeGreaterThan(
+      field.getBoundingClientRect().width * 0.95
+    );
+    // the switch ends on the field's right edge
+    const switchBox = canvas.getByRole('radiogroup').getBoundingClientRect();
+    await expect(Math.abs(switchBox.right - field.getBoundingClientRect().right)).toBeLessThanOrEqual(1);
+
+    await userEvent.click(previewSegment(canvasElement));
+    const preview = await canvas.findByLabelText('Preview');
+    await expect(preview.querySelector('h1, h2, h3')).toBeTruthy();
+    await expect(preview.querySelector('strong')).toBeTruthy();
+    await expect(canvas.queryByLabelText('MarkdownEditor')).toBeNull();
+
+    await userEvent.click(writeSegment(canvasElement));
+    await expect(await canvas.findByLabelText('MarkdownEditor')).toHaveValue(args.value);
+    await expect(canvas.queryByLabelText('Preview')).toBeNull();
   },
 };
 
@@ -66,10 +84,12 @@ export const PreviewHidden: Story = {
     hidePreview: true,
   },
   parameters: {
+    // Interaction-only: the editor alone is the Default story's Write view without its switch.
+    qlip: { skip: true },
     docs: {
       description: {
         story:
-          'Renders the Markdown field with the live preview suppressed — the editor takes the whole field. This is what a phone-width screen gets automatically, and what a host forces when it knows its container is narrow even on a wide viewport.',
+          'Renders the Markdown field with no preview: the editor alone, with no Write | Preview switch. A host asks for it when it shows the rendered text elsewhere.',
       },
     },
   },
@@ -77,6 +97,7 @@ export const PreviewHidden: Story = {
     const canvas = within(canvasElement);
 
     await expect(canvas.getByLabelText('MarkdownEditor')).toBeInTheDocument();
+    await expect(canvas.queryByRole('radiogroup')).toBeNull();
     await expect(canvas.queryByLabelText('Preview')).toBeNull();
   },
 };
@@ -86,16 +107,11 @@ export const AnEmptyFieldHasNoPreview: Story = {
     'aria-label': 'MarkdownEditor',
     value: '',
   },
-  // the preview is drawn beside the editor only above tablet width
-  globals: { viewport: { value: 'desktop1440' } },
   parameters: {
-    viewport: {
-      options: { desktop1440: { name: 'Desktop', styles: { width: '1440px', height: '900px' } } },
-    },
     docs: {
       description: {
         story:
-          'Renders an empty Markdown field on a desktop: with nothing to preview, the editor takes the whole row and no preview is drawn beside it. Typing the first words brings the preview in beside the editor, and the caret stays where it was typing.',
+          'Renders an empty Markdown field: its Preview is off, as there is nothing to render yet. Typing the first words turns it on without moving the editor, and the caret stays where it was typing.',
       },
     },
   },
@@ -103,19 +119,46 @@ export const AnEmptyFieldHasNoPreview: Story = {
     const canvas = within(canvasElement);
     const editor = canvas.getByLabelText('MarkdownEditor');
 
-    await expect(canvas.queryByLabelText('Preview')).toBeNull();
-    const row = editor.closest<HTMLElement>('.reqore-columns')!;
-    // the editor's column takes the row: nothing beside it
-    await expect(row.children).toHaveLength(1);
-    await expect((row.firstElementChild as HTMLElement).getBoundingClientRect().width).toBeGreaterThan(
-      row.getBoundingClientRect().width * 0.95
-    );
+    await expect(previewSegment(canvasElement)).toBeDisabled();
+    const top = editor.getBoundingClientRect().top;
 
     await userEvent.click(editor);
     await userEvent.keyboard('Hello **there**');
-    await waitFor(() => expect(canvas.getByLabelText('Preview')).toBeInTheDocument());
-    await expect(canvas.getByLabelText('Preview')).toHaveTextContent('Hello there');
+    await waitFor(() => expect(previewSegment(canvasElement)).toBeEnabled());
     await expect(document.activeElement).toBe(canvas.getByLabelText('MarkdownEditor'));
     await expect(canvas.getByLabelText('MarkdownEditor')).toHaveValue('Hello **there**');
+    await expect(canvas.getByLabelText('MarkdownEditor').getBoundingClientRect().top).toBe(top);
+
+    await userEvent.click(previewSegment(canvasElement));
+    await expect(await canvas.findByLabelText('Preview')).toHaveTextContent('Hello there');
+  },
+};
+
+export const OnAPhone: Story = {
+  args: {
+    'aria-label': 'MarkdownEditor',
+  },
+  parameters: {
+    qlip: { viewport: PHONE_VIEWPORT },
+    docs: {
+      description: {
+        story:
+          'The Markdown field on a phone (390px), showing its Preview: the switch at its right edge and the rendered document across the whole width. Nothing runs off the screen.',
+      },
+    },
+  },
+  async play({ canvasElement }) {
+    await _testsWithViewport(PHONE_VIEWPORT.width, PHONE_VIEWPORT.height, async () => {
+      const canvas = within(canvasElement);
+      await userEvent.click(previewSegment(canvasElement));
+      const preview = await canvas.findByLabelText('Preview');
+      await expect(preview.querySelector('strong')).toBeTruthy();
+      await waitFor(() =>
+        expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+          document.documentElement.clientWidth
+        )
+      );
+      await expect(preview.getBoundingClientRect().right).toBeLessThanOrEqual(PHONE_VIEWPORT.width);
+    });
   },
 };

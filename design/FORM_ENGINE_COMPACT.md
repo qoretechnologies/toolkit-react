@@ -326,6 +326,22 @@ These are rules: every surface that shows help, a hover or a choice follows them
   draws no box of its own, so its rows' words start and end on the host's content edges, and their hover bands
   and hairlines reach 12px past them into the host's margin (`CALM_PLAIN_BLEED`); the host leaves at least that.
   A sub-form inside another form's card keeps its inset. Stories: `CalmPlainFormSitsOnItsEdge` (+ `OnAPhone`).
+- **Editors keep the row's layout.** The editors that had layouts of their own follow the row's:
+  - A markdown field is its editor at the field's whole width, with a Write | Preview switch at its right edge at
+    the field's control size; Preview draws the rendered text in the editor's place, and is off while there is
+    nothing to render (a field emptied while previewed shows its editor). `hidePreview` leaves the editor alone,
+    with no switch. Both looks.
+  - A calm cron is five equal boxes across the field, each under its name (a size smaller, 11px, where the field
+    is under 300px of its own width: `useNarrowContainer`), and under them what it reads as, a message line with a
+    clock, with the field's clear at that line's end. The classic look keeps its row of boxes and its message.
+  - A calm hash read in its row has no heading of its own (its name is the row's label), so its keys start where
+    the row's other values do; a list item's fields still step in under the item's heading. Open, a hash's keys
+    are a name column of their own inside the field (its sub-form).
+  - An Any field keeps no type picker: what is written is stored untyped, and a set type comes from the field's
+    ⋮ menu. A field that offers types of its own (`allowedTypes`) has its picker first and its value beside it on
+    one line, stacked where the field is under 480px of its own width (`NARROW_CONTAINER_BREAKPOINT_PX`).
+  Stories: `EditorsKeepTheRhythm` (+ `OnAPhone`), `Markdown` (`Default`, `AnEmptyFieldHasNoPreview`, `OnAPhone`),
+  `Cron · Default`, `Auto · AllowedTypesSubset` (+ `AllowedTypesOnAPhone`), `OneRhythm` (a hash's keys).
 
 ## Where the logic lives
 

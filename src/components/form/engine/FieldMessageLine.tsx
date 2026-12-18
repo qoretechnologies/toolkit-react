@@ -37,6 +37,8 @@ export interface IFieldMessageLineProps
   plain?: boolean;
   /** What follows the sentence under it: a details reveal, values it offers. */
   children?: ReactNode;
+  /** The line's icon in place of its intent's: a reading of the value rather than a message about it (a clock). */
+  icon?: IReqoreIconName;
 }
 
 /** The sentence as it is drawn: the author's markdown through the host's renderer, else as it is. */
@@ -90,7 +92,18 @@ const StyledFieldMessageLine = styled.div`
  * because the sentence is then all there is to say it. A note (info, success, none) is grey, its word and icon too.
  */
 export const FieldMessageLine = memo(
-  ({ intent, title, content, markdown, plain, children, className, style, ...rest }: IFieldMessageLineProps) => {
+  ({
+    intent,
+    title,
+    content,
+    markdown,
+    plain,
+    children,
+    icon,
+    className,
+    style,
+    ...rest
+  }: IFieldMessageLineProps) => {
     const theme = useReqoreTheme();
     const markdownRenderer = useMarkdownRenderer();
     const tone = intent === 'danger' || intent === 'warning' ? intent : undefined;
@@ -113,7 +126,7 @@ export const FieldMessageLine = memo(
       >
         {plain ? null : (
           <ReqoreIcon
-            icon={MESSAGE_ICONS[tone ?? 'note']}
+            icon={icon ?? MESSAGE_ICONS[tone ?? 'note']}
             size='13px'
             color={(toneInk ?? quietInk) as never}
             className='options-field-message-icon'
@@ -147,11 +160,11 @@ export interface IFieldMessageProps extends IFieldMessageLineProps {
  * A message about a field in the form's look: the calm line (`FieldMessageLine`), or the classic look's flat
  * message, which stays as it was.
  */
-export const FieldMessage = memo(({ classic, plain, ...line }: IFieldMessageProps) => {
+export const FieldMessage = memo(({ classic, plain, icon, ...line }: IFieldMessageProps) => {
   const calm = useIsCalmForm();
   const markdownRenderer = useMarkdownRenderer();
   if (calm) {
-    return <FieldMessageLine {...line} plain={plain} />;
+    return <FieldMessageLine {...line} plain={plain} icon={icon} />;
   }
   const { intent, title, content, markdown, children, ...rest } = line;
   return (
