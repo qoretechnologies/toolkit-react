@@ -186,6 +186,7 @@ export const CronFormField = ({
   );
   const clear = (
     <ReqoreButton
+      tapArea
       fixed
       size={size}
       // calm: a quiet icon at the end of the reading line

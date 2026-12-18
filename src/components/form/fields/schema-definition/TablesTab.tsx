@@ -95,6 +95,7 @@ export const TablesTab = memo(
                   : [
                       {
                         icon: 'DeleteBinLine',
+                        // no tap area yet: Reqore's fit check takes it for overflow and folds this bar into its menu
                         minimal: true,
                         flat: true,
                         ...destructive,

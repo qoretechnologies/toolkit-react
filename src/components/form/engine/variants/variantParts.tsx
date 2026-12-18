@@ -252,6 +252,7 @@ export const VariantToolbar = ({ form }: { form: TVariantForm }) => {
   return (
     <ReqoreControlGroup verticalAlign='center' fluid>
       <ReqoreInput
+        clearButtonTapArea
         placeholder='Filter fields…'
         icon='Search2Line'
         iconColor='muted'
@@ -264,6 +265,7 @@ export const VariantToolbar = ({ form }: { form: TVariantForm }) => {
       {/* Show short descriptions under every field — like the compact engine's
           "Show all descriptions" toggle. Icon-only; info-intent when active. */}
       <ReqoreButton
+        tapArea
         fixed
         flat
         minimal

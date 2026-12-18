@@ -212,6 +212,7 @@ export const LongStringFormField = ({
     );
     return (
       <ReqoreInput
+        clearButtonTapArea
         {...boxProps}
         fluid
         value={localValue}
@@ -224,6 +225,7 @@ export const LongStringFormField = ({
 
   return (
     <ReqoreTextarea
+      clearButtonTapArea
       /* A one-line field holds no line break, but a long one wraps: it grows with its text, so the whole value
          is read in the row's editor (an editable row shows three lines of it, and the rest is here). It offers
          no resize grip: its height is its text's, and in its one-line height the clear button covered the

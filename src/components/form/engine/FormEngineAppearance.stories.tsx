@@ -26,6 +26,7 @@ import { IConditionalFieldMessage } from './OptionFieldMessages';
 import { TAP_TARGET_PX } from '../fields/color/Color';
 import { SHORT_CONTROL_MAX_WIDTH } from '../fields/shortControl';
 import { withCoarsePointer } from '../../../stories/coarsePointer';
+import { expectReachedBeside } from '../../../stories/tapArea';
 import { withTouchScreen } from '../../../stories/touchScreen';
 import { PHONE_VIEWPORT } from '../../../stories/tracking';
 
@@ -2277,7 +2278,7 @@ export const OneRhythmOnATouchScreen: Story = {
     docs: {
       description: {
         story:
-          'The same form on a touch screen as wide as a desktop (1280px, a tablet held sideways): every open editor is Reqore’s normal control height (38px), a finger’s target, while the form keeps its label column and a number and a date stay short. An open field’s name, which closes it, is a finger’s target down its row (on a phone, down to its editor). The color picker’s inputs are finger-sized (at least 44px), its stated exception. Every field’s ⋯ is one size, and nothing runs off the screen.',
+          'The same form on a touch screen as wide as a desktop (1280px, a tablet held sideways): every open editor is Reqore’s normal control height (38px), a finger’s target, while the form keeps its label column and a number and a date stay short. An open field’s name, which closes it, is a finger’s target down its row (on a phone, down to its editor). The color picker’s inputs are finger-sized (at least 44px), its stated exception. Every field’s ⋯ is one size, and it, a help ?, a clear × and a section’s fold each take a finger that lands just beside them. Nothing runs off the screen.',
       },
     },
   },
@@ -2326,6 +2327,34 @@ export const OneRhythmOnATouchScreen: Story = {
       expect(tap.bottom).toBeLessThanOrEqual(tap.row.bottom + 0.5);
       expectShortControls();
       expectOneFieldMenu();
+      // each small action takes a finger that lands just beside it: a field's ⋯ (beside it on its line: the next
+      // row's is stacked under it), its help ?, a clear × (but on its right, where the field's ⋯ stands), and a
+      // section's fold
+      const menus = [...document.querySelectorAll<HTMLElement>('.options-readfirst-field-menu')];
+      expect(menus.length).toBeGreaterThanOrEqual(RHYTHM_OPEN.length);
+      menus.forEach((menu) => expectReachedBeside(menu, 'a field’s ⋯', ['left of', 'right of']));
+      for (const field of ['name', 'port', 'language']) {
+        expectReachedBeside(
+          openField(field)!.querySelector<HTMLElement>('.options-readfirst-help')!,
+          `the help of ${field}`
+        );
+      }
+      for (const field of ['name', 'port']) {
+        expectReachedBeside(
+          openField(field)!.querySelector<HTMLElement>('.reqore-clear-input-button')!,
+          `the clear of ${field}`,
+          ['left of', 'above', 'below']
+        );
+      }
+      // a section's fold is in its heading, which folds it where it is pressed. Right of it is the card's edge, and
+      // under it the heading ends: Reqore's panel clips its heading, and the fold's area with it
+      const fold = document.querySelector<HTMLElement>('.options-readfirst-group-fold')!;
+      expectReachedBeside(
+        fold,
+        'a section’s fold',
+        ['left of', 'above'],
+        fold.closest('.reqore-panel-title')!
+      );
       await waitFor(() =>
         expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
           document.documentElement.clientWidth

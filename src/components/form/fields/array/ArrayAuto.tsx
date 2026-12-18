@@ -278,6 +278,7 @@ export const ArrayAuto = ({
           onBlur={leaveItem(Number(idx))}
           collapseButtonProps={{
             transparent: true,
+            tapArea: true,
             style: {
               paddingLeft: 0,
               paddingRight: 0,
@@ -295,6 +296,7 @@ export const ArrayAuto = ({
             {
               show: size(localValue) !== 1 && !rest.disabled && !rest.readOnly,
               icon: 'DeleteBinLine',
+              tapArea: true,
               ...destructive,
               className: 'array-auto-item-remove',
               tooltip: fieldWords.removeItem,

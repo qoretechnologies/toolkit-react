@@ -1161,6 +1161,7 @@ export const Expression = ({
           ...destructive,
           textAlign: 'center',
           icon: 'DeleteBinLine',
+          tapArea: true,
           tooltip: words.removeExpressionTooltip,
           fixed: true,
           minimal: true,
@@ -1760,6 +1761,7 @@ const ExpressionBuilderBody = ({
           actions={[
             {
               icon: 'AddCircleLine',
+              tapArea: true,
               show: !readOnly,
               onClick: () => {
                 handleChange(

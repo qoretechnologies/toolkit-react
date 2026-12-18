@@ -97,6 +97,7 @@ export const DynamicValueButton = memo(
     if (onOpen) {
       return (
         <ReqoreButton
+          tapArea
           className='dynamic-value-button'
           icon='BracesLine'
           tooltip={said.insertAValueTooltip}

@@ -419,6 +419,7 @@ export const CompactToolbar = memo((reqoreProps: Partial<IReqoreControlGroupProp
         <ReqoreControlGroup vertical fluid gapSize='normal'>
           <ReqoreControlGroup fluid verticalAlign='center'>
             <ReqoreInput
+              clearButtonTapArea
               fluid
               pill
               icon='Search2Line'
@@ -434,6 +435,7 @@ export const CompactToolbar = memo((reqoreProps: Partial<IReqoreControlGroupProp
             />
             {parts.fields && !readOnly ?
               <ReqoreDropdown
+                tapArea
                 fixed
                 flat
                 filterable
@@ -514,6 +516,7 @@ export const CompactToolbar = memo((reqoreProps: Partial<IReqoreControlGroupProp
             : null}
             {parts.help ?
               <ReqoreButton
+                tapArea
                 fixed
                 flat
                 minimal={showAllDescriptions === true}

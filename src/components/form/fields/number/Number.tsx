@@ -183,6 +183,7 @@ export const NumberFormField = ({
     return (
       // the list a field's templates are browsed in (`TemplateBrowser`): the input keeps the keyboard
       <TemplateBrowser
+        clearButtonTapArea
         {...(rest as any)}
         component={ReqoreInput}
         fluid
@@ -204,6 +205,7 @@ export const NumberFormField = ({
 
   return (
     <ReqoreInput
+      clearButtonTapArea
       fluid
       // a calm form's short control (`ShortControlContext`)
       wrapperStyle={shortStyle}

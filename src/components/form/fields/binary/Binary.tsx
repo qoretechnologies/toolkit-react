@@ -96,6 +96,7 @@ export const ReqraftBinaryFormField = memo(
     return (
       <ReqoreControlGroup vertical fluid>
         <ReqoreTextarea
+          clearButtonTapArea
           scaleWithContent
           fluid
           value={localValue}

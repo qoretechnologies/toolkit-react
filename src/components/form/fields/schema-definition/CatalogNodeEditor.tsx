@@ -663,6 +663,7 @@ const CatalogListEditor = memo(
               return [
                 {
                   icon: 'ArrowUpLine',
+                  tapArea: true,
                   minimal: true,
                   flat: true,
                   size: 'small',
@@ -672,6 +673,7 @@ const CatalogListEditor = memo(
                 },
                 {
                   icon: 'ArrowDownLine',
+                  tapArea: true,
                   minimal: true,
                   flat: true,
                   size: 'small',

@@ -153,6 +153,7 @@ export const ExpressionBuilderArgumentWrapper = memo(
       <>
         {draggable && (
           <ReqoreButton
+            tapArea
             compact
             fixed
             minimal
@@ -270,6 +271,7 @@ export const ExpressionBuilderArgumentWrapper = memo(
             {children}
             {hasMultipleArgs && (
               <ReqoreButton
+                tapArea
                 compact
                 minimal
                 fixed

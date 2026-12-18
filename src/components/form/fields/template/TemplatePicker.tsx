@@ -718,6 +718,7 @@ export const TemplatePicker = memo(
           >
             {levels.length ?
               <ReqoreButton
+                tapArea
                 className='template-picker-back'
                 icon='ArrowLeftSLine'
                 fixed
@@ -775,6 +776,7 @@ export const TemplatePicker = memo(
           </ReqoreControlGroup>
           : null}
           <ReqoreInput
+            clearButtonTapArea
             className='template-picker-search'
             icon='SearchLine'
             placeholder={level ? browserWords.searchIn(level.label) : browserWords.searchTemplates}

@@ -332,6 +332,7 @@ export const ArrayAutoField = memo(
             {!disabled && !readOnly && (
               <>
                 <ReqoreButton
+                  tapArea
                   icon={isEditing ? 'CheckLine' : 'AddLine'}
                   intent={isEditing ? 'info' : undefined}
                   className='array-auto-compact-confirm'
@@ -342,6 +343,7 @@ export const ArrayAutoField = memo(
                 />
                 {isEditing && (
                   <ReqoreButton
+                    tapArea
                     icon='CloseLine'
                     className='array-auto-compact-cancel'
                     tooltip={fieldWords.cancelEditing}
@@ -388,6 +390,7 @@ export const ArrayAutoField = memo(
             className='array-auto-item'
             collapseButtonProps={{
               transparent: true,
+              tapArea: true,
               style: { paddingLeft: 0, paddingRight: 0, minWidth: '10px' },
             }}
             size='small'
@@ -396,6 +399,7 @@ export const ArrayAutoField = memo(
               {
                 show: size(localValue) !== 1 && !disabled && !readOnly,
                 icon: 'DeleteBinLine',
+                tapArea: true,
                 ...destructive,
                 className: 'array-auto-item-remove',
                 tooltip: fieldWords.removeItem,

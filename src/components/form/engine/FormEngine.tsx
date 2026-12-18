@@ -4477,6 +4477,7 @@ const FormEngineImpl = ({
                       (operators as any)[operator as string]?.supports_nesting
                     ) ?
                       <ReqoreButton
+                        tapArea
                         icon='AddLine'
                         disabled={readOnly}
                         fixed
@@ -4486,6 +4487,7 @@ const FormEngineImpl = ({
                     : null}
                     {size(operatorParts) > 1 ?
                       <ReqoreButton
+                        tapArea
                         disabled={readOnly}
                         icon='DeleteBinLine'
                         effect={NegativeColorEffect}
@@ -5766,7 +5768,13 @@ const FormEngineImpl = ({
                           // A box whose own header stays put still lets what is inside it pin: a card's
                           // heading, or a host editor's own band (the host's open test case).
                           $letPin={!stickyBoxHeaders}
-                          collapseButtonProps={{ flat: true, minimal: true, size: 'small' }}
+                          collapseButtonProps={{
+                            className: 'options-readfirst-group-fold',
+                            flat: true,
+                            minimal: true,
+                            size: 'small',
+                            tapArea: true,
+                          }}
                           collapsible
                           // Which boxes start closed is the consumer's call
                           // (`compactCollapsedGroups`, default `['optional']`: the
@@ -6311,6 +6319,7 @@ const FormEngineImpl = ({
             })),
             {
               icon: 'HistoryLine',
+              // no tap area yet: Reqore's fit check takes it for overflow and folds this bar into its menu
               className: 'fields-revert',
               tooltip: feWords.revertChangesTitle,
               minimal: true,
@@ -6324,6 +6333,7 @@ const FormEngineImpl = ({
             },
             {
               icon: 'CodeLine',
+              // no tap area yet: Reqore's fit check takes it for overflow and folds this bar into its menu
               minimal: true,
               className: 'fields-show-types',
               tooltip: showFieldTypes ? feWords.hideFieldTypes : feWords.showFieldTypes,

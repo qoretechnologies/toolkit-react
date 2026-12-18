@@ -27,6 +27,7 @@ export const StringFormField = ({ onChange, sensitive, ...rest }: IStringFormFie
 
   return (
     <ReqoreInput
+      clearButtonTapArea
       wrapperStyle={{
         width: '100%',
       }}

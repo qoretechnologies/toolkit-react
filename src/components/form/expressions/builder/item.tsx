@@ -58,7 +58,7 @@ export const ExpressionItem = ({
         collapsible
         responsiveActions={false}
         responsiveTitle={false}
-        collapseButtonProps={{ size: 'tiny' }}
+        collapseButtonProps={{ size: 'tiny', tapArea: true }}
         {...props}
         $isChild={isChild}
         $isAndOr={isAndOr}
@@ -67,6 +67,7 @@ export const ExpressionItem = ({
           {
             show: focused || readOnly ? false : 'hover',
             icon: 'FullscreenLine',
+            tapArea: true,
             tooltip: words.focusedEditing,
             className: 'expression-item-fullscreen',
             size: 'tiny',

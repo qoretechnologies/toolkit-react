@@ -1401,6 +1401,7 @@ export const CompactRow = memo(
     const revertButton =
       changed ?
         <ReqoreButton
+          tapArea
           className='options-readfirst-revert'
           size='small'
           flat
@@ -1449,6 +1450,7 @@ export const CompactRow = memo(
     const clearValueButton =
       hasValue && !readOnly && editorLacksOwnClear && !alwaysOpen ?
         <ReqoreButton
+          tapArea
           className='options-readfirst-clear'
           size='small'
           flat
@@ -1493,6 +1495,7 @@ export const CompactRow = memo(
     const cancelEditButton =
       !isPassiveCloseAction && editedSinceOpened && !alwaysOpen ?
         <ReqoreButton
+          tapArea
           className='options-readfirst-cancel'
           size='small'
           flat
@@ -1627,6 +1630,7 @@ export const CompactRow = memo(
     const closeLabel = showCheck ? feWords.done : feWords.closeField;
     const closeExpandedFieldButton = alwaysOpen ? null : (
       <ReqoreButton
+        tapArea
         className='options-readfirst-done'
         size='small'
         // Calm: a neutral button. Closing a field is not a healthy figure and
@@ -1690,6 +1694,7 @@ export const CompactRow = memo(
     const helpIcon =
       schema?.desc || schema?.short_desc || typeSentence ?
         <ReqoreButton
+          tapArea
           icon='QuestionLine'
           /* `small`, as the row's other controls are (its clear, its list, Done, its revert): it was `tiny` with a
              mouse, and stood 26px high beside the open editor's 32px buttons. A finger had `small`
@@ -1911,6 +1916,7 @@ export const CompactRow = memo(
     // the same as its read row's (`calmFieldMenuItems`).
     const moreMenuButton = (
       <ReqoreDropdown
+        tapArea
         // calm: the field's one ⋯, found by the class its read row's has too
         className={calm ? 'options-readfirst-more options-readfirst-field-menu' : 'options-readfirst-more'}
         icon={calm ? 'MoreFill' : 'More2Fill'}
@@ -2396,6 +2402,7 @@ export const CompactRow = memo(
                   inline row's Clear. Empties the value (keeps the field). Calm: in the ⋯. */}
               {hasValue && !readOnly && !alwaysOpen && !calm ?
                 <ReqoreButton
+                  tapArea
                   size='small'
                   icon='DeleteBinLine'
                   minimal
@@ -2790,6 +2797,7 @@ export const CompactRow = memo(
           onPointerLeave={() => setHighlightedOptions([])}
         >
           <ReqoreDropdown
+            tapArea
             className='options-readfirst-lock-deps'
             size='tiny'
             minimal
@@ -2962,6 +2970,7 @@ export const CompactRow = memo(
         {/* calm: Revert is in the field's ⋯ */}
         {changed && !readOnly && !hidden && !calm ?
           <ReqoreButton
+            tapArea
             className='options-readfirst-revert'
             size='tiny'
             flat
@@ -3444,6 +3453,7 @@ export const CompactRow = memo(
             >
               {readFieldMenuItems.length ?
                 <ReqoreDropdown
+                  tapArea
                   className='options-readfirst-field-menu'
                   icon='MoreFill'
                   flat
@@ -3468,6 +3478,7 @@ export const CompactRow = memo(
               onClick={(event: React.MouseEvent<HTMLElement>) => event.stopPropagation()}
             >
               <ReqoreDropdown
+                tapArea
                 className='options-injected-actions-menu'
                 icon='MoreFill'
                 flat

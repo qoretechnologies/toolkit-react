@@ -65,6 +65,7 @@ export const DateFormField = ({
 
   return (
     <DatePicker
+      clearButtonTapArea
       {...rest}
       locale={locale ?? pageLocale()}
       style={short ? SHORT_DATE : FULL_WIDTH}

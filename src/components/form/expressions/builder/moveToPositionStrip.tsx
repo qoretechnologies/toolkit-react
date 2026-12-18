@@ -129,6 +129,7 @@ export const ExpressionMoveToPositionStrip = memo(
                   style={{ width: 64 }}
                 />
                 <ReqoreButton
+                  tapArea
                   compact
                   className='expression-arg-move-to-go'
                   icon='ArrowRightLine'

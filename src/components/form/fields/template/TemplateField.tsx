@@ -629,6 +629,7 @@ export const TemplateDropdownSelector = memo(
           />
           {allowCustomValues || value ?
             <ReqoreButton
+              tapArea
               customTheme={listProps.listCustomTheme}
               fixed
               icon='CloseLine'
@@ -1510,6 +1511,7 @@ const TemplateFieldImpl = memo(
                 {
                   rightAction: {
                     icon: 'DeleteBinLine' as const,
+                    tapArea: true,
                     ...destructive,
                     minimal: true,
                     className: 'saved-value-remove',
@@ -1667,6 +1669,7 @@ const TemplateFieldImpl = memo(
             {fieldWords.useAsExpression}
           </ReqoreButton>
           <ReqoreButton
+            tapArea
             compact
             icon='CloseLine'
             intent='info'
@@ -1988,6 +1991,7 @@ const TemplateFieldImpl = memo(
             componentProps={
               {
                 icon: 'More2Fill',
+                tapArea: true,
                 className: 'template-more',
                 compact: true,
                 transparent: true,
@@ -2135,6 +2139,7 @@ const TemplateFieldImpl = memo(
                           savedValues?.onRemove ?
                             {
                               icon: 'DeleteBinLine',
+                              tapArea: true,
                               ...destructive,
                               minimal: true,
                               className: 'saved-value-remove',

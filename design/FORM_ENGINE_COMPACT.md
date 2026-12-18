@@ -338,6 +338,17 @@ These are rules: every surface that shows help, a hover or a choice follows them
   is a finger's target across its cell in the label column, under its help (?), never past its row or over its
   editor: the row's height beside the editor (54px), the band down to the editor on a phone (40px). Stories:
   `OneRhythm` (+ `OnAPhone`, `OnATouchScreen`), `Color · On A Touch Screen`.
+- **A small action takes a finger.** The form's icon-only actions keep their drawn size (a row's ⋯, a help ?, a
+  clear ×, a section's or a list item's fold, a list item's Remove, a template's ⋮, the expression builder's
+  controls) and, on a coarse pointer, take Reqore's tap area: 44px each way, unseen, so a finger that lands just
+  beside one reaches it. With a mouse nothing changes. Each asks for it where it is drawn: a button's or a
+  dropdown's `tapArea`, an action object's `tapArea`, a field's `clearButtonTapArea`, a panel's
+  `collapseButtonProps`; a new one without it fails `formIconActionsHaveATapArea`. Where two meet the gap between
+  them is shared, and a box that clips its content cuts the area at its edge (a panel's heading strip, 41-44px
+  tall). Not yet: a list's compact tags (Reqore's tag action takes no tap area) and the actions in a bar that folds
+  what does not fit into a menu (a panel's default bar, the classic form's), where Reqore's fit check takes a tap
+  area for overflow and folds the bar; each says so in a comment (`// no tap area yet:`). The date's segments have
+  none either: a touch screen's date opens its calendar. Story: `OneRhythmOnATouchScreen`.
 - **A plain form sits on its edge.** A calm form drawn without a section box (a few fields, `compactPlainUpTo`)
   draws no box of its own, so its rows' words start and end on the host's content edges, and their hover bands
   and hairlines reach 12px past them into the host's margin (`CALM_PLAIN_BLEED`); the host leaves at least that.
