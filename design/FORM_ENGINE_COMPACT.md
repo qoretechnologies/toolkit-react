@@ -301,6 +301,16 @@ These are rules: every surface that shows help, a hover or a choice follows them
   open, or holding the focus), the form does not fold the Optional box by itself when a row leaves it.
   `rowHold.ts`; stories: `CompactOptionalRowStaysWhileTyped`, `CompactRowMovesBoxWhenLeft` (with its classic
   and phone twins), `CompactAddedListRowOpensItsRequiredField`, `CompactPanelChangeScroll`.
+- **A folded section says what it holds.** In the calm look a folded status section shows, in its card's place,
+  one line of its fields' names in the form's order: every one up to five, else four and how many more
+  ("Enabled, Monitor, Author, Tags and 7 more"), drawn as the quiet row a capped section ends with
+  ("2 more optional fields"), so it starts where the rows' names do: one look for rows folded away, never a
+  bare line of text in the card. It draws no chevron of its own; its heading's, just above it, says it
+  opens. The names are the ones its count counts. Pressing the line opens the
+  section, as its heading does. Each section stays as the reader last left it (folded at its heading,
+  opened at its heading or its line), so opening one never closes another; a search, a field asked for or
+  a field kept open opens it whatever they did. The words are the host's (`formEngine.foldedHolds`). `foldedHolds.ts`; stories: `Calm`,
+  `CalmFoldedSectionOpensFromItsLine`.
 - **Less to read in an open row.** An open field says what it must and nothing about where it goes: it moves
   when the person leaves it, without a note saying so (no
   `Moves to`). An expression found in what was typed is offered to the right of the field, on its

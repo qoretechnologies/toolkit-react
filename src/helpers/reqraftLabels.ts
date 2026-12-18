@@ -356,6 +356,12 @@ export interface IFormEngineLabels {
   noFieldsMatch: string;
   showFewer: string;
   moreFields: (count: number, optional: boolean) => string;
+  /**
+   * What a folded status section holds, on the line it shows in its card's place: its fields' names in the
+   * form's order, and how many more there are past them (`more`, 0 for none): "Enabled, Monitor, Author, Tags
+   * and Groups", "Enabled, Monitor, Author, Tags and 7 more".
+   */
+  foldedHolds: (names: string[], more: number) => string;
   unsavedChanges: (count: number) => string;
   applyChanges: string;
   resolveInvalid: string;
@@ -833,6 +839,10 @@ export const DEFAULT_REQRAFT_LABELS: IReqraftLabels = {
     showFewer: 'Show fewer',
     moreFields: (count, optional) =>
       `${count} more ${optional ? 'optional ' : ''}field${count === 1 ? '' : 's'}`,
+    foldedHolds: (names, more) =>
+      more ? `${names.join(', ')} and ${more} more`
+      : names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+      : names.join(''),
     unsavedChanges: (count) => plural(count, 'unsaved change'),
     applyChanges: 'Apply the staged changes',
     resolveInvalid: 'Resolve the invalid fields before saving',

@@ -115,6 +115,7 @@ import {
 import { CompactRow } from './CompactRow';
 import { FormFieldsSkeleton } from './FormFieldsSkeleton';
 import { FormValueLabelContext, useFormValueLabel, type TFormValueLabel } from './valueLabel';
+import { foldedHolds } from './foldedHolds';
 import { CompactRowContext, ICompactRowContext, TCodePreviewRenderer, TReadSummary } from './compactRowContext';
 import {
   CALM_INSET,
@@ -1941,6 +1942,11 @@ const FormEngineImpl = ({
   // after the DOM is updated and before paint, which makes the reveal
   // deterministic instead of a guessed delay.
   const [openedStatusBox, setOpenedStatusBox] = useState<string | undefined>(undefined);
+  /* Calm: what the reader last did to a status box's fold, by box - closed it at its heading, or opened it there or
+     at the line a folded box says what it holds on (`collapsedContent`). Where they did nothing, the form's own rule
+     decides (`compactCollapsedGroups`), and a search, a field asked for or a field kept open opens it whatever they
+     did. The panel is told every change, so its line can open it. */
+  const [boxFoldChoice, setBoxFoldChoice] = useState<Partial<Record<TFormEngineBoxKey, boolean>>>({});
   const statusBoxRefs = useRef<Record<string, HTMLDivElement | null>>({});
   useLayoutEffect(() => {
     if (!openedStatusBox) {
@@ -5336,29 +5342,46 @@ const FormEngineImpl = ({
       );
     };
 
-    /** The "N more fields" control: a quiet last row of the body it folds. */
-    const renderMoreRow = (boxKey: TFormEngineBoxKey, count: number, open: boolean) => (
+    /* The quiet row a card ends with where rows of it are folded away: a capped box's more row, and the line a
+       folded box shows in its card's place (`foldedHolds`). One look for "there is more here". The folded box's
+       line draws no chevron: its heading's, just above it, already says it opens. */
+    const renderRevealRow = (
+      className: string,
+      words: string,
+      open: boolean,
+      onClick: () => void,
+      chevron = true
+    ) => (
       <button
         type='button'
-        className='readfirst-row readfirst-more-row options-readfirst-more'
+        className={`readfirst-row readfirst-more-row ${className}`}
         aria-expanded={open}
-        onClick={() =>
+        onClick={onClick}
+      >
+        <ReqoreP size='small' effect={{ opacity: 0.8 }}>
+          {words}
+        </ReqoreP>
+        {chevron ?
+          <ReqoreIcon
+            icon='ArrowDownSLine'
+            size='small'
+            className='readfirst-more-chevron'
+            effect={{ opacity: 0.8 }}
+          />
+        : null}
+      </button>
+    );
+    /** The "N more fields" control: a quiet last row of the body it folds. */
+    const renderMoreRow = (boxKey: TFormEngineBoxKey, count: number, open: boolean) =>
+      renderRevealRow(
+        'options-readfirst-more',
+        open ? feWords.showFewer : feWords.moreFields(count, boxKey === 'optional'),
+        open,
+        () =>
           setExpandedMoreBoxes((prev) =>
             prev.includes(boxKey) ? prev.filter((k) => k !== boxKey) : [...prev, boxKey]
           )
-        }
-      >
-        <ReqoreP size='small' effect={{ opacity: 0.8 }}>
-          {open ? feWords.showFewer : feWords.moreFields(count, boxKey === 'optional')}
-        </ReqoreP>
-        <ReqoreIcon
-          icon='ArrowDownSLine'
-          size='small'
-          className='readfirst-more-chevron'
-          effect={{ opacity: 0.8 }}
-        />
-      </button>
-    );
+      );
 
     const groupBodyProps = {
       $calm: calm,
@@ -5622,11 +5645,15 @@ const FormEngineImpl = ({
                       // all of its groups as before.
                       const splitForPreselected = wouldCollapse && hasPreselectedRows;
                       const opensCollapsed = wouldCollapse && !hasPreselectedRows;
+                      // Calm: as the reader left it (`boxFoldChoice`), unless the form has to show what is in it
+                      const mustOpen = !!query || holdsRequestedField || holdsAlwaysOpenField;
+                      const folded =
+                        calm && !mustOpen ? (boxFoldChoice[box.key] ?? opensCollapsed) : opensCollapsed;
                       // Its rows are drawn while it is open: as the form opens it, or as the reader just
                       // did (the reveal below needs them in the box it scrolls to), or as its content says
                       drawingRows = openBoxes.drawsRows(
                         box.key,
-                        !opensCollapsed || openedStatusBox === box.key
+                        !folded || openedStatusBox === box.key
                       );
 
                       // Which rows this box shows, and which fold away, decided at
@@ -5641,12 +5668,13 @@ const FormEngineImpl = ({
                       // there by what they hold now, as the line and the host count them: a
                       // row the person is at work in waits in the box it was in, and is
                       // counted where it goes (`stableBucketOf`).
-                      const headerCount =
-                        readOnly ? count : (
+                      const countedRows =
+                        readOnly ? orderedRows : (
                           orderedRows.filter(
                             (entry) => getOptionBucket(entry.name, entry.hidden) === box.key
-                          ).length
+                          )
                         );
+                      const headerCount = readOnly ? count : countedRows.length;
                       // Optional's own rule first: a box opened solely to reveal
                       // preselected rows offers those, not an arbitrary first-N.
                       const candidateRows =
@@ -5718,9 +5746,10 @@ const FormEngineImpl = ({
                           }}
                           // Opening arms the reveal; collapsing disarms it, so a
                           // close never scrolls.
-                          onCollapseChange={(collapsed) =>
-                            setOpenedStatusBox(collapsed ? undefined : box.key)
-                          }
+                          onCollapseChange={(collapsed) => {
+                            setOpenedStatusBox(collapsed ? undefined : box.key);
+                            setBoxFoldChoice((choice) => ({ ...choice, [box.key]: !!collapsed }));
+                          }}
                           // Calm: the heading is on the page, above its card. The
                           // panel itself draws nothing (no surface, no edge); its
                           // content is the card, on the theme's panel surface with
@@ -5765,7 +5794,35 @@ const FormEngineImpl = ({
                           // the box reveals the preselected fields without also
                           // dumping every not-yet-added optional field on the
                           // author.
-                          isCollapsed={opensCollapsed}
+                          isCollapsed={folded}
+                          /* Calm: a folded box says what it holds, in its card's place - the names its count
+                             counts, in the form's order - as the row a capped box ends with; a press there opens it,
+                             as its heading does. */
+                          collapsedContent={
+                            calm ?
+                              <StyledGroupBody
+                                {...groupBodyProps}
+                                $boxCorners
+                                className={compactNarrowClass || undefined}
+                              >
+                                {renderRevealRow(
+                                  'options-readfirst-folded',
+                                  foldedHolds(
+                                    countedRows.map(
+                                      (entry) => options?.[entry.name]?.display_name || entry.name
+                                    ),
+                                    feWords
+                                  ),
+                                  false,
+                                  () => {
+                                    setOpenedStatusBox(box.key);
+                                    setBoxFoldChoice((choice) => ({ ...choice, [box.key]: false }));
+                                  },
+                                  false
+                                )}
+                              </StyledGroupBody>
+                            : undefined
+                          }
                           label={
                             calm ?
                               // A heading on the page, above its card: the word and a quiet count.

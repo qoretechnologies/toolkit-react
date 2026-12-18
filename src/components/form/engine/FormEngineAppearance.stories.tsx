@@ -235,11 +235,16 @@ const box = (key: 'attention' | 'set' | 'optional'): HTMLElement | undefined =>
 const row = (field: string): HTMLElement | null =>
   document.querySelector<HTMLElement>(`.readfirst-row[data-field="${field}"]`);
 
+/** The line a folded section shows in its card's place, saying what it holds; none while it is open. */
+const foldedLine = (key: 'attention' | 'set' | 'optional'): HTMLElement | null =>
+  box(key)?.querySelector<HTMLElement>('.options-readfirst-folded') ?? null;
+
 /** A section's card: its content, which a calm section draws as the card under its heading. */
 const cardOf = (element: HTMLElement): HTMLElement | null =>
-  // the first in document order: the section's own, before any panel drawn in one of its rows; none while the
-  // section is folded (Reqore unmounts a collapsed panel's content)
-  element.querySelector<HTMLElement>('.reqore-panel-content');
+  // the first in document order: the section's own, before any panel drawn in one of its rows. Folded, Reqore
+  // unmounts the content and draws the line saying what it holds in the same card (`collapsedContent`); a classic
+  // section draws none.
+  element.querySelector<HTMLElement>('.reqore-panel-content, .reqore-panel-collapsed-content');
 
 /**
  * A calm section: its heading on the page, 15px semibold gray with a quiet count, and under it the card, a plain
@@ -354,7 +359,7 @@ const expectBoxRowsMeetTheirEdges = () => {
   );
   expect(boxes.length).toBeGreaterThan(0);
   for (const element of boxes) {
-    const content = element.querySelector<HTMLElement>('.reqore-panel-content')!;
+    const content = cardOf(element)!;
     // A Reqore that does not say its inset is bled by the old 16px, as before; nothing to check.
     if (!getComputedStyle(content).getPropertyValue('--reqore-panel-inset-x').trim()) {
       continue;
@@ -402,7 +407,7 @@ const expectBoxTitlesClearTheirCorners = ({ calm }: { calm: boolean }) => {
       const inner = { left: outer.left + border, right: outer.right - border };
       expect(anyRow.getBoundingClientRect().left).toBeLessThanOrEqual(inner.left + 1);
       expect(anyRow.getBoundingClientRect().right).toBeGreaterThanOrEqual(inner.right - 1);
-      expect(getComputedStyle(element.querySelector('.reqore-panel-content')!).overflowX).toBe('clip');
+      expect(getComputedStyle(frame).overflowX).toBe('clip');
     }
     const lastRow = element.querySelector<HTMLElement>(
       '.reqore-panel-content > div > .readfirst-row-place:last-child .readfirst-row'
@@ -493,7 +498,7 @@ export const Calm: Story = {
     docs: {
       description: {
         story:
-          'The default appearance (calm) over the same filled form, with no `appearance` passed: each section’s heading is on the page, 15px semibold gray with a quiet count, over its card on the theme’s panel surface; in the card a group is a small gray label and the rows are split by hairlines, names 14px gray beside 14px values, help text on the panel surface, no dot on a healthy row, a quiet ⋯ at the end of every row, No as a word, and under the filter one gray line, "Everything required is set", with no meter and no percentage.',
+          'The default appearance (calm) over the same filled form, with no `appearance` passed: each section’s heading is on the page, 15px semibold gray with a quiet count, over its card on the theme’s panel surface; in the card a group is a small gray label and the rows are split by hairlines, names 14px gray beside 14px values, help text on the panel surface, no dot on a healthy row, a quiet ⋯ at the end of every row, No as a word, under the filter one gray line, "Everything required is set", with no meter and no percentage; and the folded Optional section says what it holds in its card’s place, "Author and SLA Threshold", as the quiet last row a capped section ends with.',
       },
     },
   },
@@ -511,6 +516,22 @@ export const Calm: Story = {
     expect(getComputedStyle(box('optional')!).backgroundColor).toBe(
       getComputedStyle(box('set')!).backgroundColor
     );
+    // Folded, Optional says what it holds in its card's place, its fields' names on one line, as the row a capped
+    // section ends with: its words start where the rows' names do. An open section shows no such line.
+    const holds = foldedLine('optional')!;
+    expect(holds.classList).toContain('readfirst-more-row');
+    expect(holds.textContent).toBe('Author and SLA Threshold');
+    // with no chevron of its own: its heading's, just above it, says it opens
+    expect(holds.querySelector('.readfirst-more-chevron')).toBeNull();
+    const words = holds.firstElementChild!.getBoundingClientRect();
+    expect(
+      Math.abs(
+        words.left -
+          row('display_name')!.querySelector('.options-readfirst-label-text')!.getBoundingClientRect().left
+      )
+    ).toBeLessThanOrEqual(1);
+    expect(words.height).toBeLessThan(24);
+    expect(foldedLine('set')).toBeNull();
 
     // Rows are split by one full-width hairline each, and there is no gap
     // between them.
@@ -843,6 +864,41 @@ export const CalmSetAndOptionalEmpty: Story = {
         if (text) expect(isAmber(getComputedStyle(text).color)).toBe(false);
       }
     }
+  },
+};
+
+export const CalmFoldedSectionOpensFromItsLine: Story = {
+  parameters: {
+    // Interaction-only: the play is the guard; `Calm` pictures a folded section's line and `Calm Set And Optional
+    // Empty` an open Optional of empty rows.
+    qlip: { skip: true },
+    docs: {
+      description: {
+        story:
+          'Renders the calm form with Optional folded. Folding Set at its heading leaves a line naming four of its fields and counting the rest; pressing Optional’s line opens Optional and leaves Set folded, and pressing Set’s line opens Set again.',
+      },
+    },
+  },
+  play: async () => {
+    await _testsWaitForText('Supplier Payment Release');
+    await waitFor(() => expect(foldedLine('optional')).toBeTruthy());
+    // folded at its heading, Set says what it holds: past five names, four and how many more
+    await userEvent.click(box('set')!.querySelector<HTMLElement>('.reqore-panel-title')!);
+    await waitFor(() =>
+      expect(foldedLine('set')?.textContent).toBe(
+        'Internal Name, Name, Description, Version and 6 more'
+      )
+    );
+    // Optional's line opens Optional, and only it: what the reader folded stays folded
+    await userEvent.click(foldedLine('optional')!);
+    await waitFor(() => expect(row('author')).toBeTruthy());
+    expect(foldedLine('optional')).toBeNull();
+    expect(foldedLine('set')).toBeTruthy();
+    // and Set's line opens Set, with Optional still open
+    await userEvent.click(foldedLine('set')!);
+    await waitFor(() => expect(row('display_name')).toBeTruthy());
+    expect(foldedLine('set')).toBeNull();
+    expect(row('author')).toBeTruthy();
   },
 };
 
@@ -1213,8 +1269,8 @@ export const OneMenuPerField: Story = {
   },
   play: async () => {
     await _testsWaitForText('Payments team');
-    // every row ends with one ⋯, and with no bin, tick or revert beside it; the locked Version has none
-    const rows = [...document.querySelectorAll<HTMLElement>('.readfirst-row')];
+    // every field's row ends with one ⋯, and with no bin, tick or revert beside it; the locked Version has none
+    const rows = [...document.querySelectorAll<HTMLElement>('.readfirst-row[data-field]')];
     expect(rows.length).toBeGreaterThan(4);
     for (const element of rows) {
       expect(element.querySelectorAll('.options-readfirst-field-menu')).toHaveLength(

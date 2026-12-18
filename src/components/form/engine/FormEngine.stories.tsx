@@ -3146,7 +3146,7 @@ export const CompactNestedItemIsItsFields: Story = {
       expect(item.querySelector('.readfirst-nested-list')).toBeTruthy();
       // The fields nobody added wait behind one quiet last row.
       expect(item.querySelector('[data-field="timeout"]')).toBeNull();
-      expect(item.querySelector('.readfirst-more-row')?.textContent).toContain(
+      expect(item.querySelector('.options-readfirst-more')?.textContent).toContain(
         '2 more optional fields'
       );
     }
@@ -3165,7 +3165,7 @@ export const CompactNestedItemIsItsFields: Story = {
     expect(order.slice(0, 2)).toEqual(['name', 'desc']);
 
     // Asking for more shows them, in the item, as rows to add.
-    fireEvent.click(first.querySelector<HTMLElement>('.readfirst-more-row')!);
+    fireEvent.click(first.querySelector<HTMLElement>('.options-readfirst-more')!);
     await waitFor(() => expect(first.querySelector('[data-field="timeout"]')).toBeTruthy());
     expect(first.querySelector('[data-field="lock"]')).toBeTruthy();
   },
@@ -5905,9 +5905,12 @@ export const CompactFieldsMenu: Story = {
   },
   play: async () => {
     await _testsWaitForText('Tags');
-    // 'Notes' is optional + unset → it lives (collapsed) in the Optional box, so
-    // it isn't in the DOM yet.
-    await _testsWaitForTextToNotExist('Notes');
+    // 'Notes' is optional + unset → it lives in the folded Optional box: no row of it is drawn, and the box's line
+    // names it among what the box holds.
+    expect(document.querySelector('.readfirst-row[data-field="notes"]')).toBeNull();
+    await waitFor(() =>
+      expect(document.querySelector('.options-readfirst-folded')?.textContent).toContain('Notes')
+    );
 
     // "Select all" adds every optional field. Reveal the (collapsed) Optional box
     // — Notes is now an ADDED row (the normal variant, not the hidden/addable one).
@@ -6121,8 +6124,8 @@ export const CompactSearchHidden: Story = {
   },
   play: async () => {
     await _testsWaitForText('Tags');
-    // 'Notes' is an optional, unset field — not listed among the rows.
-    await _testsWaitForTextToNotExist('Notes');
+    // 'Notes' is an optional, unset field — not listed among the rows (the folded Optional box's line names it).
+    expect(document.querySelector('.readfirst-row[data-field="notes"]')).toBeNull();
 
     // The top search spans hidden fields too: typing 'notes' surfaces it as an
     // add-able row even though it isn't part of the form yet.
@@ -11003,7 +11006,7 @@ export const CompactMaxFieldsShown: Story = {
 
     // It is a ROW, not a bare line of text: it carries the row class, so it
     // inherits the grid and padding the fields above it use
-    const more = canvasElement.querySelector('.readfirst-more-row') as HTMLElement;
+    const more = canvasElement.querySelector('.options-readfirst-more') as HTMLElement;
     expect(more).toBeTruthy();
     expect(more.classList.contains('readfirst-row')).toBe(true);
     expect(more.getAttribute('aria-expanded')).toBe('false');
@@ -11026,7 +11029,7 @@ export const CompactMaxFieldsShown: Story = {
     await _testsWaitForText('Foxtrot');
     await _testsWaitForText('Show fewer');
     expect(
-      (canvasElement.querySelector('.readfirst-more-row') as HTMLElement).getAttribute(
+      (canvasElement.querySelector('.options-readfirst-more') as HTMLElement).getAttribute(
         'aria-expanded'
       )
     ).toBe('true');
@@ -11059,7 +11062,7 @@ export const CompactNoMaxFieldsShown: Story = {
   },
   play: async ({ canvasElement }) => {
     await _testsWaitForText('Foxtrot');
-    expect(canvasElement.querySelector('.readfirst-more-row')).toBeNull();
+    expect(canvasElement.querySelector('.options-readfirst-more')).toBeNull();
   },
 };
 
