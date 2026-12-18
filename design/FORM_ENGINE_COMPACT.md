@@ -318,7 +318,9 @@ These are rules: every surface that shows help, a hover or a choice follows them
   column), everything else takes the value column; a phone gives every editor the whole width. An open
   field beside its name centers its first control on the name's line at either height. The code face is kept for
   code-like values (binary, data: `CALM_CODE_VALUE_TYPES`); a host, an id or an item's name reads in the row's own
-  type, and a size or line-count note in the description's. The classic look is unchanged. The one exception is
+  type, and a size or line-count note in the description's. The classic look is unchanged. A number's input draws
+  no icon of its own, in either look: a plain number is not money (it drew a currency sign), and a field that
+  means something by its number gives its own. The one exception is
   the color picker on a coarse pointer: its hue and alpha handles, swatches, inputs and help are finger targets,
   not text rows, and stay at least 44px there (48px). A touch screen as wide as a desktop (a tablet held sideways)
   keeps the label column with the 38px editors and the short widths; its date has no clear of its own (Reqore's

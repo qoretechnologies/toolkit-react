@@ -2094,7 +2094,7 @@ export const OneRhythm: Story = {
     docs: {
       description: {
         story:
-          'Renders a calm form with six fields open and two read. Every open editor is one height (32px): text, a long text, a number, a date, the choices and the color picker’s inputs. A number and a date take a short width (a number at most 200px, a date as wide as its words), text takes the value column. Labels read at 14px; a binary value reads in the code face, while a hash’s host reads in the row’s own type, its keys starting where the row’s other values do. Every field’s ⋯, read or open, is one size.',
+          'Renders a calm form with six fields open and two read. Every open editor is one height (32px): text, a long text, a number, a date, the choices and the color picker’s inputs. A number and a date take a short width (a number at most 200px, a date as wide as its words), text takes the value column; a plain number draws no icon of its own. Labels read at 14px; a binary value reads in the code face, while a hash’s host reads in the row’s own type, its keys starting where the row’s other values do. Every field’s ⋯, read or open, is one size.',
       },
     },
   },
@@ -2104,6 +2104,11 @@ export const OneRhythm: Story = {
     expectShortControls();
     // a read row's ⋯ is an open row's
     expectOneFieldMenu();
+    // a plain number is not money: nothing stands before what is typed (it drew a currency sign)
+    expect(
+      controlsOf('port')[0].previousElementSibling,
+      'an icon before the port’s number'
+    ).toBeNull();
 
     // the row's type: a label at 14px
     for (const field of ['payload', 'connection']) {

@@ -174,6 +174,8 @@ export const NumberFormField = ({
   void min_value;
   void max_value;
   const shortStyle = useShortControlStyle();
+  // No icon of its own: a number is not money (it drew a currency sign), and its type says
+  // nothing more of it. A field that means something by its number gives its own (`icon`).
 
   // IDE `NumberField` parity: with templates the input is wrapped in a
   // focus-opened dropdown of the template values.
@@ -185,7 +187,6 @@ export const NumberFormField = ({
         component={ReqoreInput}
         fluid
         wrapperStyle={shortStyle}
-        icon='MoneyDollarCircleLine'
         templates={templates}
         value={text}
         onItemSelect={handleItemSelect}
@@ -206,7 +207,6 @@ export const NumberFormField = ({
       fluid
       // a calm form's short control (`ShortControlContext`)
       wrapperStyle={shortStyle}
-      icon='MoneyDollarCircleLine'
       value={text}
       onChange={handleInputChange}
       // typed freely, on a numeric keyboard (see above)
