@@ -99,7 +99,10 @@ export interface IFieldLabels {
   descriptionColumn: string;
   /** The color field's words. */
   color: IColorFormFieldLabels;
-  /** The kinds of value a field of no fixed type offers, by type: what each is called in its type picker. */
+  /**
+   * The kinds of value a field of no fixed type offers, by type: what each is called in its type picker. `any` and
+   * `auto` are what the picker reads while the value has no type of its own yet, never the type's code.
+   */
   valueTypes: Record<string, string>;
   /** The boxes of a cron field: what each part of the expression is called, as its placeholder and its name. */
   cronParts: Record<TCronPart, string>;
@@ -176,6 +179,9 @@ export const DEFAULT_FIELD_LABELS: IFieldLabels = {
     hash: 'Key/value {}',
     int: 'Whole number',
     rgbcolor: 'RGB color',
+    // no type of its own yet
+    any: 'Any type',
+    auto: 'Any type',
   },
   cronParts: {
     minute: 'Minute',

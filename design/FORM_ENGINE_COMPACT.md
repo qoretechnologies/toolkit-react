@@ -320,8 +320,12 @@ These are rules: every surface that shows help, a hover or a choice follows them
   code-like values (binary, data: `CALM_CODE_VALUE_TYPES`); a host, an id or an item's name reads in the row's own
   type, and a size or line-count note in the description's. The classic look is unchanged. The one exception is
   the color picker on a coarse pointer: its hue and alpha handles, swatches, inputs and help are finger targets,
-  not text rows, and stay at least 44px there (48px). Stories: `OneRhythm` (+ `OnAPhone`), `Color · On A Touch
-  Screen`.
+  not text rows, and stay at least 44px there (48px). A touch screen as wide as a desktop (a tablet held sideways)
+  keeps the label column with the 38px editors and the short widths; its date has no clear of its own (Reqore's
+  touch date input opens the calendar), its ⋯ clears it. On a coarse pointer an open field's name, which closes it,
+  is a finger's target across its cell in the label column, under its help (?), never past its row or over its
+  editor: the row's height beside the editor (54px), the band down to the editor on a phone (40px). Stories:
+  `OneRhythm` (+ `OnAPhone`, `OnATouchScreen`), `Color · On A Touch Screen`.
 - **A plain form sits on its edge.** A calm form drawn without a section box (a few fields, `compactPlainUpTo`)
   draws no box of its own, so its rows' words start and end on the host's content edges, and their hover bands
   and hairlines reach 12px past them into the host's margin (`CALM_PLAIN_BLEED`); the host leaves at least that.
@@ -339,9 +343,20 @@ These are rules: every surface that shows help, a hover or a choice follows them
     are a name column of their own inside the field (its sub-form).
   - An Any field keeps no type picker: what is written is stored untyped, and a set type comes from the field's
     ⋮ menu. A field that offers types of its own (`allowedTypes`) has its picker first and its value beside it on
-    one line, stacked where the field is under 480px of its own width (`NARROW_CONTAINER_BREAKPOINT_PX`).
+    one line, stacked where the field is under 480px of its own width (`NARROW_CONTAINER_BREAKPOINT_PX`). Until a
+    type is picked, its picker reads "Any type" (`fields.valueTypes.any` / `.auto`), never the type's code.
   Stories: `EditorsKeepTheRhythm` (+ `OnAPhone`), `Markdown` (`Default`, `AnEmptyFieldHasNoPreview`, `OnAPhone`),
   `Cron · Default`, `Auto · AllowedTypesSubset` (+ `AllowedTypesOnAPhone`), `OneRhythm` (a hash's keys).
+- **One edge for every value on a phone.** Where a calm form stacks its rows, an editor opened as a card (a long text,
+  markdown) stands under its name indented as a stacked row's value is (`COMPACT_STACKED_VALUE_INDENT`), so every
+  value starts at one edge. A card that holds a form of its own (a list of records, a sub-form: `CARD_HOLDS_A_FORM`)
+  is not a value: it gives that form its whole width, whose rows bring their own inset. Stories: `OneRhythmOnAPhone`,
+  `EditorsKeepTheRhythmOnAPhone`, `NestedFormsTakeThePhonesWidth`.
+- **One ⋯ down the column.** A calm field's ⋯ is one size, read or open, a top-level field or a hash's key opened
+  inside its field (`CALM_FIELD_MENU_SIZE`, Reqore's small): a read row's was a size down, and read smaller and
+  fainter in the same column. A read row's ⋯ stands in the 26px its row was drawn for
+  (`READ_ROW_MENU_SLOT_HEIGHT`), centered on it, so it sets no row's height. Stories: `OneRhythm`,
+  `EditorsKeepTheRhythm` (+ `OnAPhone` each).
 
 ## Where the logic lives
 

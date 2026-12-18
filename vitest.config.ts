@@ -52,6 +52,9 @@ const storyBrowserApi = (phone: boolean) => ({
   strictPort: true,
 });
 
+/** The window a story's browser has, with a mouse or a touch screen: Chromatic's snapshot size (preview.tsx: 1440). */
+const STORY_WINDOW = { width: 1440, height: 900 };
+
 /**
  * The browser a story project runs in: a desktop with a mouse, or - `phone` - the phone the stories tagged
  * `touch` run on (`src/stories/touchScreen.ts`). A new object for each project: Vitest names a project's
@@ -59,7 +62,10 @@ const storyBrowserApi = (phone: boolean) => ({
  *
  * The phone is a phone from the start: Playwright makes its context with `isMobile` and `hasTouch`, so
  * `(pointer: coarse)` and `(hover: none)` match and a touch is a finger's, and nothing turns that on or
- * off. Turning Chromium's touch emulation off over the DevTools protocol (how a touch story used to borrow
+ * off. Its window is a desktop's (`STORY_WINDOW`), as the mouse's is: a touch story narrows its frame to a
+ * phone's (`withTouchScreen`), and one as wide as a desktop (a tablet held sideways) is drawn at its width.
+ * In a phone-sized window Vitest scaled a 1280px frame down to fit, and its capture was a 390px copy.
+ * Turning Chromium's touch emulation off over the DevTools protocol (how a touch story used to borrow
  * a desktop page) leaves the page with the hover and pointer the machine reports, not the mouse Playwright
  * launched it with (`--blink-settings=primaryHoverType=2,…`), and a Linux CI runner reports none: every
  * later story in the page found `(hover: none)`.
@@ -74,12 +80,11 @@ const storyBrowser = (phone = false) => ({
       // and language of whichever machine took the snapshot.
       timezoneId: 'UTC',
       locale: 'en-US',
-      ...(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {}),
+      ...(phone ? { viewport: { ...STORY_WINDOW }, isMobile: true, hasTouch: true } : {}),
     },
   }),
   headless: true,
-  // Match the Chromatic snapshot viewport (preview.tsx sets [1440]).
-  viewport: { width: 1440, height: 900 },
+  viewport: { ...STORY_WINDOW },
   instances: [{ browser: 'chromium' as const }],
 });
 

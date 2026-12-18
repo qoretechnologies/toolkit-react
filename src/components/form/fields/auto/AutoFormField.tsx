@@ -1320,6 +1320,10 @@ function AutoField<T = any>({
                    does not; the host's picker shows none either. */
                 hideItemCount
                 value={currentInternalType}
+                // a value with no type of its own yet is said in words, never by the type's code (`auto`)
+                valueLabel={
+                  typeIsUnresolved ? fieldWords.valueTypes[currentInternalType || 'any'] : undefined
+                }
                 onChange={(value) => {
                   handleTypeChange(name, value as IQorusType);
                 }}

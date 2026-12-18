@@ -42,10 +42,11 @@ interface IVitestBrowser {
  * The Vitest project the stories tagged `touch` run in (vitest.config.ts), and the only one `withTouchScreen`
  * runs in: its browser is a phone from the start - Playwright's `isMobile` and `hasTouch` on the context it
  * makes, so `(pointer: coarse)` and `(hover: none)` match and the touches are a finger's - and nothing turns
- * that on or off. Turning Chromium's touch emulation off over the DevTools protocol does not give a page back
- * the mouse Playwright launched it with, but the hover and pointer the machine reports, and a Linux CI runner
- * reports none: every later story in that page found `(hover: none)`. The other stories run in a
- * context that never was a phone.
+ * that on or off. Its window is a desktop's size, so a touch story narrows its frame to a phone's, or keeps a
+ * desktop's width for a tablet held sideways. Turning Chromium's touch emulation off over the DevTools
+ * protocol does not give a page back the mouse Playwright launched it with, but the hover and pointer the
+ * machine reports, and a Linux CI runner reports none: every later story in that page found `(hover: none)`.
+ * The other stories run in a context that never was a phone.
  */
 export const TOUCH_STORY_PROJECT = 'storybook-touch';
 

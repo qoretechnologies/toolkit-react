@@ -57,8 +57,10 @@ import { FieldMessageOffers, IFieldMessageOffer } from './FieldMessageOffers';
 import { ReadReveal } from './ReadReveal';
 import {
   CARD_GAP,
+  CALM_FIELD_MENU_SIZE,
   FIELD_MENU_SLOT_WIDTH,
   PINNED_OVERLAP_PX,
+  READ_ROW_MENU_SLOT_HEIGHT,
   STATUS_DOT_SLOT_WIDTH,
   CALM_CODE_VALUE_TYPES,
   CODE_FACE_STYLE,
@@ -1915,7 +1917,7 @@ export const CompactRow = memo(
         flat
         minimal
         fixed
-        size='small'
+        size={CALM_FIELD_MENU_SIZE}
         tooltip={feWords.moreActions}
         items={
           calm ?
@@ -3436,6 +3438,7 @@ export const CompactRow = memo(
             <StyledActionSlot
               className='options-readfirst-actions-slot options-readfirst-field-menu-slot'
               $width={FIELD_MENU_SLOT_WIDTH}
+              $height={READ_ROW_MENU_SLOT_HEIGHT}
               // a tap on the ⋯ opens its menu, not the row as well (the row would unmount it)
               onClick={(event: React.MouseEvent<HTMLElement>) => event.stopPropagation()}
             >
@@ -3446,7 +3449,9 @@ export const CompactRow = memo(
                   flat
                   minimal
                   fixed
-                  size='tiny'
+                  size={CALM_FIELD_MENU_SIZE}
+                  // centered on its slot's line, past it each way (a fixed button keeps to its top otherwise)
+                  alignSelf='center'
                   tooltip={feWords.fieldActions}
                   items={readFieldMenuItems}
                 />

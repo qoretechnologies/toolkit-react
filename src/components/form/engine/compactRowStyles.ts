@@ -1,6 +1,7 @@
 import { ReqoreFonts, ReqoreP, ReqorePanel } from '@qoretechnologies/reqore';
 import { GAP_FROM_SIZE, SIZE_TO_PX, TSizes } from '@qoretechnologies/reqore/dist/constants/sizes';
 import styled, { css } from 'styled-components';
+import { COARSE_POINTER_QUERY } from '../../../hooks/useCoarsePointer';
 import { CARD_HEADER_PIN_Z_INDEX } from './cardHeaderPin';
 
 // Styled primitives for the compact (read-first) rows and their editor cards.
@@ -19,11 +20,19 @@ export const COMPACT_ROW_GAP = 14; // grid column gap
 export const ROW_ACTIONS_GAP = 6;
 /** The slot a row's status dot stands in, empty where it has none, so what is beside it keeps its place. */
 export const STATUS_DOT_SLOT_WIDTH = 12;
-/**
- * The width a calm field's ⋯ stands in, read or open: the open row's button is a size up from the read row's, and in
- * one slot of this width both are centred on the same x, so the ⋯ is one column down the form.
- */
+/** The width a calm field's ⋯ stands in, read or open, centered in it: the ⋯ is one column down the form. */
 export const FIELD_MENU_SLOT_WIDTH = 32;
+/**
+ * A calm field's ⋯, read or open, at any depth (a hash's keys opened inside their field): one size, so the column of
+ * ⋯ down a form is one mark. A read row's was a size down from an open row's, and read smaller and fainter beside it.
+ */
+export const CALM_FIELD_MENU_SIZE = 'small';
+/**
+ * The height a read row's ⋯ stands in: the height the row was drawn for, Reqore's tiny control (26px). Its ⋯ is an
+ * open row's size (`CALM_FIELD_MENU_SIZE`, 32px), centered on the same line and past the slot by 3px each way, so it
+ * sets no row's height: a read row stays as tall as its words.
+ */
+export const READ_ROW_MENU_SLOT_HEIGHT = SIZE_TO_PX.tiny;
 /** What a calm row always has beside its value: the status dot's slot and the field's ⋯. */
 export const CALM_ROW_TRAILING = STATUS_DOT_SLOT_WIDTH + ROW_ACTIONS_GAP + FIELD_MENU_SLOT_WIDTH;
 // Where the value column's content starts, measured from the block's left edge.
@@ -39,6 +48,11 @@ export const COMPACT_PANEL_LEFT = COMPACT_VALUE_LEFT - 10;
 export const COMPACT_MIN_VALUE_WIDTH = 320;
 /** How far a stacked row's value is indented under its label. */
 export const COMPACT_STACKED_VALUE_INDENT = 12;
+/** The gap between a stacked row's lines: its label's and its value's. */
+const STACKED_ROW_LINE_GAP = 2;
+/** A calm open row's padding: 3px above its editor centers a 32px control where a read row centered its text. */
+const CALM_OPEN_ROW_PAD_TOP = 3;
+const CALM_OPEN_ROW_PAD_BOTTOM = 10;
 /**
  * Whether a form `width` wide stacks its rows: beside a label column `labelColumn` wide (the measured one,
  * `LABEL_COL_VAR`), what the row always has after its value (`trailing`: a calm row's dot slot and ⋯,
@@ -589,6 +603,12 @@ export const CARD_GAP = 8;
  */
 export const PINNED_OVERLAP_PX = 2;
 
+/**
+ * An open card that holds a form of its own (a list of records, a sub-form): that form's rows bring their own inset, so
+ * on a phone the card gives it its whole width rather than stepping in again at every level.
+ */
+const CARD_HOLDS_A_FORM = ':has(.array-auto-item, .readfirst-nested-list)';
+
 export const StyledEditCard = styled.div<{
   $bg: string;
   $border: string;
@@ -674,6 +694,22 @@ export const StyledEditCard = styled.div<{
           position: sticky;
           top: var(--readfirst-card-pin-top, 0px);
           z-index: ${CARD_HEADER_PIN_Z_INDEX};
+        }
+      `
+    : ''}
+
+  /* Calm, where the form stacks its rows (a phone): the editor stands under its name indented as a stacked row's
+     value does (\`COMPACT_STACKED_VALUE_INDENT\`), so every value on the form starts at one edge, a long text and
+     markdown with the rest. A form held in the card is not a value: it takes the card's width (below). */
+  ${({ $calm, $besideLabel }) =>
+    $calm && !$besideLabel ?
+      css`
+        &:not(${CARD_HOLDS_A_FORM}) > .options-readfirst-card-body {
+          display: flex;
+          flex-flow: column;
+          gap: ${CARD_GAP}px;
+          min-width: 0;
+          padding-left: ${COMPACT_STACKED_VALUE_INDENT}px;
         }
       `
     : ''}
@@ -993,11 +1029,12 @@ export const StyledStatusDot = styled.span<{ $color: string; $ring?: boolean }>`
   box-shadow: ${({ $color, $ring }) => ($ring ? `0 0 0 3px ${$color}22` : 'none')};
 `;
 
-export const StyledActionSlot = styled.span<{ $width: number }>`
+export const StyledActionSlot = styled.span<{ $width: number; $height?: number }>`
   display: inline-flex;
   justify-content: center;
   width: ${({ $width }) => $width}px;
   flex: 0 0 auto;
+  ${({ $height }) => ($height ? `height: ${$height}px; align-items: center;` : '')}
 `;
 
 export const StyledColumn = styled.div`
@@ -1342,20 +1379,20 @@ export const StyledGroupBody = styled.div<{
      drawn inside the section's. The nested form's rows bring their own inset. */
   &.readfirst-narrow
     .options-readfirst-card
-    .options-readfirst-card:has(.array-auto-item, .readfirst-nested-list) {
+    .options-readfirst-card${CARD_HOLDS_A_FORM} {
     padding-left: 0;
     padding-right: 0;
   }
   &.readfirst-narrow
     .options-readfirst-card
-    .options-readfirst-card:has(.array-auto-item, .readfirst-nested-list)
+    .options-readfirst-card${CARD_HOLDS_A_FORM}
     > .options-readfirst-card-header {
     padding-left: ${CALM_INSET};
     padding-right: ${CALM_INSET};
   }
   &.readfirst-narrow .readfirst-row {
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 2px 14px;
+    gap: ${STACKED_ROW_LINE_GAP}px 14px;
     position: relative;
   }
   &.readfirst-narrow .readfirst-row > :nth-child(1) {
@@ -1513,8 +1550,8 @@ export const StyledGroupBody = styled.div<{
         /* The open row keeps the read row's band: 3px above the editor's 32px
            control centers it where the read row centered its text. */
         && .readfirst-row-editing {
-          padding-top: 3px;
-          padding-bottom: 10px;
+          padding-top: ${CALM_OPEN_ROW_PAD_TOP}px;
+          padding-bottom: ${CALM_OPEN_ROW_PAD_BOTTOM}px;
         }
         /* A status box's body: Reqore pads the box's content at its sides as it pads
            its title, so the rows' own inset is taken back here - their text starts on
@@ -1562,8 +1599,28 @@ export const StyledGroupBody = styled.div<{
           min-height: 0;
         }
         &&.readfirst-narrow .readfirst-row-editing {
-          padding-top: 3px;
-          padding-bottom: 10px;
+          padding-top: ${CALM_OPEN_ROW_PAD_TOP}px;
+          padding-bottom: ${CALM_OPEN_ROW_PAD_BOTTOM}px;
+        }
+        /* On a touch screen an open field's name, which closes it, is a finger's target: it takes its whole cell in
+           the label column, from the row's top edge to its bottom edge (beside its editor) or to the editor's top
+           (above it, on a phone) - 54px and 40px where the name is 16px tall. Under the name's help (?), which keeps
+           its own taps, and never past its row or over the editor. */
+        @media ${COARSE_POINTER_QUERY} {
+          && .readfirst-row-editing > .options-readfirst-label-block {
+            align-self: stretch;
+            position: relative;
+            isolation: isolate;
+          }
+          && .readfirst-row-editing > .options-readfirst-label-block > [role='button']::before {
+            content: '';
+            position: absolute;
+            inset: -${CALM_OPEN_ROW_PAD_TOP}px 0 -${CALM_OPEN_ROW_PAD_BOTTOM}px;
+            z-index: -1;
+          }
+          &&.readfirst-narrow .readfirst-row-editing > .options-readfirst-label-block > [role='button']::before {
+            bottom: -${STACKED_ROW_LINE_GAP}px;
+          }
         }
         &&.readfirst-narrow .readfirst-row:not(.readfirst-row-editing) > :nth-child(3) {
           top: 10px;

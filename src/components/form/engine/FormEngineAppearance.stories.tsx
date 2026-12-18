@@ -23,6 +23,7 @@ import {
   getCalmPanelSurface,
 } from './formAppearance';
 import { IConditionalFieldMessage } from './OptionFieldMessages';
+import { TAP_TARGET_PX } from '../fields/color/Color';
 import { SHORT_CONTROL_MAX_WIDTH } from '../fields/shortControl';
 import { withCoarsePointer } from '../../../stories/coarsePointer';
 import { withTouchScreen } from '../../../stories/touchScreen';
@@ -1998,9 +1999,9 @@ const rhythmOpen = () =>
     { timeout: 15000 }
   );
 
-/** Every control of every open field is one height; a text box grows with its text, never below it. */
-const expectOneControlHeight = (height: number) => {
-  for (const field of RHYTHM_OPEN) {
+/** Every control of every open field (or of `fields`) is one height; a text box grows with its text, never below it. */
+const expectOneControlHeight = (height: number, fields = RHYTHM_OPEN) => {
+  for (const field of fields) {
     for (const control of controlsOf(field)) {
       const drawn = control.getBoundingClientRect().height;
       if (control.classList.contains('reqore-textarea')) {
@@ -2013,6 +2014,42 @@ const expectOneControlHeight = (height: number) => {
   }
   // a one-line text box is the control height
   expect(Math.abs(controlsOf('name')[0].getBoundingClientRect().height - height)).toBeLessThanOrEqual(1);
+};
+
+/**
+ * Every field's ⋯ down the form's right-hand column is one mark, read or open, and a hash's keys opened inside their
+ * field the same as the field's own: one size, one dot, one ink.
+ */
+const expectOneFieldMenu = () => {
+  const menus = [...document.querySelectorAll<HTMLElement>('.options-readfirst-field-menu')].filter(
+    (menu) => menu.getBoundingClientRect().width > 0
+  );
+  expect(menus.length).toBeGreaterThan(1);
+  const look = (menu: HTMLElement) => {
+    const icon = menu.querySelector<SVGElement>('svg')!;
+    return {
+      height: Math.round(menu.getBoundingClientRect().height),
+      icon: Math.round(icon.getBoundingClientRect().width),
+      ink: getComputedStyle(icon).color,
+      opacity: getComputedStyle(menu).opacity,
+    };
+  };
+  const first = look(menus[0]);
+  for (const menu of menus) {
+    expect(look(menu), `the ⋯ of ${menu.closest('[data-field]')?.getAttribute('data-field')}`).toEqual(first);
+  }
+  // a read row's ⋯ sets no row's height: it stands in the height the row was drawn for (Reqore's tiny control)
+  const readSlots = document.querySelectorAll<HTMLElement>(
+    '.options-readfirst-actions-slot.options-readfirst-field-menu-slot'
+  );
+  expect(readSlots.length).toBeGreaterThan(0);
+  readSlots.forEach((slot) => {
+    const drawn = slot.getBoundingClientRect();
+    expect(drawn.height).toBe(26);
+    // its dots on the slot's middle, where the row's words are
+    const dots = slot.querySelector('svg')!.getBoundingClientRect();
+    expect(Math.abs((dots.top + dots.bottom) / 2 - (drawn.top + drawn.bottom) / 2)).toBeLessThanOrEqual(1);
+  });
 };
 
 const isMonospace = (element: Element) => /mono|menlo|consolas|courier/i.test(getComputedStyle(element).fontFamily);
@@ -2041,10 +2078,14 @@ const expectShortControls = () => {
   expect(words, 'the date’s words end inside its box').toBeLessThanOrEqual(
     box.getBoundingClientRect().right - parseFloat(getComputedStyle(box).paddingRight)
   );
-  const clear = starts.querySelector<HTMLElement>('.reqore-clear-input-button')!;
-  expect(words, 'the date’s words end before its clear button').toBeLessThanOrEqual(
-    clear.getBoundingClientRect().left
-  );
+  // where the date has a clear of its own (a touch screen's has none: its input opens the calendar, and the field's ⋯
+  // clears it)
+  const clear = starts.querySelector<HTMLElement>('.reqore-clear-input-button');
+  if (clear) {
+    expect(words, 'the date’s words end before its clear button').toBeLessThanOrEqual(
+      clear.getBoundingClientRect().left
+    );
+  }
 };
 
 export const OneRhythm: Story = {
@@ -2053,7 +2094,7 @@ export const OneRhythm: Story = {
     docs: {
       description: {
         story:
-          'Renders a calm form with six fields open and two read. Every open editor is one height (32px): text, a long text, a number, a date, the choices and the color picker’s inputs. A number and a date take a short width (a number at most 200px, a date as wide as its words), text takes the value column. Labels read at 14px; a binary value reads in the code face, while a hash’s host reads in the row’s own type, its keys starting where the row’s other values do.',
+          'Renders a calm form with six fields open and two read. Every open editor is one height (32px): text, a long text, a number, a date, the choices and the color picker’s inputs. A number and a date take a short width (a number at most 200px, a date as wide as its words), text takes the value column. Labels read at 14px; a binary value reads in the code face, while a hash’s host reads in the row’s own type, its keys starting where the row’s other values do. Every field’s ⋯, read or open, is one size.',
       },
     },
   },
@@ -2061,6 +2102,8 @@ export const OneRhythm: Story = {
     await rhythmOpen();
     expectOneControlHeight(32);
     expectShortControls();
+    // a read row's ⋯ is an open row's
+    expectOneFieldMenu();
 
     // the row's type: a label at 14px
     for (const field of ['payload', 'connection']) {
@@ -2100,7 +2143,7 @@ export const OneRhythmOnAPhone: Story = {
     docs: {
       description: {
         story:
-          'The same form on a phone (390px): every open editor is Reqore’s normal control height (38px), a finger’s target, and a number and a date take the whole width like every other editor. Nothing runs off the screen.',
+          'The same form on a phone (390px): every open editor is Reqore’s normal control height (38px), a finger’s target, and starts at one edge under its name, a long text as the rest; a number and a date take the whole width like every other editor. Every field’s ⋯ is one size, and nothing runs off the screen.',
       },
     },
   },
@@ -2108,6 +2151,14 @@ export const OneRhythmOnAPhone: Story = {
     await _testsWithViewport(PHONE_VIEWPORT.width, PHONE_VIEWPORT.height, async () => {
       await rhythmOpen();
       await waitFor(() => expectOneControlHeight(38));
+      expectOneFieldMenu();
+      // every value starts at one edge under its name: a long text opened as a card as a text box in its row
+      expect(
+        Math.abs(
+          controlsOf('notes')[0].getBoundingClientRect().left -
+            controlsOf('name')[0].getBoundingClientRect().left
+        )
+      ).toBeLessThanOrEqual(1);
       const columnWidth = controlsOf('name')[0].getBoundingClientRect().width;
       for (const field of ['port', 'starts']) {
         expect(
@@ -2120,6 +2171,106 @@ export const OneRhythmOnAPhone: Story = {
         )
       );
     });
+  },
+};
+
+/**
+ * Where a finger closes an open field by its name: the run of points down the name's cell, at its start, that land on
+ * the name, from the row's top. Its help (?) keeps its own taps.
+ */
+const nameTapArea = (field: string) => {
+  const open = openField(field)!;
+  const name = open.querySelector<HTMLElement>('.options-readfirst-label-block > [role="button"]')!;
+  const row = open.getBoundingClientRect();
+  const x = name.getBoundingClientRect().left + 4;
+  let top = Infinity;
+  let bottom = -Infinity;
+  for (let y = Math.floor(row.top) - 8; y <= Math.ceil(row.bottom) + 8; y++) {
+    if (document.elementFromPoint(x, y)?.closest('[role="button"]') === name) {
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y + 1);
+    }
+  }
+  const help = name.querySelector<HTMLElement>('.options-readfirst-help')!.getBoundingClientRect();
+  const helpTap = document
+    .elementFromPoint((help.left + help.right) / 2, (help.top + help.bottom) / 2)
+    ?.closest('.options-readfirst-help');
+  expect(helpTap, `the help of ${field} keeps its own taps`).toBeTruthy();
+  return {
+    top,
+    bottom,
+    row,
+    editor: open.querySelector('.options-readfirst-row-editor')!.getBoundingClientRect(),
+  };
+};
+
+/** A touch screen as wide as a desktop: a tablet held sideways, a laptop with a touch screen. */
+const TOUCH_DESKTOP_VIEWPORT = { width: 1280, height: 800 };
+
+export const OneRhythmOnATouchScreen: Story = {
+  tags: ['touch'],
+  args: RHYTHM_ARGS,
+  decorators: [withCoarsePointer],
+  parameters: {
+    qlip: { viewport: TOUCH_DESKTOP_VIEWPORT },
+    docs: {
+      description: {
+        story:
+          'The same form on a touch screen as wide as a desktop (1280px, a tablet held sideways): every open editor is Reqore’s normal control height (38px), a finger’s target, while the form keeps its label column and a number and a date stay short. An open field’s name, which closes it, is a finger’s target down its row (on a phone, down to its editor). The color picker’s inputs are finger-sized (at least 44px), its stated exception. Every field’s ⋯ is one size, and nothing runs off the screen.',
+      },
+    },
+  },
+  play: async () => {
+    // on a phone the name is above its editor: its tap area is the band from the row's top to the editor, never over it
+    await withTouchScreen(async (touch) => {
+      await rhythmOpen();
+      if (!touch.narrowed) return;
+      const tap = nameTapArea('name');
+      expect(tap.top).toBeGreaterThanOrEqual(tap.row.top - 0.5);
+      expect(tap.bottom).toBeLessThanOrEqual(tap.editor.top + 0.5);
+      expect(tap.bottom - tap.top).toBeGreaterThanOrEqual(38);
+    });
+    await withTouchScreen(async (touch) => {
+      await rhythmOpen();
+      if (!touch.real) return;
+
+      // a finger's height, every editor but the color picker's
+      await waitFor(() =>
+        expectOneControlHeight(
+          38,
+          RHYTHM_OPEN.filter((field) => field !== 'tint')
+        )
+      );
+      // the picker's targets are a finger's, larger than the form's controls (Color.tsx, its stated exception)
+      for (const input of controlsOf('tint')) {
+        expect(input.getBoundingClientRect().height).toBeGreaterThanOrEqual(TAP_TARGET_PX);
+      }
+      // a touch screen's date opens its calendar and has no clear of its own (its ⋯ clears it): what it showed for a
+      // moment, before the picker knew it was touched, has gone
+      await waitFor(() =>
+        expect(openField('starts')!.querySelector('.reqore-clear-input-button')).toBeNull()
+      );
+      // the label column stays: a name beside its editor, on its line, as with a mouse
+      const label = openField('name')!
+        .querySelector<HTMLElement>('.options-readfirst-label-text')!
+        .getBoundingClientRect();
+      const input = controlsOf('name')[0].getBoundingClientRect();
+      expect(label.right).toBeLessThanOrEqual(input.left);
+      expect(label.top).toBeGreaterThanOrEqual(input.top);
+      expect(label.bottom).toBeLessThanOrEqual(input.bottom);
+      // the name, which closes the field, is a finger's target down its cell, inside its row
+      const tap = nameTapArea('name');
+      expect(tap.bottom - tap.top).toBeGreaterThanOrEqual(44);
+      expect(tap.top).toBeGreaterThanOrEqual(tap.row.top - 0.5);
+      expect(tap.bottom).toBeLessThanOrEqual(tap.row.bottom + 0.5);
+      expectShortControls();
+      expectOneFieldMenu();
+      await waitFor(() =>
+        expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+          document.documentElement.clientWidth
+        )
+      );
+    }, TOUCH_DESKTOP_VIEWPORT);
   },
 };
 
@@ -2207,6 +2358,8 @@ const expectEditorsInRhythm = (height: number) => {
   }
   // the boxes take the field's width, no more; its clear is at the end of the line that reads the schedule
   const cron = schedule.querySelector<HTMLElement>('.reqraft-cron-parts')!.getBoundingClientRect();
+  // one edge for every value, an editor opened as a card (the markdown) and one in its row (the cron) alike
+  near(editor.left, cron.left);
   near(boxes[0].closest<HTMLElement>('.reqore-control')!.getBoundingClientRect().left, cron.left);
   near(boxes[4].closest<HTMLElement>('.reqore-control')!.getBoundingClientRect().right, cron.right);
   // the names a size smaller where the field is under 300px of its own width (a phone), 11px
@@ -2225,6 +2378,8 @@ const expectEditorsInRhythm = (height: number) => {
   near(clear.right, cron.right);
   expect(clear.top).toBeGreaterThanOrEqual(boxes[0].getBoundingClientRect().bottom);
 
+  // the hash's keys: their ⋯ are the field's own
+  expectOneFieldMenu();
   // the hash's keys: a name column of their own inside the field, every name on one edge, every value on another
   const endpoint = openField('endpoint')!;
   const keyRows = ['host', 'port', 'secure'].map(
@@ -2246,7 +2401,7 @@ export const EditorsKeepTheRhythm: Story = {
     docs: {
       description: {
         story:
-          'Renders a calm form with four editors open that used to have layouts of their own, at one control height (32px). The markdown text has a Write | Preview switch over its editor, ending where the editor ends. The cron schedule is five boxes across the field, each under its name, with what it reads as ("At 12:00 AM") on a line under them and its clear at that line’s end. The hash’s keys sit in a name column of their own, and the value of any type is written as text.',
+          'Renders a calm form with four editors open that used to have layouts of their own, at one control height (32px). The markdown text has a Write | Preview switch over its editor, ending where the editor ends. The cron schedule is five boxes across the field, each under its name, with what it reads as ("At 12:00 AM") on a line under them and its clear at that line’s end. The hash’s keys sit in a name column of their own, each with a ⋯ the same as the field’s, and the value of any type is written as text.',
       },
     },
   },
@@ -2263,7 +2418,7 @@ export const EditorsKeepTheRhythmOnAPhone: Story = {
     docs: {
       description: {
         story:
-          'The same four editors on a phone (390px), at Reqore’s normal control height (38px): the switch over the markdown editor, the cron’s five boxes still in one line under their whole names, and nothing runs off the screen.',
+          'The same four editors on a phone (390px), at Reqore’s normal control height (38px), each starting at one edge under its name: the switch over the markdown editor, the cron’s five boxes still in one line under their whole names (a size smaller), the hash’s keys’ ⋯ the same as the field’s, and nothing runs off the screen.',
       },
     },
   },

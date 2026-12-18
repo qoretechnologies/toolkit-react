@@ -5,14 +5,14 @@
  * page's language (`<html lang>`), not in a fixed English one.
  */
 import { ReqoreUIProvider } from '@qoretechnologies/reqore';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import cronstrue from 'cronstrue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ReqraftColorValue } from '../src/components/colorValue';
 import { Description } from '../src/components/Description';
 import { describedControlInfoLabel } from '../src/components/Description/describedControl';
 import { formatOptionValue } from '../src/components/form/engine/readFirst';
-import { getImmediateValueTypes } from '../src/components/form/fields/auto/AutoFormField';
+import { AutoFormField, getImmediateValueTypes } from '../src/components/form/fields/auto/AutoFormField';
 import { ColorFormField } from '../src/components/form/fields/color/Color';
 import { CronFormField, cronLocale } from '../src/components/form/fields/cron/Cron';
 import { ReqraftTemplateExampleValueModal } from '../src/components/form/fields/template/ExampleValueModal';
@@ -29,6 +29,8 @@ import {
   qorusTypeSentenceForm,
 } from '../src/helpers/qorusTypeCatalogue';
 import { setReqraftLabels } from '../src/helpers/reqraftLabels';
+import { FetchContext } from '../src/contexts/FetchContext';
+import { emptyFetchContext } from './support/fetchContext';
 
 const drawn = (element: JSX.Element) => render(<ReqoreUIProvider>{element}</ReqoreUIProvider>);
 
@@ -66,6 +68,22 @@ describe("a field of no fixed type, a cron field and a timeout, in the host's wo
     expect(types.find((type) => type.name === 'int')?.display_name).toBe('Ganzzahl');
     // the rest keep the English
     expect(types.find((type) => type.name === 'string')?.display_name).toBe('Text');
+  });
+
+  it("says what its type picker reads before a type is picked, never the type's code", async () => {
+    const field = () => (
+      <FetchContext.Provider value={emptyFetchContext()}>
+        <AutoFormField allowedTypes={[{ name: 'int' }, { name: 'string' }]} onChange={vi.fn()} />
+      </FetchContext.Provider>
+    );
+    const picker = () => document.querySelector<HTMLElement>('.auto-field-group [aria-haspopup]');
+    const { unmount } = drawn(field());
+    await waitFor(() => expect(picker()?.textContent).toContain('Any type'));
+    expect(picker()?.textContent).not.toMatch(/\b(auto|any)\b/);
+    unmount();
+    setReqraftLabels({ fields: { valueTypes: { any: 'Beliebiger Typ', auto: 'Beliebiger Typ' } } });
+    drawn(field());
+    await waitFor(() => expect(picker()?.textContent).toContain('Beliebiger Typ'));
   });
 
   it("names a cron expression's parts, and keeps writing the expression by its part", () => {
