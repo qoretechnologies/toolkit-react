@@ -1,6 +1,6 @@
 import { DatePicker, useReqoreTheme } from '@qoretechnologies/reqore';
 import { IDatePickerProps, TDateValue } from '@qoretechnologies/reqore/dist/components/DatePicker';
-import { useShortControlStyle } from '../shortControl';
+import { useShortControl } from '../shortControl';
 
 export interface IDateFormFieldProps extends Omit<IDatePickerProps<TDateValue>, 'onChange' | 'value'> {
   value?: string | Date;
@@ -40,6 +40,12 @@ const pageLocale = (): string | undefined => {
 };
 
 const FULL_WIDTH = { width: '100%' };
+/**
+ * A short date (`ShortControlContext`) is as wide as its words, with the room the picker keeps for its icon and its
+ * clear button, at whatever size its text is; never wider than the column. A fixed width (200px) holds a date and time
+ * at 12px but cut it off under its clear button at 14px, or in a longer format.
+ */
+const SHORT_DATE = { width: 'fit-content', maxWidth: '100%' };
 
 export const DateFormField = ({
   value,
@@ -51,7 +57,7 @@ export const DateFormField = ({
 }: IDateFormFieldProps) => {
   const theme = useReqoreTheme();
   // a calm form's short control (`ShortControlContext`)
-  const shortStyle = useShortControlStyle();
+  const short = useShortControl();
 
   const handleChange = (date: TDateValue): void => {
     onChange?.(date as string);
@@ -61,7 +67,7 @@ export const DateFormField = ({
     <DatePicker
       {...rest}
       locale={locale ?? pageLocale()}
-      style={shortStyle ? { width: '100%', ...shortStyle } : FULL_WIDTH}
+      style={short ? SHORT_DATE : FULL_WIDTH}
       // a plain date is the day it is (see `plainDate`), never UTC midnight
       value={(plainDate ? (value ?? null) : toFullIso(value)) as TDateValue}
       // spread: the prop is Reqore 0.79's, and the Reqore this builds on may not declare it

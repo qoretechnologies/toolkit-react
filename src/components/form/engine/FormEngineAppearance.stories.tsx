@@ -23,6 +23,7 @@ import {
   getCalmPanelSurface,
 } from './formAppearance';
 import { IConditionalFieldMessage } from './OptionFieldMessages';
+import { SHORT_CONTROL_MAX_WIDTH } from '../fields/shortControl';
 import { withCoarsePointer } from '../../../stories/coarsePointer';
 import { withTouchScreen } from '../../../stories/touchScreen';
 import { PHONE_VIEWPORT } from '../../../stories/tracking';
@@ -2016,28 +2017,50 @@ const expectOneControlHeight = (height: number) => {
 
 const isMonospace = (element: Element) => /mono|menlo|consolas|courier/i.test(getComputedStyle(element).fontFamily);
 
+/**
+ * Two widths: a number and a date are short and text takes the value column. A number's input is at most
+ * `SHORT_CONTROL_MAX_WIDTH`; a date is as wide as its words, which end inside its box and before its clear button.
+ */
+const expectShortControls = () => {
+  const columnWidth = controlsOf('name')[0].getBoundingClientRect().width;
+  expect(columnWidth).toBeGreaterThan(400);
+  for (const field of ['port', 'starts']) {
+    expect(controlsOf(field)[0].getBoundingClientRect().width, `${field}: short`).toBeLessThan(
+      columnWidth / 2
+    );
+  }
+  expect(controlsOf('port')[0].getBoundingClientRect().width).toBeLessThanOrEqual(
+    SHORT_CONTROL_MAX_WIDTH
+  );
+  const starts = openField('starts')!;
+  const box = controlsOf('starts')[0];
+  const words = [...starts.querySelectorAll<HTMLElement>('[data-type]')]
+    .filter((segment) => segment.getAttribute('data-type') !== 'literal')
+    .pop()!
+    .getBoundingClientRect().right;
+  expect(words, 'the date’s words end inside its box').toBeLessThanOrEqual(
+    box.getBoundingClientRect().right - parseFloat(getComputedStyle(box).paddingRight)
+  );
+  const clear = starts.querySelector<HTMLElement>('.reqore-clear-input-button')!;
+  expect(words, 'the date’s words end before its clear button').toBeLessThanOrEqual(
+    clear.getBoundingClientRect().left
+  );
+};
+
 export const OneRhythm: Story = {
   args: RHYTHM_ARGS,
   parameters: {
     docs: {
       description: {
         story:
-          'Renders a calm form with six fields open and two read. Every open editor is one height (32px): text, a long text, a number, a date, the choices and the color picker’s inputs. A number and a date take a short width (200px), text takes the value column. Labels read at 14px; a binary value reads in the code face, while a hash’s host reads in the row’s own type.',
+          'Renders a calm form with six fields open and two read. Every open editor is one height (32px): text, a long text, a number, a date, the choices and the color picker’s inputs. A number and a date take a short width (a number at most 200px, a date as wide as its words), text takes the value column. Labels read at 14px; a binary value reads in the code face, while a hash’s host reads in the row’s own type.',
       },
     },
   },
   play: async () => {
     await rhythmOpen();
     expectOneControlHeight(32);
-
-    // two widths: a number and a date are short, text takes the value column
-    const columnWidth = controlsOf('name')[0].getBoundingClientRect().width;
-    expect(columnWidth).toBeGreaterThan(400);
-    for (const field of ['port', 'starts']) {
-      const width = controlsOf(field)[0].getBoundingClientRect().width;
-      expect(width).toBeLessThanOrEqual(200);
-      expect(width).toBeGreaterThan(120);
-    }
+    expectShortControls();
 
     // the row's type: a label at 14px
     for (const field of ['payload', 'connection']) {

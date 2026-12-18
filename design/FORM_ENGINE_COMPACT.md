@@ -313,8 +313,9 @@ These are rules: every surface that shows help, a hover or a choice follows them
 - **One rhythm.** A calm form's open fields share one control height: Reqore's small control (32px) where a mouse
   points, its normal one (38px) on a phone or a touch screen (`calmEditorSize`); the inline row, the card, a short
   choice group and the color picker's inputs alike. Two widths: a number or a date asks for a short control
-  (200px, `ShortControlContext`; only the number and date fields read it, so an expression offered beside it keeps
-  the value column), everything else takes the value column; a phone gives every editor the whole width. An open
+  (`ShortControlContext`: a number's input 200px, a date as wide as its words, which end before its clear button at
+  either height; only the number and date fields read it, so an expression offered beside it keeps the value
+  column), everything else takes the value column; a phone gives every editor the whole width. An open
   field beside its name centers its first control on the name's line at either height. The code face is kept for
   code-like values (binary, data: `CALM_CODE_VALUE_TYPES`); a host, an id or an item's name reads in the row's own
   type, and a size or line-count note in the description's. The classic look is unchanged. The one exception is
