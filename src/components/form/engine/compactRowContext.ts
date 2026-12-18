@@ -145,10 +145,15 @@ export interface ICompactRowContext {
    * narrow viewports. Resolved once by FormEngine so rows share one subscription.
    */
   collapseOptionActions?: boolean;
+  /**
+   * The one size a calm form's open editors take: Reqore's small control (32px) with a mouse, its normal one (38px)
+   * on a phone or a touch screen. Resolved once by FormEngine, like `collapseOptionActions`.
+   */
+  calmEditorSize: 'small' | 'normal';
   renderOption: (
     optionName: string,
     field: IQorusFormField,
-    editorSize?: 'small',
+    editorSize?: 'small' | 'normal',
     suppressSchemaMessages?: boolean
   ) => React.ReactNode;
   /**

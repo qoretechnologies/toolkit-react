@@ -289,6 +289,7 @@ export const FormField = <T extends TFormFieldType>({
             }}
             disabled={(rest as { disabled?: boolean }).disabled}
             readOnly={readonly}
+            size={fieldSize}
           />
         );
 

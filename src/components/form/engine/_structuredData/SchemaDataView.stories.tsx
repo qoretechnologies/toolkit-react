@@ -158,13 +158,17 @@ export const ServiceMethods: Story = {
     docs: {
       description: {
         story:
-          "A described list whose identifying field is a literal — each item is headed by the method's name, which keeps the mono face it has as a value.",
+          "A described list whose identifying field is a literal — each item is headed by the method's name, in the row's own type: a calm view keeps the code face for encoded content only.",
       },
     },
   },
   args: { value: methodValue, schema: MethodSchema, colors },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll('.schema-view-item-title')).toHaveLength(3);
+    const titles = [...canvasElement.querySelectorAll<HTMLElement>('.schema-view-item-title')];
+    await expect(titles).toHaveLength(3);
+    for (const title of titles) {
+      await expect(getComputedStyle(title).fontFamily, 'a name is not code').not.toMatch(/mono/i);
+    }
   },
 };
 

@@ -178,6 +178,7 @@ const meta: Meta<typeof FormEngine> = {
 
     return (
       <div
+        className='appearance-host'
         style={{
           padding: '24px 16px',
           width: '100%',
@@ -943,6 +944,104 @@ export const CalmPlainFormSaysADefaultOnce: Story = {
     expect(
       [...canvasElement.querySelectorAll('[data-field]')].map((el) => el.getAttribute('data-field'))
     ).toEqual(['display_name', 'desc', 'enabled']);
+  },
+};
+
+/** A plain form's rows: their words on the form's own edge, their band 12px out into the host's margin. */
+const PLAIN_EDGE_ARGS: Partial<IFormEngineProps> = {
+  options: {
+    display_name: options.display_name,
+    desc: options.desc,
+    author: options.author,
+  } as unknown as IFormEngineProps['options'],
+  groups: undefined,
+  compactPlainUpTo: 4,
+  value: {
+    display_name: { type: 'string', value: 'Supplier Payment Release' },
+    author: { type: 'string', value: 'Finance operations' },
+  } as never,
+};
+
+/** How far a plain form's row band reaches past the form's edge: into the host's margin, which is at least this. */
+const PLAIN_BLEED_PX = 12;
+
+/** The host's content edges: where the form it holds starts and ends. */
+const hostEdge = (canvasElement: HTMLElement) => {
+  const host = canvasElement.querySelector<HTMLElement>('.appearance-host')!;
+  const bounds = host.getBoundingClientRect();
+  const style = getComputedStyle(host);
+  return {
+    left: bounds.left + parseFloat(style.paddingLeft),
+    right: bounds.right - parseFloat(style.paddingRight),
+  };
+};
+
+const expectRowsOnTheFormsEdge = async (canvasElement: HTMLElement) => {
+  await waitFor(() => expect(row('author')).toBeTruthy(), { timeout: 10000 });
+  expectPlainForm();
+  const edge = hostEdge(canvasElement);
+  for (const field of ['display_name', 'desc', 'author']) {
+    const label = row(field)!.querySelector<HTMLElement>('.options-readfirst-label-text')!;
+    expect(label.getBoundingClientRect().left - edge.left, `${field}: its name on the form's edge`).toBeCloseTo(0, 0);
+    const band = row(field)!.getBoundingClientRect();
+    expect(edge.left - band.left, `${field}: its band reaches out on the left`).toBeCloseTo(PLAIN_BLEED_PX, 0);
+    expect(band.right - edge.right, `${field}: and on the right`).toBeCloseTo(PLAIN_BLEED_PX, 0);
+    const menu = row(field)!.querySelector<HTMLElement>('.options-readfirst-field-menu-slot');
+    if (menu) {
+      expect(edge.right - menu.getBoundingClientRect().right, `${field}: its ⋯ on the form's edge`).toBeCloseTo(0, 0);
+    }
+  }
+  return edge;
+};
+
+export const CalmPlainFormSitsOnItsEdge: Story = {
+  args: PLAIN_EDGE_ARGS,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders a plain calm form of three fields, drawn without a section box. Its rows’ names start where the form starts, on its host’s content edge, and each ⋯ ends on the right edge; the hovered Name row’s band reaches 12px past both edges, into the host’s margin.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const edge = await expectRowsOnTheFormsEdge(canvasElement);
+    // the band is drawn out there, not clipped at the form's edge
+    await userEvent.hover(row('display_name')!.querySelector<HTMLElement>('.options-readfirst-label-text')!);
+    const band = row('display_name')!.getBoundingClientRect();
+    const middle = band.top + band.height / 2;
+    expect(document.elementFromPoint(edge.left - PLAIN_BLEED_PX / 2, middle)?.closest('.readfirst-row')).toBe(
+      row('display_name')
+    );
+    expect(document.elementFromPoint(edge.right + PLAIN_BLEED_PX / 2, middle)?.closest('.readfirst-row')).toBe(
+      row('display_name')
+    );
+  },
+};
+
+export const CalmPlainFormSitsOnItsEdgeOnAPhone: Story = {
+  args: PLAIN_EDGE_ARGS,
+  parameters: {
+    qlip: { viewport: PHONE_VIEWPORT },
+    docs: {
+      description: {
+        story:
+          'The plain three-field form on a phone (390px): each row’s name starts on the form’s left edge and its ⋯ ends on the right edge, and nothing runs off the screen.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await _testsWithViewport(PHONE_VIEWPORT.width, PHONE_VIEWPORT.height, async () => {
+      await waitFor(() => expect(canvasElement.querySelector('.readfirst-narrow')).toBeTruthy(), {
+        timeout: 10000,
+      });
+      await expectRowsOnTheFormsEdge(canvasElement);
+      await waitFor(() =>
+        expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+          document.documentElement.clientWidth
+        )
+      );
+    });
   },
 };
 
@@ -1727,7 +1826,7 @@ export const MessagesUnderTheirField: Story = {
     docs: {
       description: {
         story:
-          'Renders four fields that each carry a message from their schema. Each message is a line under its value, never a coloured band: an icon and a status word in the status colour (amber **Incomplete**, red **Broken**) with the sentence in grey; a warning with no status word says its sentence in amber; a note is grey, its word and icon too.',
+          'Renders four fields that each carry a message from their schema. Each message is a line under its value, never a colored band: an icon and a status word in the status color (amber **Incomplete**, red **Broken**) with the sentence in gray; a warning with no status word says its sentence in amber; a note is gray, its word and icon too.',
       },
     },
   },
@@ -1817,6 +1916,176 @@ export const MessagesUnderTheirFieldOnAPhone: Story = {
           row(field)!.getBoundingClientRect().right + 1
         );
       }
+    });
+  },
+};
+
+/* --------------------------------------------------------------------------
+ * One rhythm: one control height, two widths, the row's type
+ * ------------------------------------------------------------------------ */
+
+const RHYTHM_OPTIONS = {
+  name: { type: 'string', display_name: 'Name' },
+  notes: { type: 'string', ui_type: 'long-string', display_name: 'Notes' },
+  port: { type: 'int', display_name: 'Port' },
+  starts: { type: 'date', display_name: 'Starts' },
+  language: {
+    type: 'string',
+    display_name: 'Language',
+    allowed_values: [
+      { value: { type: 'string', value: 'qore' }, display_name: 'Qore' },
+      { value: { type: 'string', value: 'python' }, display_name: 'Python' },
+    ],
+  },
+  tint: { type: 'rgbcolor', display_name: 'Tint' },
+  payload: { type: 'binary', display_name: 'Payload' },
+  connection: {
+    type: 'hash',
+    display_name: 'Connection',
+    arg_schema: {
+      host: { type: 'string', display_name: 'Host' },
+      port: { type: 'int', display_name: 'Port' },
+    },
+  },
+};
+
+/** The fields the rhythm stories open; the rest stay read rows. */
+const RHYTHM_OPEN = ['name', 'notes', 'port', 'starts', 'language', 'tint'];
+
+const RHYTHM_ARGS: Partial<IFormEngineProps> = {
+  options: RHYTHM_OPTIONS as never,
+  groups: undefined,
+  alwaysExpandedOptions: RHYTHM_OPEN,
+  value: {
+    name: { type: 'string', value: 'Order sync' },
+    notes: { type: 'string', value: 'Runs every night after the warehouse export.' },
+    port: { type: 'int', value: 5432 },
+    starts: { type: 'date', value: '2026-06-09T00:00:00' },
+    language: { type: 'string', value: 'python' },
+    tint: { type: 'rgbcolor', value: { r: 127, g: 64, b: 152, a: 1 } },
+    payload: { type: 'binary', value: 'DEADBEEF' },
+    connection: {
+      type: 'hash',
+      value: { host: { type: 'string', value: 'db.local' }, port: { type: 'int', value: 5432 } },
+    },
+  } as never,
+};
+
+/** An open field: its row, or the card it opens in. */
+const openField = (field: string): HTMLElement | null =>
+  document.querySelector<HTMLElement>(
+    `[data-field="${field}"].readfirst-row-editing, [data-field="${field}"].options-readfirst-card`
+  );
+
+/** The controls an open field draws: its inputs, text boxes and choices. */
+const controlsOf = (field: string): HTMLElement[] =>
+  [
+    ...openField(field)!.querySelectorAll<HTMLElement>(
+      '.reqore-control.reqore-input, .reqore-control.reqore-textarea, .reqore-checkbox'
+    ),
+  ].filter((control) => control.getBoundingClientRect().height > 0);
+
+/** Waits for every rhythm field to be open with its controls drawn. */
+const rhythmOpen = () =>
+  waitFor(
+    () => {
+      for (const field of RHYTHM_OPEN) {
+        expect(openField(field)).toBeTruthy();
+        expect(controlsOf(field).length).toBeGreaterThan(0);
+      }
+    },
+    { timeout: 15000 }
+  );
+
+/** Every control of every open field is one height; a text box grows with its text, never below it. */
+const expectOneControlHeight = (height: number) => {
+  for (const field of RHYTHM_OPEN) {
+    for (const control of controlsOf(field)) {
+      const drawn = control.getBoundingClientRect().height;
+      if (control.classList.contains('reqore-textarea')) {
+        expect(drawn).toBeGreaterThanOrEqual(height - 1);
+      } else {
+        // give or take its border's pixel
+        expect(Math.abs(drawn - height)).toBeLessThanOrEqual(1);
+      }
+    }
+  }
+  // a one-line text box is the control height
+  expect(Math.abs(controlsOf('name')[0].getBoundingClientRect().height - height)).toBeLessThanOrEqual(1);
+};
+
+const isMonospace = (element: Element) => /mono|menlo|consolas|courier/i.test(getComputedStyle(element).fontFamily);
+
+export const OneRhythm: Story = {
+  args: RHYTHM_ARGS,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders a calm form with six fields open and two read. Every open editor is one height (32px): text, a long text, a number, a date, the choices and the color picker’s inputs. A number and a date take a short width (200px), text takes the value column. Labels read at 14px; a binary value reads in the code face, while a hash’s host reads in the row’s own type.',
+      },
+    },
+  },
+  play: async () => {
+    await rhythmOpen();
+    expectOneControlHeight(32);
+
+    // two widths: a number and a date are short, text takes the value column
+    const columnWidth = controlsOf('name')[0].getBoundingClientRect().width;
+    expect(columnWidth).toBeGreaterThan(400);
+    for (const field of ['port', 'starts']) {
+      const width = controlsOf(field)[0].getBoundingClientRect().width;
+      expect(width).toBeLessThanOrEqual(200);
+      expect(width).toBeGreaterThan(120);
+    }
+
+    // the row's type: a label at 14px
+    for (const field of ['payload', 'connection']) {
+      const label = row(field)!.querySelector<HTMLElement>('.options-readfirst-label-text')!;
+      expect(getComputedStyle(label).fontSize).toBe('14px');
+    }
+
+    // the code face only for a code-like value: the binary, not the host
+    const payload = row('payload')!.querySelector<HTMLElement>('.options-readfirst-valuetext')!;
+    expect(payload.textContent).toContain('DEADBEEF');
+    expect(isMonospace(payload)).toBe(true);
+    const host = await waitFor(() => {
+      const value = [...document.querySelectorAll<HTMLElement>('.schema-data-view .schema-view-data')].find(
+        (element) => element.textContent?.includes('db.local')
+      );
+      expect(value).toBeTruthy();
+      return value!;
+    });
+    expect(isMonospace(host)).toBe(false);
+  },
+};
+
+export const OneRhythmOnAPhone: Story = {
+  args: RHYTHM_ARGS,
+  parameters: {
+    qlip: { viewport: PHONE_VIEWPORT },
+    docs: {
+      description: {
+        story:
+          'The same form on a phone (390px): every open editor is Reqore’s normal control height (38px), a finger’s target, and a number and a date take the whole width like every other editor. Nothing runs off the screen.',
+      },
+    },
+  },
+  play: async () => {
+    await _testsWithViewport(PHONE_VIEWPORT.width, PHONE_VIEWPORT.height, async () => {
+      await rhythmOpen();
+      await waitFor(() => expectOneControlHeight(38));
+      const columnWidth = controlsOf('name')[0].getBoundingClientRect().width;
+      for (const field of ['port', 'starts']) {
+        expect(
+          Math.abs(controlsOf(field)[0].getBoundingClientRect().width - columnWidth)
+        ).toBeLessThanOrEqual(40);
+      }
+      await waitFor(() =>
+        expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+          document.documentElement.clientWidth
+        )
+      );
     });
   },
 };

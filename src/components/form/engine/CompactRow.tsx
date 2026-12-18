@@ -1,3 +1,4 @@
+import { SIZE_TO_PX } from '@qoretechnologies/reqore/dist/constants/sizes';
 import { formatCount, useReqraftLabels } from '../../../helpers/reqraftLabels';
 import { useDestructiveButtonProps } from '../../../hooks/useDestructiveButtonProps';
 import {
@@ -59,7 +60,8 @@ import {
   FIELD_MENU_SLOT_WIDTH,
   PINNED_OVERLAP_PX,
   STATUS_DOT_SLOT_WIDTH,
-  MONO_FONT_STACK,
+  CALM_CODE_VALUE_TYPES,
+  CODE_FACE_STYLE,
   StyledActionSlot,
   StyledCardHeading,
   StyledCardLabel,
@@ -123,6 +125,12 @@ import { webLinkOf } from '../../../helpers/webLink';
 
 /** A classic schema message keeps the space under it that it always had (a calm line has none: its panel spaces it). */
 const CLASSIC_MESSAGE_SPACING = { style: { marginBottom: 8 } };
+/* A calm form's code-like value (CALM_CODE_VALUE_TYPES) in the code face, a step down from the row's 14px because a
+   mono face runs larger at the same size. */
+const CALM_CODE_VALUE_STYLE = { ...CODE_FACE_STYLE, fontSize: 13 };
+/* An open field beside its name centers its first control on the name's line: a mouse's 32px control starts half
+   the difference from a finger's 38px one further down. */
+const SMALL_EDITOR_DROP = (SIZE_TO_PX.normal - SIZE_TO_PX.small) / 2;
 
 /**
  * Does this markdown value have more document in it than one row can show?
@@ -446,6 +454,7 @@ export const CompactRow = memo(
       (v) => v.collapseOptionActions
     );
     const renderOption = useContextSelector(CompactRowContext, (v) => v.renderOption);
+    const calmEditorSize = useContextSelector(CompactRowContext, (v) => v.calmEditorSize);
     const theme = useContextSelector(CompactRowContext, (v) => v.theme);
     const cMuted = useContextSelector(CompactRowContext, (v) => v.cMuted);
     const rowInks = useContextSelector(CompactRowContext, (v) => v.rowInks);
@@ -1958,7 +1967,7 @@ export const CompactRow = memo(
               // beside it printed the same word twice.
               <StyledAbsorbedField key={absorbedName} className='options-readfirst-absorbed'>
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  {renderOption(absorbedName, absorbedField, 'small', true)}
+                  {renderOption(absorbedName, absorbedField, calm ? calmEditorSize : 'small', true)}
                 </div>
               </StyledAbsorbedField>
             );
@@ -1978,10 +1987,11 @@ export const CompactRow = memo(
     // the open one alike, because "how much code is here?" is a question that
     // outlives opening the editor.
     //
-    // It is a plain monospaced note rather than a tag, and deliberately the same
-    // one `lineCountNote` renders: both answer "how big is this field's value?"
+    // It is a plain note rather than a tag, and deliberately the same one
+    // `lineCountNote` renders: both answer "how big is this field's value?"
     // in the same corner of the same column, so stating one as a chip and the
-    // other as text made two spellings of one idea.
+    // other as text made two spellings of one idea. A count is not code: the
+    // calm look draws it in the description's type, the classic one in mono.
     const codeSizeNode =
       (
         valueType === 'code-editor' &&
@@ -1991,9 +2001,9 @@ export const CompactRow = memo(
         // "23,111 characters · 701 lines": the counts in the reader's locale, in the host's words
         <ReqoreP
             className='options-readfirst-label-code-size'
-            size='tiny'
+            size={calm ? 'small' : 'tiny'}
             effect={{ opacity: rowInks.noteOpacity, textAlign: 'left' }}
-            style={{ fontFamily: MONO_FONT_STACK }}
+            style={calm ? undefined : CODE_FACE_STYLE}
           >
             {formatCodeSize(optionField.value as string)}
           </ReqoreP>
@@ -2113,7 +2123,7 @@ export const CompactRow = memo(
                 <RowMenuContext.Provider value={rowMenu}>
                   <PendingEditsContext.Provider value={pendingEdits}>
                     <RowLabelledContext.Provider value>
-                      {renderOption(optionName, optionField, 'small', true)}
+                      {renderOption(optionName, optionField, calm ? calmEditorSize : 'small', true)}
                     </RowLabelledContext.Provider>
                   </PendingEditsContext.Provider>
                 </RowMenuContext.Provider>
@@ -2229,6 +2239,7 @@ export const CompactRow = memo(
           $border={schemaIntentColor ? `${schemaIntentColor}66` : `${cInfo}66`}
           $calm={calm}
           $besideLabel={besideLabel}
+          $editorDrop={calmEditorSize === 'small' ? SMALL_EDITOR_DROP : 0}
           data-pins-header={stickyCardHeaders ? String(cardPin.pins) : undefined}
           /* Its own stacking context while it pins, so its heading is above everything in its body and the card as
              a whole stays under the form's toolbar and box headers (CARD_HEADER_PIN_Z_INDEX). Beside its editor, the
@@ -2445,7 +2456,7 @@ export const CompactRow = memo(
                       {/* The card's header names the field, as the inline row's label does: a choice group under it
                           does not say its name again ("Language:" under "Language"). */}
                       <RowLabelledContext.Provider value>
-                        {renderOption(optionName, optionField)}
+                        {renderOption(optionName, optionField, calm ? calmEditorSize : undefined)}
                       </RowLabelledContext.Provider>
                     </PendingEditsContext.Provider>
                   </RowMenuContext.Provider>
@@ -3044,9 +3055,9 @@ export const CompactRow = memo(
           {lineCountNote ?
             <ReqoreP
               className='options-readfirst-label-lines'
-              size='tiny'
+              size={calm ? 'small' : 'tiny'}
               effect={{ opacity: rowInks.noteOpacity, textAlign: 'left' }}
-              style={{ fontFamily: MONO_FONT_STACK }}
+              style={calm ? undefined : CODE_FACE_STYLE}
             >
               {lineCountNote}
             </ReqoreP>
@@ -3122,7 +3133,14 @@ export const CompactRow = memo(
             (previewWithSchema && !dataProviderPreview && showStructuredPreview)
           ) ?
             null
-          : <span className='options-readfirst-valuetext'>
+          : <span
+              className='options-readfirst-valuetext'
+              style={
+                calm && !empty && !hidden && CALM_CODE_VALUE_TYPES.has(String(valueType)) ?
+                  CALM_CODE_VALUE_STYLE
+                : undefined
+              }
+            >
               {ReadSummary && !hidden ?
                 /* the host's own summary: an editor that reports a status says it here, set or not
                    ("Field mappings required", "… incomplete"), where "2 items" said nothing of it */

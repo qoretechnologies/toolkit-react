@@ -21,6 +21,8 @@ import { useContextSelector } from 'use-context-selector';
 import { CompactRowContext } from '../compactRowContext';
 import { useIsCalmForm } from '../formAppearance';
 import {
+  CALM_CODE_VALUE_TYPES,
+  CODE_FACE_STYLE,
   MONO_FONT_STACK,
   StyledCodePreview,
   StyledRowLabel,
@@ -279,7 +281,7 @@ const StyledFields = styled.div<{ $flush?: boolean }>`
   /* Mono faces run visually larger than the UI face at the same pixel size, so
      a literal set at the row's 13px looks a step bolder than the label naming
      it. A hair smaller puts the two back on the same footing. */
-  .schema-view-data {
+  .schema-view-code {
     font-size: 12.5px;
   }
 `;
@@ -450,6 +452,11 @@ const referenceSegments = (
   return segments.some((segment) => segment.kind === 'tag') ? segments : [];
 };
 
+/* Which literals are drawn in the code face (CALM_CODE_VALUE_TYPES): every one in the classic look, a code-like
+   one only in the calm look. */
+const drawsInCodeFace = (calm: boolean, fieldSchema?: TQorusFormFieldSchema) =>
+  !calm || CALM_CODE_VALUE_TYPES.has(String((fieldSchema as { type?: unknown } | undefined)?.type ?? ''));
+
 /** One field's value, rendered the way its row above renders it. */
 const FieldValue = ({
   field,
@@ -478,6 +485,8 @@ const FieldValue = ({
   // dress up a label as a value. Resolving through `allowed_values` is what
   // separates the two, and it is the same lookup that produced the text.
   const isChosenLabel = !!findAllowedValueOption(field.value, fieldSchema);
+  const calm = useIsCalmForm();
+  const codeFace = !isChosenLabel && drawsInCodeFace(calm, fieldSchema);
 
   /* Read from context, like the code renderer above: a level is arbitrarily
      deep, and the form's catalogue is a property of the form rather than of any
@@ -496,8 +505,8 @@ const FieldValue = ({
           label={formatted}
         />
       : <span
-          className={`options-readfirst-valuetext${isChosenLabel ? '' : ' schema-view-data'}`}
-          style={isChosenLabel ? undefined : { fontFamily: MONO_FONT_STACK }}
+          className={`options-readfirst-valuetext${isChosenLabel ? '' : ' schema-view-data'}${codeFace ? ' schema-view-code' : ''}`}
+          style={codeFace ? CODE_FACE_STYLE : undefined}
         >
           {image ?
             <ReqoreIcon
@@ -745,6 +754,7 @@ const SchemaLevel = ({
   // Same reason as `FieldValue`: a heading and a bare list entry are values too,
   // and a reference in one reads as a name everywhere else in the form.
   const templates = useContextSelector(CompactRowContext, (v) => v.templates);
+  const calm = useIsCalmForm();
   const names = namedValues ? namedValueNames(value, schema, formatValue) : undefined;
 
   // A set of named values reads as a fact sheet: each name a quiet label, its
@@ -800,10 +810,11 @@ const SchemaLevel = ({
                         <StyledItemTitle
                           className='schema-view-item-title'
                           $color={colors.key}
-                          // A literal keeps the mono treatment it has as a value —
-                          // promoting it must not change what it IS. A chosen
-                          // label ("Default RBAC") is prose and stays prose.
-                          $mono={identity.mono}
+                          // A literal keeps the treatment it has as a value —
+                          // promoting it must not change what it IS (the classic
+                          // look's mono; calm draws data in the row's type). A
+                          // chosen label ("Default RBAC") is prose and stays prose.
+                          $mono={identity.mono && !calm}
                           $accent={colors.accent}
                           title={identity.label}
                         >
@@ -823,8 +834,8 @@ const SchemaLevel = ({
                   </>
                 : <StyledRowValue $color={colors.key}>
                     <span
-                      className='options-readfirst-valuetext schema-view-data'
-                      style={{ fontFamily: MONO_FONT_STACK }}
+                      className={`options-readfirst-valuetext schema-view-data${calm ? '' : ' schema-view-code'}`}
+                      style={calm ? undefined : CODE_FACE_STYLE}
                     >
                       <ScalarText
                         text={formatOptionValue({ value: record } as IQorusFormField)}

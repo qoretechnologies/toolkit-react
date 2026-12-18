@@ -82,6 +82,12 @@ export const CALM_SECTION_INSET = 16;
  * that does not say keeps 16.
  */
 export const CALM_INSET = `var(--readfirst-inset, ${CALM_SECTION_INSET}px)`;
+/**
+ * A plain calm form (a few fields, drawn without a section box) draws no box of its own, so its rows' words sit on
+ * the host's content edges: its body takes the rows' inset back, and their bands reach this far past those edges,
+ * into the margin the host leaves around the form (at least this much). The form's box reaches out as far.
+ */
+export const CALM_PLAIN_BLEED = 12;
 
 // Measured label column (GLOBAL). The label column sizes to the WIDEST field
 // label across the whole form, its text clamped to MAX, and is never narrower
@@ -589,6 +595,8 @@ export const StyledEditCard = styled.div<{
   $calm?: boolean;
   /** Calm, at a width with a label column: the open field keeps its row's columns (see below). */
   $besideLabel?: boolean;
+  /** How far the editor starts below the name's line: its first control centered on the name (see below). */
+  $editorDrop?: number;
 }>`
   display: flex;
   flex-flow: column;
@@ -617,10 +625,11 @@ export const StyledEditCard = styled.div<{
      does - its name in the label column, its editor in the value column, its actions at the end - so a long editor
      (a paragraph, markdown, a nested form) no longer drops under its name across the whole row, a second layout on
      the same form. Its description and tags take a line of their own under the editor, across the row, as an open
-     row's do. The editor's first control (38px, an open row's is 32px) is centered 22px down, where a read row
-     centers its name, so the name does not move when the field opens; the name's line and the 32px actions are
-     centered on it. On a phone the name stays above its editor. */
-  ${({ $besideLabel }) =>
+     row's do. The editor's first control is centered where a read row centers its name, so the name does not move
+     when the field opens; the name's line and the 32px actions are centered on it. A 38px control (a finger's) starts
+     at the card's edge, a 32px one (a mouse's) \`$editorDrop\` further down. On a phone the name stays above its
+     editor. */
+  ${({ $besideLabel, $editorDrop }) =>
     $besideLabel ?
       css`
         display: grid;
@@ -652,6 +661,7 @@ export const StyledEditCard = styled.div<{
           flex-flow: column;
           gap: ${CARD_GAP}px;
           min-width: 0;
+          padding-top: ${$editorDrop ?? 0}px;
         }
         > .options-readfirst-card-header > :first-child > .options-readfirst-card-desc,
         > .options-readfirst-card-header > :first-child > .options-readfirst-card-tags {
@@ -1011,6 +1021,13 @@ export const StyledRowInset = styled.div`
  * that is the browser's default fixed-width font (Courier in Chrome on macOS), larger than the text beside it.
  */
 export const MONO_FONT_STACK = ReqoreFonts.mono;
+/** The code face as a style, for an element drawn in it. */
+export const CODE_FACE_STYLE = { fontFamily: MONO_FONT_STACK };
+/**
+ * The value types a calm form still draws in the code face: encoded content (binary, data). Every other value, a
+ * host or an id included, reads in the row's own type; the classic look draws every literal in the code face.
+ */
+export const CALM_CODE_VALUE_TYPES: ReadonlySet<string> = new Set(['binary', 'data']);
 
 // A collapsed code-block preview shown under the value summary for a
 // `code-editor` field.  Multi-line, monospace, subtle background — matches
@@ -1559,6 +1576,13 @@ export const StyledGroupBody = styled.div<{
         &&.readfirst-read-list > :first-child${NOT_PLACE},
         &&.readfirst-read-list > ${FIRST_PLACE} * {
           border-top: 0;
+        }
+        /* A plain form (CALM_PLAIN_BLEED): its rows' words on its own edges, their bands out in the host's
+           margin. Everything inset inside it (an open card, a sub-form) starts from the same, smaller inset. */
+        &&.readfirst-plain-list {
+          --readfirst-inset: ${CALM_PLAIN_BLEED}px;
+          margin-left: calc(-1 * var(--readfirst-inset));
+          margin-right: calc(-1 * var(--readfirst-inset));
         }
         /* A sub-form nested in a row draws no section either — the item it sits
            in is the card — so its first row has no line above it. It keeps the

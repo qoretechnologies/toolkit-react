@@ -57,6 +57,7 @@ import { revealRow } from './revealRow';
 import { findAskedFieldFocusTarget, findRowFocusTarget } from './rowFocus';
 import { useEmittedValues } from '../fields/emittedValues';
 import { flushPendingEdits, PendingEditsContext, usePendingEdits } from '../fields/pendingEdit';
+import { ShortControlContext } from '../fields/shortControl';
 import {
   cloneDeep,
   findKey,
@@ -129,6 +130,7 @@ import {
   labelAffordanceWidth,
   StyledCompactPanel,
   StyledGroupBody,
+  CALM_PLAIN_BLEED,
   CALM_SECTION_INSET,
   StyledGroupHeader,
   StyledSectionCount,
@@ -419,7 +421,7 @@ const PositiveColorEffect: any = {
 // Compact (read-first) layout: flat label | value | action rows in collapsible
 // group panels; colors come in as props so the layout follows the Reqore theme.
 
-const StyledCompactWrap = styled.div<{ $ownScroll?: boolean }>`
+const StyledCompactWrap = styled.div<{ $ownScroll?: boolean; $bleed?: number }>`
   display: flex;
   flex-flow: column;
   gap: 10px;
@@ -470,6 +472,22 @@ const StyledCompactWrap = styled.div<{ $ownScroll?: boolean }>`
         overflow-y: visible;
         overflow-x: clip;
       `}
+
+  /* A plain form (\`CALM_PLAIN_BLEED\`): its rows' words sit on the host's content edge and their bands reach into
+     the host's margin, so the form's box reaches that far out and pads its content back in. Its clip, at its padding
+     box's edge, falls out there too: the horizontal guard, that much further out. */
+  ${({ $bleed }) =>
+    $bleed ?
+      css`
+        box-sizing: border-box;
+        width: calc(100% + ${2 * $bleed}px);
+        max-width: calc(100% + ${2 * $bleed}px);
+        margin-left: -${$bleed}px;
+        margin-right: -${$bleed}px;
+        padding-left: ${$bleed}px;
+        padding-right: ${$bleed}px;
+      `
+    : ''}
 
   /* Option logos (e.g. language images) render as <img> inside ReqoreIcon's
      square box; constrain them so portrait PNGs don't overflow the row. */
@@ -1690,6 +1708,12 @@ const STRECHABLE_TYPES = new Set<TQorusType>(['tool-catalog' as TQorusType]);
 const PANEL_TITLE_ICON_ALPHA = 0.7;
 /** How many told changes a form remembers (`toldChanges`): far more than can wait in React's queue at once. */
 const TOLD_CHANGES_KEPT = 500;
+
+/* A calm form's editors come in two widths: the value column's, for text, URLs, lists and providers, and a short one
+   for a value that is short by nature - a number or a date (`ShortControlContext`). A phone gives every editor the
+   whole width. */
+const CALM_SHORT_EDITOR_TYPES = new Set<string>(['int', 'integer', 'float', 'number', 'date']);
+
 /** No rows: one array, so a form with none hands its rows the same one every render. */
 const NO_OPTION_NAMES: string[] = [];
 
@@ -1809,6 +1833,9 @@ const FormEngineImpl = ({
     optionActionsCollapse === 'always' ? true
     : optionActionsCollapse === 'never' ? false
     : !isHoverCapable || !!isMobile;
+  /* One control height in a calm form: an open field's editor is Reqore's small control (32px) where a mouse
+     points at it, and its normal one (38px) on a phone or a touch screen, where a finger has to land on it. */
+  const calmEditorSize: 'small' | 'normal' = !isHoverCapable || isMobile ? 'normal' : 'small';
   /* The schema, as the form should ASK it — not always as it was served.
      `resolveDegenerateRequiredGroups` turns a one-of group that has a single
      member in this schema back into a plain required field, because a choice
@@ -4107,8 +4134,9 @@ const FormEngineImpl = ({
       optionName: string,
       { type, ...other }: IQorusFormField,
       // Inline (in-row) editing renders the editor a size down so it fits the
-      // read row's height without shifting the rows around it.
-      editorSize?: 'small',
+      // read row's height without shifting the rows around it; a calm form gives
+      // every open field one size (`calmEditorSize`).
+      editorSize?: 'small' | 'normal',
       // The info panel below the row keeps showing schema messages while editing —
       // rendering them in the editor too would balloon a one-line edit.
       suppressSchemaMessages?: boolean
@@ -4186,6 +4214,170 @@ const FormEngineImpl = ({
       const effectiveForceDropdown =
         forceDropdown ??
         (templateFieldProps as { forceDropdown?: boolean } | undefined)?.forceDropdown;
+
+      /* A calm form's number or date asks for a short control (CALM_SHORT_EDITOR_TYPES, `ShortControlContext`);
+         everything else takes the value column's width. */
+      const shortEditor = calm && !isMobile && CALM_SHORT_EDITOR_TYPES.has(resolvedType);
+      const templateField = (
+        <TemplateField
+          valueLabelSchema={formatValue ? optionSchema : undefined}
+          fluid
+          {...(options?.[optionName] as any)}
+          // resolve the field's `inherit_props` against
+          // the CURRENT sibling values (with a fallback to
+          // `inheritedFromParent` — the bag threaded in from an outer
+          // FormEngine when this scope is an `arg_schema` sub-form),
+          // threading each entry as a top-level prop. Each
+          // `<prop-name>: <sibling-field-name>` mapping copies the
+          // sibling's value onto the rendered field's renderer — e.g. a
+          // `code-editor` with `inherit_props: { language: 'language' }`
+          // picks up the live `language` value as a `language` prop without
+          // a schema refetch. Spread AFTER `{...options?.[optionName]}` so
+          // the runtime value wins over any schema-defined default of the
+          // same key. Mirrored in qorus-ide's `systemOptions.tsx`; see the
+          // CLAUDE.md rule there.
+          {...resolveInheritProps(
+            options?.[optionName]?.inherit_props,
+            availableOptions,
+            inheritedFromParent
+          )}
+          // scope forwarding: merge accumulated
+          // inheritance (`inheritedFromParent`) with THIS field's freshly
+          // resolved inherit_props, and pass down as a single bag so any
+          // nested `arg_schema` sub-form (mounted by AutoFormField for
+          // `hash` / `free-hash` / list-of-hash fields) sees every value
+          // the ancestor chain forwarded. This is the plumbing that lets a
+          // service-method row's `body` sub-field pick up the parent
+          // service form's `language` — the parent field declares
+          // `inherit_props: { language: 'language' }`, the list renderer
+          // forwards it into each row, and the row's body resolves against
+          // the accumulated bag.
+          //
+          // Read from the memoised map rather than built here: this is a
+          // PROP, and one built inline is a new object on every render of
+          // the form, which re-renders every field that receives it. The
+          // `??` chain answers for a field the schema does not describe —
+          // `inheritedScopeFor` returns the SAME references, so an
+          // undescribed field is as stable as a described one.
+          inheritedFromParent={
+            inheritedScopes.get(optionName) ?? inheritedFromParent ?? NO_INHERITED_SCOPE
+          }
+          // Propagate compact so an arg_schema field renders a COMPACT sub-form
+          // (consistent with the parent) rather than the classic FormEngine.
+          compact={compact}
+          // SEAM: forwarded through TemplateField's rest-spread to AutoFormField,
+          // which renders consumer-injected editors by field type/ui_type.
+          componentOverrides={componentOverrides}
+          templateAwareUiTypes={templateAwareUiTypes}
+          // `disallow_template` overrules `supports_templates`: the server sets both on a field that picks one
+          // object (a connection), and offering templates - and the Value · Expression · Visual tabs that come
+          // with them - on a pick-one field asked how to write a value that is only ever chosen
+          allowTemplates={
+            !!(
+              allowTemplates &&
+              options?.[optionName]?.supports_templates &&
+              !(options?.[optionName] as { disallow_template?: boolean } | undefined)?.disallow_template
+            )
+          }
+          allowFunctions={!!options?.[optionName]?.supports_expressions}
+          // reqraft: form-level expression fields get the Visual/Text shell
+          // (DPQL text mode); opt out per-form via `templateFieldProps`.
+          allowTextExpressions
+          // a form's options enter their value on tabs: Value · Expression · Visual, or Value · Template
+          // where only templates are taken; opt out per-form via `templateFieldProps`
+          valueTabs
+          // A fixed allowed-value field still needs its selector even when
+          // arbitrary custom values are forbidden. TemplateField uses this
+          // flag to decide whether to mount AutoFormField at all; treating
+          // `supports_custom_values: false` as "no input" left dependent
+          // delivery fields (Discord server/channel, for example) as empty
+          // control groups. The allowed-values renderer itself enforces the
+          // fixed catalogue and never exposes free-form entry.
+          allowCustomValues={
+            isFixedCompactAllowedValueOption(optionSchema) ||
+            (options?.[optionName]?.supports_custom_values !== false && resolvedType !== 'any')
+          }
+          // A field may declare a template list OF ITS OWN, and when it does
+          // that list is the one to offer. The engine-wide `stringTemplates`
+          // are the form's shared vocabulary - config items, system properties
+          // - and every field draws on the same set. A per-field list answers a
+          // question only that field asks: a test assertion's `$.` references
+          // are the values ITS case captured, and no other field in the form
+          // should be offering them.
+          //
+          // Passing the engine's list unconditionally overwrote the schema's,
+          // so a field that declared templates had none by the time it
+          // rendered. On a typed field that only cost the picker; on an
+          // ANY-LIKE one it changed the question, because `TemplateField`
+          // opens on the template selector only when there is something to
+          // pick and otherwise falls back to the type picker. An untyped field
+          // therefore asked the author to choose `string`/`int`/`hash` before
+          // it would let them name a value they had already captured.
+          templates={
+            (optionSchema as TFieldWithOwnTemplates | undefined)?.templates ?? templates.value
+          }
+          {...getTypeAndCanBeNull(
+            // The RENDERER type picks the editor — the storage type lives on
+            // the value envelope. Passing storage here rendered a `richtext`
+            // field as a plain string input.
+            resolvedType,
+            options?.[optionName]?.allowed_values,
+            other.op
+          )}
+          ui_type={resolvedType}
+          name={optionName}
+          uniqueName={`${uniqueName ? `${uniqueName}.` : `${name ? `${name}.` : ''}`}${optionName}`}
+          onChange={
+            // Identity-stable on purpose: the typed fields debounce on
+            // `[localValue, onChange]` — an inline lambda resets the pending emit
+            // every render and the typed value can starve.
+            handleValueChange
+          }
+          key={optionName}
+          arg_schema={options?.[optionName]?.arg_schema}
+          value={expressionAwareValue}
+          isFunction={optionHoldsExpression(other)}
+          isDefaultFunction={options?.[optionName]?.default_view === 'expression'}
+          sensitive={options?.[optionName]?.sensitive}
+          default_value={getDefaultValue(options?.[optionName])}
+          isDefaultTemplate={options?.[optionName]?.default_view === 'template'}
+          allowed_values={options?.[optionName]?.allowed_values}
+          allowed_values_creatable={options?.[optionName]?.allowed_values_creatable}
+          allowed_values_groups={
+            (options?.[optionName] as IOptionsSchemaArg | undefined)?.allowed_values_groups
+          }
+          templateLabel={(options?.[optionName] as IOptionsSchemaArg | undefined)?.template_label}
+          typed_value_label={
+            (options?.[optionName] as IOptionsSchemaArg | undefined)?.typed_value_label
+          }
+          templateTooltip={
+            (options?.[optionName] as IOptionsSchemaArg | undefined)?.template_tooltip
+          }
+          disabled={
+            options?.[optionName]?.disabled ||
+            // a system-owned field states that as `readonly`; only the older
+            // compat projection also sent `disabled`, so honouring only
+            // `disabled` rendered an editable control for a value the user
+            // cannot change (see CompactRow's `fieldReadonly`)
+            (options?.[optionName] as { readonly?: boolean } | undefined)?.readonly ||
+            readOnly ||
+            !hasAllDependenciesFullfilled(
+              options?.[optionName]?.depends_on,
+              availableOptions,
+              options || {}
+            )
+          }
+          readOnly={readOnly}
+          size={editorSize || rest.size}
+          menuItems={
+            offersTypeChoices(options?.[optionName], anyLikeUiTypes) ?
+              getCustomMenuTemplateItems(optionName)
+            : undefined
+          }
+          {...templateFieldProps}
+          forceDropdown={effectiveForceDropdown}
+        />
+      );
 
       return (
         <>
@@ -4301,164 +4493,9 @@ const FormEngineImpl = ({
               <ReqoreVerticalSpacer height={5} />
             </>
           : null}
-          <TemplateField
-            valueLabelSchema={formatValue ? optionSchema : undefined}
-            fluid
-            {...(options?.[optionName] as any)}
-            // resolve the field's `inherit_props` against
-            // the CURRENT sibling values (with a fallback to
-            // `inheritedFromParent` — the bag threaded in from an outer
-            // FormEngine when this scope is an `arg_schema` sub-form),
-            // threading each entry as a top-level prop. Each
-            // `<prop-name>: <sibling-field-name>` mapping copies the
-            // sibling's value onto the rendered field's renderer — e.g. a
-            // `code-editor` with `inherit_props: { language: 'language' }`
-            // picks up the live `language` value as a `language` prop without
-            // a schema refetch. Spread AFTER `{...options?.[optionName]}` so
-            // the runtime value wins over any schema-defined default of the
-            // same key. Mirrored in qorus-ide's `systemOptions.tsx`; see the
-            // CLAUDE.md rule there.
-            {...resolveInheritProps(
-              options?.[optionName]?.inherit_props,
-              availableOptions,
-              inheritedFromParent
-            )}
-            // scope forwarding: merge accumulated
-            // inheritance (`inheritedFromParent`) with THIS field's freshly
-            // resolved inherit_props, and pass down as a single bag so any
-            // nested `arg_schema` sub-form (mounted by AutoFormField for
-            // `hash` / `free-hash` / list-of-hash fields) sees every value
-            // the ancestor chain forwarded. This is the plumbing that lets a
-            // service-method row's `body` sub-field pick up the parent
-            // service form's `language` — the parent field declares
-            // `inherit_props: { language: 'language' }`, the list renderer
-            // forwards it into each row, and the row's body resolves against
-            // the accumulated bag.
-            //
-            // Read from the memoised map rather than built here: this is a
-            // PROP, and one built inline is a new object on every render of
-            // the form, which re-renders every field that receives it. The
-            // `??` chain answers for a field the schema does not describe —
-            // `inheritedScopeFor` returns the SAME references, so an
-            // undescribed field is as stable as a described one.
-            inheritedFromParent={
-              inheritedScopes.get(optionName) ?? inheritedFromParent ?? NO_INHERITED_SCOPE
-            }
-            // Propagate compact so an arg_schema field renders a COMPACT sub-form
-            // (consistent with the parent) rather than the classic FormEngine.
-            compact={compact}
-            // SEAM: forwarded through TemplateField's rest-spread to AutoFormField,
-            // which renders consumer-injected editors by field type/ui_type.
-            componentOverrides={componentOverrides}
-            templateAwareUiTypes={templateAwareUiTypes}
-            // `disallow_template` overrules `supports_templates`: the server sets both on a field that picks one
-            // object (a connection), and offering templates - and the Value · Expression · Visual tabs that come
-            // with them - on a pick-one field asked how to write a value that is only ever chosen
-            allowTemplates={
-              !!(
-                allowTemplates &&
-                options?.[optionName]?.supports_templates &&
-                !(options?.[optionName] as { disallow_template?: boolean } | undefined)?.disallow_template
-              )
-            }
-            allowFunctions={!!options?.[optionName]?.supports_expressions}
-            // reqraft: form-level expression fields get the Visual/Text shell
-            // (DPQL text mode); opt out per-form via `templateFieldProps`.
-            allowTextExpressions
-            // a form's options enter their value on tabs: Value · Expression · Visual, or Value · Template
-            // where only templates are taken; opt out per-form via `templateFieldProps`
-            valueTabs
-            // A fixed allowed-value field still needs its selector even when
-            // arbitrary custom values are forbidden. TemplateField uses this
-            // flag to decide whether to mount AutoFormField at all; treating
-            // `supports_custom_values: false` as "no input" left dependent
-            // delivery fields (Discord server/channel, for example) as empty
-            // control groups. The allowed-values renderer itself enforces the
-            // fixed catalogue and never exposes free-form entry.
-            allowCustomValues={
-              isFixedCompactAllowedValueOption(optionSchema) ||
-              (options?.[optionName]?.supports_custom_values !== false && resolvedType !== 'any')
-            }
-            // A field may declare a template list OF ITS OWN, and when it does
-            // that list is the one to offer. The engine-wide `stringTemplates`
-            // are the form's shared vocabulary - config items, system properties
-            // - and every field draws on the same set. A per-field list answers a
-            // question only that field asks: a test assertion's `$.` references
-            // are the values ITS case captured, and no other field in the form
-            // should be offering them.
-            //
-            // Passing the engine's list unconditionally overwrote the schema's,
-            // so a field that declared templates had none by the time it
-            // rendered. On a typed field that only cost the picker; on an
-            // ANY-LIKE one it changed the question, because `TemplateField`
-            // opens on the template selector only when there is something to
-            // pick and otherwise falls back to the type picker. An untyped field
-            // therefore asked the author to choose `string`/`int`/`hash` before
-            // it would let them name a value they had already captured.
-            templates={
-              (optionSchema as TFieldWithOwnTemplates | undefined)?.templates ?? templates.value
-            }
-            {...getTypeAndCanBeNull(
-              // The RENDERER type picks the editor — the storage type lives on
-              // the value envelope. Passing storage here rendered a `richtext`
-              // field as a plain string input.
-              resolvedType,
-              options?.[optionName]?.allowed_values,
-              other.op
-            )}
-            ui_type={resolvedType}
-            name={optionName}
-            uniqueName={`${uniqueName ? `${uniqueName}.` : `${name ? `${name}.` : ''}`}${optionName}`}
-            onChange={
-              // Identity-stable on purpose: the typed fields debounce on
-              // `[localValue, onChange]` — an inline lambda resets the pending emit
-              // every render and the typed value can starve.
-              handleValueChange
-            }
-            key={optionName}
-            arg_schema={options?.[optionName]?.arg_schema}
-            value={expressionAwareValue}
-            isFunction={optionHoldsExpression(other)}
-            isDefaultFunction={options?.[optionName]?.default_view === 'expression'}
-            sensitive={options?.[optionName]?.sensitive}
-            default_value={getDefaultValue(options?.[optionName])}
-            isDefaultTemplate={options?.[optionName]?.default_view === 'template'}
-            allowed_values={options?.[optionName]?.allowed_values}
-            allowed_values_creatable={options?.[optionName]?.allowed_values_creatable}
-            allowed_values_groups={
-              (options?.[optionName] as IOptionsSchemaArg | undefined)?.allowed_values_groups
-            }
-            templateLabel={(options?.[optionName] as IOptionsSchemaArg | undefined)?.template_label}
-            typed_value_label={
-              (options?.[optionName] as IOptionsSchemaArg | undefined)?.typed_value_label
-            }
-            templateTooltip={
-              (options?.[optionName] as IOptionsSchemaArg | undefined)?.template_tooltip
-            }
-            disabled={
-              options?.[optionName]?.disabled ||
-              // a system-owned field states that as `readonly`; only the older
-              // compat projection also sent `disabled`, so honouring only
-              // `disabled` rendered an editable control for a value the user
-              // cannot change (see CompactRow's `fieldReadonly`)
-              (options?.[optionName] as { readonly?: boolean } | undefined)?.readonly ||
-              readOnly ||
-              !hasAllDependenciesFullfilled(
-                options?.[optionName]?.depends_on,
-                availableOptions,
-                options || {}
-              )
-            }
-            readOnly={readOnly}
-            size={editorSize || rest.size}
-            menuItems={
-              offersTypeChoices(options?.[optionName], anyLikeUiTypes) ?
-                getCustomMenuTemplateItems(optionName)
-              : undefined
-            }
-            {...templateFieldProps}
-            forceDropdown={effectiveForceDropdown}
-          />
+          {shortEditor ?
+            <ShortControlContext.Provider value>{templateField}</ShortControlContext.Provider>
+          : templateField}
           <OptionFieldMessages
             schema={options || {}}
             allOptions={availableOptions}
@@ -4520,6 +4557,9 @@ const FormEngineImpl = ({
       inheritedFromParent,
       revealRequired,
       visitedOptions,
+      calm,
+      compact,
+      isMobile,
     ]
   );
 
@@ -4625,6 +4665,7 @@ const FormEngineImpl = ({
       confirmAction,
       optionActions,
       collapseOptionActions,
+      calmEditorSize,
       renderOption,
       theme,
       cText,
@@ -4688,6 +4729,7 @@ const FormEngineImpl = ({
       confirmAction,
       optionActions,
       collapseOptionActions,
+      calmEditorSize,
       renderOption,
       theme,
       cText,
@@ -4711,6 +4753,9 @@ const FormEngineImpl = ({
     calm &&
     (compactNested ||
       (size(options) <= compactPlainUpTo && !(outsideAttention?.count && outsideAttention.count > 0)));
+  // A plain form on its own (not a sub-form in another form's card): it draws no box, so its rows' words sit on its
+  // edges and their bands reach into the host's margin (CALM_PLAIN_BLEED).
+  const calmPlainEdge = calmPlain && !compactNested;
   // `compactToolbar` resolved to a full object, so neither the context type nor
   // the toolbar itself has to re-default anything. `null` means no toolbar.
   const compactToolbarParts = useMemo(() => {
@@ -5375,7 +5420,7 @@ const FormEngineImpl = ({
       return (
         <StyledGroupBody
           {...groupBodyProps}
-          className={`readfirst-nested-list ${compactNarrowClass}`.trim()}
+          className={`readfirst-nested-list ${calmPlainEdge ? 'readfirst-plain-list ' : ''}${compactNarrowClass}`.trim()}
         >
           {listedGroups.map((key) => renderNestedGroup(key, listedByGroup[key], 'listed'))}
           {folds && addableCount ? renderMoreRow('optional', addableCount, addableOpen) : null}
@@ -5404,6 +5449,7 @@ const FormEngineImpl = ({
                 // A nested sub-form is never the scroller — it sits inside the
                 // parent form's card, which is inside whatever actually scrolls.
                 $ownScroll={compactScroll === 'own' && !compactNested}
+                $bleed={calmPlainEdge ? CALM_PLAIN_BLEED : undefined}
               >
                 <StyledCompactPanel
                   // Mirrors the toolbar's own search-row gate: when no search
@@ -5501,7 +5547,8 @@ const FormEngineImpl = ({
                        clip, which would put the scrollport straight back. `clip`
                        keeps the horizontal guard the row ellipsis relies on. */
                     overflowY: 'visible',
-                    overflowX: 'clip',
+                    // a plain form's row bands reach past this box, to the form's own clip (`$bleed`)
+                    overflowX: calmPlainEdge ? 'visible' : 'clip',
                     ...compactPanelProps?.contentStyle,
                   }}
                 >

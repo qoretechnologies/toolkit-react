@@ -1,5 +1,6 @@
 // Copyright 2026 Qore Technologies, s.r.o.
 import { ReqoreButton, ReqoreInput, ReqoreMessage, useReqoreTheme } from '@qoretechnologies/reqore';
+import { TSizes } from '@qoretechnologies/reqore/dist/constants/sizes';
 import { getReadableColor } from '@qoretechnologies/reqore/dist/helpers/colors';
 import { HsvaColor, hsvaToRgba, RgbaColor, rgbaToHex, rgbaToHsva } from '@uiw/color-convert';
 import Alpha, { BACKGROUND_IMG } from '@uiw/react-color-alpha';
@@ -26,6 +27,7 @@ import { useMarkdownRenderer } from '../../../Description/markdownRendererContex
 import { defaultMarkdownRenderer } from '../markdown/MarkdownView';
 import { useReqraftLabels } from '../../../../helpers/reqraftLabels';
 import { IColorFormFieldLabels } from './labels';
+import { useIsCalmForm } from '../../engine/formAppearance';
 
 /** The color an `rgbcolor` field stores: red, green and blue from 0 to 255, alpha from 0 to 1. */
 export interface IColorFormFieldValue {
@@ -79,6 +81,8 @@ export interface IColorFormFieldProps {
   onChange?: (value: Required<IColorFormFieldValue>) => void;
   disabled?: boolean;
   readOnly?: boolean;
+  /** The form's control size. A calm form draws the picker's inputs at it, one height with its other editors. */
+  size?: TSizes;
   /** Leave out the transparency slider and keep the stored transparency (the default). */
   disableAlpha?: boolean;
   /** The swatches offered, or `false` for none. */
@@ -463,6 +467,7 @@ export const ColorFormField = ({
   presetColors = DEFAULT_COLOR_PRESETS,
   className,
   labels,
+  size,
 }: IColorFormFieldProps) => {
   const theme = useReqoreTheme();
   const text = getReadableColor(theme);
@@ -470,6 +475,13 @@ export const ColorFormField = ({
   const ring = useMemo(() => getFocusRingColor(theme), [theme]);
   const coarse = useCoarsePointer();
   const sizes = sizesFor(coarse);
+  /* The one exception to a calm form's one control height (design/FORM_ENGINE_COMPACT.md, "One rhythm"): on a
+     coarse pointer the picker's handles, swatches, inputs and help are finger targets, not text rows, so they stay
+     finger-sized (48px, at least TAP_TARGET_PX). With a mouse the picker takes the form's control size, one height
+     with its other editors (32px, 38px at a phone's width). */
+  const calm = useIsCalmForm();
+  const inputSize = coarse ? 'big' : calm ? (size ?? 'small') : 'normal';
+  const buttonSize = coarse ? 'big' : calm ? (size ?? 'small') : 'small';
   // the host's words (`setReqraftLabels`, `fields.color`), and over them any this field is given
   const hostWords = useReqraftLabels().fields.color;
   const words = useMemo(() => ({ ...hostWords, ...labels }), [hostWords, labels]);
@@ -683,7 +695,7 @@ export const ColorFormField = ({
           id={inputId}
           className={`reqraft-color-field-${name}`}
           data-field={name}
-          size={coarse ? 'big' : 'normal'}
+          size={inputSize}
           fluid
           value={drafts[name] ?? texts[name]}
           intent={invalid ? 'danger' : undefined}
@@ -841,7 +853,7 @@ export const ColorFormField = ({
         <ReqoreButton
           className='reqraft-color-field-help-toggle'
           icon='QuestionLine'
-          size={coarse ? 'big' : 'small'}
+          size={buttonSize}
           flat
           minimal
           fixed

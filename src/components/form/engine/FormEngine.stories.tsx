@@ -2368,7 +2368,7 @@ export const CompactRowCodeEditorPreview: Story = {
     docs: {
       description: {
         story:
-          'Renders a compact-mode code-editor row over a multi-line Qore source value — the value cell replaces the truncated string with a monospaced size note under the field name and a collapsible monospace preview mounts under the row. The stand-in prints no "syntax:" line: this row carries a Language control directly above the editor, so it would be the same fact stated twice.',
+          'Renders a compact-mode code-editor row over a multi-line Qore source value — the value cell replaces the truncated string with a size note under the field name (a count, so in the row’s own type) and a collapsible monospace preview mounts under the row. The stand-in prints no "syntax:" line: this row carries a Language control directly above the editor, so it would be the same fact stated twice.',
       },
     },
   },
@@ -2585,7 +2585,7 @@ export const CompactRowMarkdownPreview: Story = {
     docs: {
       description: {
         story:
-          'Renders compact-mode markdown rows over a service description, with a host markdown renderer supplied — the multi-line row prints NO value line and mounts the rendered document under the row instead, since a stripped-prose copy above it would be the same text rendered twice. Its line count moves under the field name in the label column, in a small monospaced note, because the count describes the field rather than the value. The one-line row keeps its single rendered line, gets no preview and no count.',
+          'Renders compact-mode markdown rows over a service description, with a host markdown renderer supplied — the multi-line row prints NO value line and mounts the rendered document under the row instead, since a stripped-prose copy above it would be the same text rendered twice. Its line count moves under the field name in the label column, in a small note in the description’s type (a count is not code), because the count describes the field rather than the value. The one-line row keeps its single rendered line, gets no preview and no count.',
       },
     },
   },
@@ -2644,7 +2644,8 @@ export const CompactRowMarkdownPreview: Story = {
     //     in the label column — not in front of its content.
     const lineNote = descRow?.querySelector('.options-readfirst-label-lines');
     expect(lineNote?.textContent ?? '').toMatch(/^\d+ lines$/);
-    expect(getComputedStyle(lineNote as Element).fontFamily).toContain('monospace');
+    // a count is not code: the calm form draws it in the row's own type, at the description's size
+    expect(getComputedStyle(lineNote as Element).fontFamily).not.toMatch(/mono/i);
 
     // (d) A one-liner is already fully rendered as the row's own text, so it
     //     gets no second copy below it — and no line count, because there is

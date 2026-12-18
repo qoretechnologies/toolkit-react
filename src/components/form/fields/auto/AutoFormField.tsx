@@ -976,6 +976,7 @@ function AutoField<T = any>({
                   <FieldAllowedValuesCheckGroup
                     items={mappedAllowedValues}
                     value={formatFromServerValue(value)}
+                    size={rest.size}
                     multiSelect
                     onChange={(_name, value) => {
                       handleChange(name, formatToServerValue(value));
@@ -1187,6 +1188,7 @@ function AutoField<T = any>({
               onChange={(color) => handleChange(name, color)}
               disabled={rest.disabled}
               readOnly={rest.readonly}
+              size={rest.size}
             />
           );
         }

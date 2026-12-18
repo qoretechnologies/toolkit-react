@@ -1,5 +1,6 @@
 import { DatePicker, useReqoreTheme } from '@qoretechnologies/reqore';
 import { IDatePickerProps, TDateValue } from '@qoretechnologies/reqore/dist/components/DatePicker';
+import { useShortControlStyle } from '../shortControl';
 
 export interface IDateFormFieldProps extends Omit<IDatePickerProps<TDateValue>, 'onChange' | 'value'> {
   value?: string | Date;
@@ -38,6 +39,8 @@ const pageLocale = (): string | undefined => {
   return typeof navigator !== 'undefined' ? navigator.language : undefined;
 };
 
+const FULL_WIDTH = { width: '100%' };
+
 export const DateFormField = ({
   value,
   onChange,
@@ -47,6 +50,8 @@ export const DateFormField = ({
   ...rest
 }: IDateFormFieldProps) => {
   const theme = useReqoreTheme();
+  // a calm form's short control (`ShortControlContext`)
+  const shortStyle = useShortControlStyle();
 
   const handleChange = (date: TDateValue): void => {
     onChange?.(date as string);
@@ -56,7 +61,7 @@ export const DateFormField = ({
     <DatePicker
       {...rest}
       locale={locale ?? pageLocale()}
-      style={{ width: '100%' }}
+      style={shortStyle ? { width: '100%', ...shortStyle } : FULL_WIDTH}
       // a plain date is the day it is (see `plainDate`), never UTC midnight
       value={(plainDate ? (value ?? null) : toFullIso(value)) as TDateValue}
       // spread: the prop is Reqore 0.79's, and the Reqore this builds on may not declare it

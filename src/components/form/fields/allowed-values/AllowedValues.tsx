@@ -339,6 +339,8 @@ export const FieldAllowedValues = memo(
             value={value}
             name={name}
             label={label}
+            // the form's control size, as the select box below takes it: a calm form's one height
+            size={size}
           />
         );
       }

@@ -5,6 +5,7 @@ import { ChangeEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { useDebounce } from 'react-use';
 import { useEmittedValues } from '../emittedValues';
 import { usePendingEdit } from '../pendingEdit';
+import { useShortControlStyle } from '../shortControl';
 // Const-only usage at render time — the cycle (Number → TemplateField → Number)
 // is safe the same way Field → AutoFormField → Field is.
 import { TemplateBrowser } from '../template/TemplateBrowser';
@@ -172,6 +173,7 @@ export const NumberFormField = ({
   // props only to keep them off the DOM node.
   void min_value;
   void max_value;
+  const shortStyle = useShortControlStyle();
 
   // IDE `NumberField` parity: with templates the input is wrapped in a
   // focus-opened dropdown of the template values.
@@ -182,6 +184,7 @@ export const NumberFormField = ({
         {...(rest as any)}
         component={ReqoreInput}
         fluid
+        wrapperStyle={shortStyle}
         icon='MoneyDollarCircleLine'
         templates={templates}
         value={text}
@@ -201,6 +204,8 @@ export const NumberFormField = ({
   return (
     <ReqoreInput
       fluid
+      // a calm form's short control (`ShortControlContext`)
+      wrapperStyle={shortStyle}
       icon='MoneyDollarCircleLine'
       value={text}
       onChange={handleInputChange}
