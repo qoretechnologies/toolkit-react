@@ -295,6 +295,7 @@ export const ReqraftMenu = ({
       {topChildren}
       <ReqoreControlGroup>
         <ReqoreInput
+          clearButtonTapArea
           icon='Search2Line'
           minimal={false}
           flat={false}
@@ -314,6 +315,7 @@ export const ReqraftMenu = ({
           }}
         />
         <ReqoreButton
+          tapArea
           icon='SideBarLine'
           fixed
           minimal={false}

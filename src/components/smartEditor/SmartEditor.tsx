@@ -343,6 +343,7 @@ const TemplateButton = ({
   const editorWords = useReqraftLabels().editor;
   return (
     <ReqoreButton
+      tapArea
       className='smart-editor-template-button'
       icon='MoneyDollarCircleLine'
       fixed

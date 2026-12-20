@@ -489,6 +489,7 @@ export const useEditingAids = ({
             Aa
           </ReqoreButton>
           <ReqoreButton
+            tapArea
             className='smart-editor-find-previous'
             fixed
             compact
@@ -500,6 +501,7 @@ export const useEditingAids = ({
             onClick={() => step(-1)}
           />
           <ReqoreButton
+            tapArea
             className='smart-editor-find-next'
             fixed
             compact
@@ -512,6 +514,7 @@ export const useEditingAids = ({
           />
           {!readOnly ?
             <ReqoreButton
+              tapArea
               className='smart-editor-find-toggle-replace'
               fixed
               compact
@@ -523,6 +526,7 @@ export const useEditingAids = ({
             />
           : null}
           <ReqoreButton
+            tapArea
             className='smart-editor-find-close'
             fixed
             compact

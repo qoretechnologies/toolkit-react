@@ -182,6 +182,7 @@ export const AttachmentChips = ({ files, onRemove, onRename, disabled }: IAttach
       label: string,
       run: () => void
     ): IReqoreTagAction => ({
+      // no tap area yet: Reqore's tag action (`IReqoreTagAction`) takes none
       className,
       icon,
       tooltip: label,
@@ -236,6 +237,7 @@ export const AttachmentChips = ({ files, onRemove, onRename, disabled }: IAttach
 
     return (
       <ReqoreDropdown
+        tapArea
         className='attachment-image-card-menu'
         icon='More2Line'
         tooltip={words.moreActions}

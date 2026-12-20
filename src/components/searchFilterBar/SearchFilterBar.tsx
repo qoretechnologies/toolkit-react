@@ -105,6 +105,7 @@ export const SearchFilterBar = ({
       verticalAlign={stacked ? undefined : 'center'}
     >
       <ReqoreInput
+        clearButtonTapArea
         icon='Search2Line'
         placeholder={placeholder}
         value={value}

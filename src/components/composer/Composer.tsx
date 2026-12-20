@@ -463,6 +463,7 @@ export const Composer = forwardRef<IComposerHandle, IComposerProps>(function Com
           <ReqoreControlGroup fluid verticalAlign='center' size='small'>
             {editor === 'rich' ? (
               <ReqoreRichTextEditor
+                clearButtonTapArea
                 value={richValue}
                 panelProps={{ fluid: true }}
                 onChange={(value) => {
@@ -506,6 +507,7 @@ export const Composer = forwardRef<IComposerHandle, IComposerProps>(function Com
               {!hideAttach &&
                 (extraAttachItems.length ? (
                   <ReqoreDropdown
+                    tapArea
                     icon={attachIcon}
                     flat
                     transparent
@@ -522,6 +524,7 @@ export const Composer = forwardRef<IComposerHandle, IComposerProps>(function Com
                   />
                 ) : (
                   <ReqoreButton
+                    tapArea
                     icon={attachIcon}
                     flat
                     transparent
@@ -539,6 +542,7 @@ export const Composer = forwardRef<IComposerHandle, IComposerProps>(function Com
                 <>
                   {sendButton(primary)}
                   <ReqoreDropdown
+                    tapArea
                     className={sendMenuClassName}
                     icon='ArrowDownSLine'
                     intent={primary.intent}

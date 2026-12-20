@@ -409,6 +409,7 @@ const Screenshot = ({
         hiding a download behind a caret on one surface and not the other. */}
       {menu?.length === 1 ?
         <ReqoreButton
+          tapArea
           className='screenshot-menu'
           icon={menu[0].icon}
           tooltip={menu[0].label as string}
@@ -423,6 +424,7 @@ const Screenshot = ({
         />
       : menu?.length ?
         <ReqoreDropdown
+          tapArea
           className='screenshot-menu'
           icon='More2Line'
           tooltip={words.moreActions}
@@ -532,6 +534,7 @@ export const TicketReferences = ({
         [
           {
             icon: 'More2Line' as IReqoreIconName,
+            tapArea: true,
             tooltip: words.moreActions,
             flat: true,
             minimal: true,
@@ -847,6 +850,7 @@ export const TicketReferences = ({
                     linkable ?
                       {
                         icon: 'ArrowRightUpLine',
+                        tapArea: true,
                         tooltip: words.open,
                         onClick: () => onInterfaceClick(reference),
                       }
@@ -912,6 +916,7 @@ export const TicketReferences = ({
                     onDownloadAttachment ?
                       {
                         icon: 'DownloadLine',
+                        tapArea: true,
                         tooltip: words.download,
                         onClick: () => onDownloadAttachment(f.attachment_id, f.filename),
                       }

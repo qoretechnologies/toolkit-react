@@ -955,6 +955,7 @@ export const buildTemplates = (
           // — the modals wrapper injects `isOpen`/`onClose` itself.
           item.rightAction = {
             icon: 'QuestionLine',
+            tapArea: true,
             compact: true,
             tooltip: words.showFullExampleValue,
             onClick: () => {
@@ -987,6 +988,7 @@ export const buildTemplates = (
           item.stackWithActions = false;
           item.leftAction = {
             icon: 'AddCircleLine',
+            tapArea: true,
             compact: true,
             tooltip: words.selectItem,
             onClick: (_event, _itemId, _closePopover, metadata) => {

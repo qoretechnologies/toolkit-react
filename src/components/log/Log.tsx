@@ -296,6 +296,7 @@ export const ReqraftLog = ({
       actions={[
         {
           icon: 'ArrowDownLine',
+          tapArea: true,
           onClick: () => {
             if (contentRef) {
               contentRef.scrollTop = contentRef.scrollHeight;
@@ -322,6 +323,7 @@ export const ReqraftLog = ({
         },
         {
           icon: status === 'PAUSED' ? 'PlayLine' : 'PauseFill',
+          tapArea: true,
           onClick: status === 'PAUSED' ? resume : pause,
           tooltip: status === 'PAUSED' ? words.resume : words.pause,
           intent: status === 'PAUSED' ? 'warning' : 'success',
@@ -329,6 +331,7 @@ export const ReqraftLog = ({
         },
         {
           icon: 'DeleteBinLine',
+          tapArea: true,
           ...destructive,
           onClick: clear,
           tooltip: words.clear,
@@ -369,6 +372,7 @@ export const ReqraftLog = ({
               <ReqoreControlGroup stack fixed className='reqraft-log-message-actions'>
                 {allowMessageCopy && (
                   <ReqoreButton
+                    tapArea
                     compact
                     onClick={() => {
                       handleCopyClick(message);
@@ -383,6 +387,7 @@ export const ReqraftLog = ({
                 )}
                 {allowMessageDeletion && (
                   <ReqoreButton
+                    tapArea
                     compact
                     onClick={() => removeMessage(index)}
                     icon='DeleteBinLine'
@@ -409,6 +414,7 @@ export const ReqraftLog = ({
               onChange={(e) => setMessage(e.target.value)}
             />
             <ReqoreButton
+              tapArea
               fixed
               disabled={!message}
               onClick={() => {

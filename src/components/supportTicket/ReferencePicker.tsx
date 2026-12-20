@@ -614,6 +614,7 @@ export const ReferencePicker = ({
         $active={!!needle}
       >
         <ReqoreInput
+          clearButtonTapArea
           value={query}
           onChange={(event) => setQuery((event.target as HTMLInputElement).value)}
           placeholder={words.searchKindsAndInterfaces}

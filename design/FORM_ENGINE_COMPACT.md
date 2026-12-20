@@ -343,12 +343,15 @@ These are rules: every surface that shows help, a hover or a choice follows them
   controls) and, on a coarse pointer, take Reqore's tap area: 44px each way, unseen, so a finger that lands just
   beside one reaches it. With a mouse nothing changes. Each asks for it where it is drawn: a button's or a
   dropdown's `tapArea`, an action object's `tapArea`, a field's `clearButtonTapArea`, a panel's
-  `collapseButtonProps`; a new one without it fails `formIconActionsHaveATapArea`. Where two meet the gap between
-  them is shared, and a box that clips its content cuts the area at its edge (a panel's heading strip, 41-44px
-  tall). Not yet: a list's compact tags (Reqore's tag action takes no tap area) and the actions in a bar that folds
-  what does not fit into a menu (a panel's default bar, the classic form's), where Reqore's fit check takes a tap
-  area for overflow and folds the bar; each says so in a comment (`// no tap area yet:`). The date's segments have
-  none either: a touch screen's date opens its calendar. Story: `OneRhythmOnATouchScreen`.
+  `collapseButtonProps`. The rule is not the form's alone: every icon-only action in reqraft takes one (a log's
+  copy and delete, an editor's find controls, a composer's attach and send menu, a ticket's row actions), and a
+  new one anywhere in `src` without it fails `iconActionsHaveATapArea`. Where two meet the gap between them is
+  shared, and a box that clips its content cuts the area at its edge (a panel's heading strip, 41-44px tall). Not
+  yet: a tag's actions (Reqore's tag action takes no tap area) and the actions in a bar that folds what does not
+  fit into a menu (a panel's or a dialog's default bar, the classic form's), where Reqore's fit check takes a tap
+  area for overflow and folds the bar; each says so in a comment (`// no tap area yet:`), inside the action or
+  just before the `actions` that list it. The date's segments have none either: a touch screen's date opens its
+  calendar. Story: `OneRhythmOnATouchScreen`.
 - **A plain form sits on its edge.** A calm form drawn without a section box (a few fields, `compactPlainUpTo`)
   draws no box of its own, so its rows' words start and end on the host's content edges, and their hover bands
   and hairlines reach 12px past them into the host's margin (`CALM_PLAIN_BLEED`); the host leaves at least that.

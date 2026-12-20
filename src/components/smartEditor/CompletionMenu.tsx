@@ -194,6 +194,7 @@ const CompletionMenuItem = memo(
         hasDocs && onToggleDocs && (isFocused || coarse) ?
           {
             icon: 'InformationLine' as const,
+            tapArea: true,
             className: 'completion-docs-toggle',
             'aria-label':
               docsShown ?

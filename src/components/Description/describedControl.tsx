@@ -31,6 +31,7 @@ export interface IDescriptionInfoButtonProps {
 export const DescriptionInfoButton = memo(
   ({ description, name, descriptions, size }: IDescriptionInfoButtonProps) => (
     <ReqoreButton
+      tapArea
       className='reqraft-description-info'
       icon='InformationLine'
       size={size}

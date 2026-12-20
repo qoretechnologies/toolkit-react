@@ -470,6 +470,7 @@ export const ExperimentCard = ({
       onClose={onClose}
       closeTooltip={words.closeTooltip}
       closeButtonProps={{ 'aria-label': words.close, minimal: true } as never}
+      // no tap area yet: Reqore's fit check takes it for overflow and folds this bar into its menu
       actions={[
         {
           icon: 'QuestionLine',
@@ -557,6 +558,7 @@ export const ExperimentCard = ({
             actions.push({
               size: 'small',
               icon: 'DeleteBinLine',
+              tapArea: true,
               intent: 'danger',
               ...quiet('danger'),
               'aria-label': words.removeVersion(r.name),
