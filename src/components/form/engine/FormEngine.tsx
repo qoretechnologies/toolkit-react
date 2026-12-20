@@ -36,6 +36,7 @@ import {
   getReadableColor,
   percentToHexAlpha,
 } from '@qoretechnologies/reqore/dist/helpers/colors';
+import { parseToRgb } from 'polished';
 import { IReqoreIconName } from '@qoretechnologies/reqore/dist/types/icons';
 import {
   IQorusFormField,
@@ -52,6 +53,7 @@ import {
 } from '@qoretechnologies/ts-toolkit';
 import { restoredFieldChange, shouldMarkAsExpression } from '../expressions/argumentPresence';
 import { offersTypeChoices } from './typeChoices';
+import { hostColorOf } from './hostColor';
 import { optionRowActions, resolveOptionActions, TOptionActions } from './optionActions';
 import { createRendererOnlyUiTypeCheck, isRendererOnlyUiType } from './rendererTypes';
 import { revealRow } from './revealRow';
@@ -2078,25 +2080,21 @@ const FormEngineImpl = ({
      search — and it has to be the host's color, or it draws a band across the
      form before anything has moved. The host is whatever paints first above the
      form: the page, a drawer's panel surface, a card. Read once it mounts (and
-     when the theme changes), not assumed from the theme's main color. */
+     when the theme changes), not assumed from the theme's main color. A host
+     that is only tinted is seen through: a card's translucent tint over a dark
+     page is the page a shade lighter, never the tint at full strength, which
+     drew near-white bands across a form nested in such a card. */
   const [compactHostColour, setCompactHostColour] = useState<number[]>();
   useLayoutEffect(() => {
     if (!calm || !compact || compactNested || !compactWrapNode) {
       setCompactHostColour(undefined);
       return;
     }
-    for (let node = compactWrapNode.parentElement; node; node = node.parentElement) {
-      const [r, g, b, alpha = 1] = (getComputedStyle(node).backgroundColor.match(/[\d.]+/g) || [])
-        .slice(0, 4)
-        .map(Number);
-      if (alpha > 0 && b !== undefined) {
-        setCompactHostColour((prev) =>
-          prev?.[0] === r && prev?.[1] === g && prev?.[2] === b ? prev : [r, g, b]
-        );
-        return;
-      }
-    }
-    setCompactHostColour(undefined);
+    const { red, green, blue } = parseToRgb(getMainBackgroundColor(theme));
+    const seen = hostColorOf(compactWrapNode, [red, green, blue]);
+    setCompactHostColour((prev) =>
+      seen && prev?.[0] === seen[0] && prev?.[1] === seen[1] && prev?.[2] === seen[2] ? prev : seen
+    );
   }, [calm, compact, compactNested, compactWrapNode, theme]);
 
   // Global label-column sizing: size the label column to the WIDEST field label
