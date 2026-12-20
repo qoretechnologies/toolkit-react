@@ -188,12 +188,12 @@ export const ImageLightbox = ({
       icon='ImageLine'
       label={image.filename}
       badge={multiple ? words.imagePosition(index + 1, images.length) : undefined}
-      // no tap area yet: Reqore's fit check takes it for overflow and folds this bar into its menu
       actions={[
-        { icon: 'ArrowLeftSLine', tooltip: words.previous, onClick: () => step(-1), show: multiple },
-        { icon: 'ArrowRightSLine', tooltip: words.next, onClick: () => step(1), show: multiple },
+        { icon: 'ArrowLeftSLine', tapArea: true, tooltip: words.previous, onClick: () => step(-1), show: multiple },
+        { icon: 'ArrowRightSLine', tapArea: true, tooltip: words.next, onClick: () => step(1), show: multiple },
         {
           icon: 'Edit2Line',
+          tapArea: true,
           tooltip: words.rename,
           className: 'imagelightbox-rename',
           onClick: startRename,
@@ -201,6 +201,7 @@ export const ImageLightbox = ({
         },
         {
           icon: 'DownloadLine',
+          tapArea: true,
           tooltip: words.download,
           onClick: () => onDownload?.(image.attachment_id, image.filename),
           show: !!onDownload,

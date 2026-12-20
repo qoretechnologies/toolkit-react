@@ -31,15 +31,9 @@ const sources = (dir: string): string[] =>
 /** The buttons an icon-only action is drawn with. */
 const ICON_BUTTONS = new Set(['ReqoreButton', 'ReqoreDropdown']);
 
-/** Where an action given as an object cannot take a tap area yet, and why. */
-const NO_TAP_AREA_YET: Record<string, string> = {
-  'ReqoreTag.actions': "Reqore's tag action (`IReqoreTagAction`) has no `tapArea`",
-};
-
 /**
  * An action that must go without one for now says so, and why, in a comment inside it, or before the attribute that
- * lists it for every action in the list: in a bar that folds its actions into a menu where they do not fit, Reqore's
- * fit check takes a tap area for overflow and folds the bar.
+ * lists it for every action in the list.
  */
 const NO_TAP_AREA_COMMENT = /\/\/ no tap area yet: \S/;
 
@@ -123,9 +117,6 @@ const actionsWithoutATapArea = (text: string, fileName = 'source.tsx'): string[]
     }
     return undefined;
   };
-  /** An attribute as `Tag.attribute`. */
-  const givenIn = (given: ts.JsxAttribute | undefined): string =>
-    given ? `${given.parent.parent.tagName.getText(source)}.${given.name.getText(source)}` : '';
   /** Whether an action says why it has none yet: inside it, or just before the attribute that lists it. */
   const saysWhy = (node: ts.Node, given: ts.JsxAttribute | undefined): boolean =>
     NO_TAP_AREA_COMMENT.test(node.getText(source)) ||
@@ -140,7 +131,6 @@ const actionsWithoutATapArea = (text: string, fileName = 'source.tsx'): string[]
         (keys.has('onClick') || keys.has('actions')) &&
         !WORDS.some((key) => keys.has(key)) &&
         !keys.has('tapArea') &&
-        !NO_TAP_AREA_YET[givenIn(given)] &&
         !saysWhy(node, given)
       ) {
         report(node, 'an icon-only action object has no tapArea');
@@ -222,6 +212,7 @@ describe("icon-only actions take a finger's area where the pointer is coarse", (
       "10: ReqorePopover's icon-only componentProps have no tapArea",
       '12: an icon-only action object has no tapArea',
       '14: an icon-only action object has no tapArea',
+      '16: an icon-only action object has no tapArea',
       // a marker that gives no reason is no exemption
       '20: an icon-only action object has no tapArea',
       '27: an icon-only action object has no tapArea',

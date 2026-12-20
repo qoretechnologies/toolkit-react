@@ -116,7 +116,7 @@ export const optionRowActions = ({
 
   const more: IReqorePanelAction = {
     icon: 'More2Fill',
-    // no tap area yet: Reqore's fit check takes it for overflow and folds this bar into its menu
+    tapArea: true,
     size: 'tiny',
     minimal: true,
     flat: true,

@@ -291,12 +291,14 @@ export const ArrayAutoField = memo(
                       [
                         {
                           icon: 'EditLine',
+                          tapArea: true,
                           tooltip: fieldWords.edit,
                           className: 'array-auto-compact-edit',
                           onClick: () => handleEditTag(idx),
                         },
                         {
                           icon: 'DeleteBinLine',
+                          tapArea: true,
                           ...destructive,
                           tooltip: fieldWords.remove,
                           className: 'array-auto-compact-remove',

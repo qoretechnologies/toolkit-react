@@ -182,7 +182,7 @@ export const AttachmentChips = ({ files, onRemove, onRename, disabled }: IAttach
       label: string,
       run: () => void
     ): IReqoreTagAction => ({
-      // no tap area yet: Reqore's tag action (`IReqoreTagAction`) takes none
+      tapArea: true,
       className,
       icon,
       tooltip: label,

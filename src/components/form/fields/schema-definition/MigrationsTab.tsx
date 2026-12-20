@@ -129,7 +129,7 @@ export const MigrationsTab = memo(
                   : [
                       {
                         icon: 'ArrowUpLine',
-                        // no tap area yet: Reqore's fit check takes it for overflow and folds this bar into its menu
+                        tapArea: true,
                         minimal: true,
                         flat: true,
                         size: 'small',
@@ -140,7 +140,7 @@ export const MigrationsTab = memo(
                       },
                       {
                         icon: 'ArrowDownLine',
-                        // no tap area yet: Reqore's fit check takes it for overflow and folds this bar into its menu
+                        tapArea: true,
                         minimal: true,
                         flat: true,
                         size: 'small',
@@ -151,7 +151,7 @@ export const MigrationsTab = memo(
                       },
                       {
                         icon: 'DeleteBinLine',
-                        // no tap area yet: Reqore's fit check takes it for overflow and folds this bar into its menu
+                        tapArea: true,
                         minimal: true,
                         flat: true,
                         ...destructive,

@@ -6319,7 +6319,7 @@ const FormEngineImpl = ({
             })),
             {
               icon: 'HistoryLine',
-              // no tap area yet: Reqore's fit check takes it for overflow and folds this bar into its menu
+              tapArea: true,
               className: 'fields-revert',
               tooltip: feWords.revertChangesTitle,
               minimal: true,
@@ -6333,7 +6333,7 @@ const FormEngineImpl = ({
             },
             {
               icon: 'CodeLine',
-              // no tap area yet: Reqore's fit check takes it for overflow and folds this bar into its menu
+              tapArea: true,
               minimal: true,
               className: 'fields-show-types',
               tooltip: showFieldTypes ? feWords.hideFieldTypes : feWords.showFieldTypes,

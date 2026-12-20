@@ -470,10 +470,10 @@ export const ExperimentCard = ({
       onClose={onClose}
       closeTooltip={words.closeTooltip}
       closeButtonProps={{ 'aria-label': words.close, minimal: true } as never}
-      // no tap area yet: Reqore's fit check takes it for overflow and folds this bar into its menu
       actions={[
         {
           icon: 'QuestionLine',
+          tapArea: true,
           minimal: true,
           flat: true,
           tooltip: words.help,
