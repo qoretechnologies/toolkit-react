@@ -66,6 +66,11 @@ checklist the IDE-integration PR ticks off so that can't happen.
   `key` (which also closes its open rows), or passes the record's id as `valueKey`, after which the form
   takes the new `value` as it is. Before this, a host change landing in the same commit as an edit made the
   form and the host trade the two values forever (the OPC UA node editor's namespace).
+- A field the host works out from the rest of the form while the person leaves it alone (an internal name that
+  follows the display name being typed) is listed in `derivedFields`. The host's change to it is not the
+  person's change: the value its row is compared with moves along, so the row offers no revert and "Revert all"
+  leaves it. Once the person changes the field, the host stops listing it and it compares as any other field.
+  A host change to a field it does not list still reads as a change.
 - `ReferencePicker` says why a kind has no list. `error` (with `onRetry`) is a fetch that failed: a red
   "Couldn't load <kind>" with a retry, the failure in its tooltip. `unavailable` (a string) is a kind the
   user may not list - a refused permission, e.g. a missing AI-COLLECTION-READ: one muted item with a lock and
