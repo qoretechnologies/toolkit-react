@@ -243,13 +243,15 @@ export const offeredTimeoutUnits = (units?: TTimeoutUnit[]): typeof TIMEOUT_UNIT
 
 /** The largest unit that represents `value` without rounding (45000 →
  * seconds, 90500 → ms), of the units offered (`offeredTimeoutUnits`). Zero and
- * no value take the smallest offered unit. A value no offered unit divides
+ * no value say no unit, so they take seconds, the unit a person means by a bare
+ * number (30 typed into an empty field is 30 seconds, not 30 ms), or the
+ * smallest offered unit where seconds are not on offer. A value no offered unit divides
  * evenly (500 where only seconds and up are offered) takes the largest unit of
  * all that does, so it is still shown as it is rather than rounded. */
 export const getLargestExactTimeoutUnit = (value?: number, units?: TTimeoutUnit[]): TTimeoutUnit => {
   const offered = offeredTimeoutUnits(units);
   if (value == null || value === 0) {
-    return offered[0].value;
+    return offered.find(({ value: unit }) => unit === 'seconds')?.value ?? offered[0].value;
   }
   for (const candidates of [offered, TIMEOUT_UNITS]) {
     for (let i = candidates.length - 1; i >= 0; i--) {

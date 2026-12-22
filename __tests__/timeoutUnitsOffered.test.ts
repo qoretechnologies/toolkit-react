@@ -31,8 +31,10 @@ describe('the units a timeout field offers', () => {
     // no offered unit holds it: shown as it is, never rounded
     expect(getLargestExactTimeoutUnit(500, fromSeconds)).toBe('ms');
     expect(getLargestExactTimeoutUnit(90000, ['minutes', 'hours'])).toBe('seconds');
-    // the default stays what it was
-    expect(getLargestExactTimeoutUnit(undefined)).toBe('ms');
+    // nothing entered: seconds, or the smallest unit on offer where seconds are not
+    expect(getLargestExactTimeoutUnit(undefined)).toBe('seconds');
+    expect(getLargestExactTimeoutUnit(0)).toBe('seconds');
+    expect(getLargestExactTimeoutUnit(undefined, ['minutes', 'hours'])).toBe('minutes');
     expect(getLargestExactTimeoutUnit(90500)).toBe('ms');
   });
 

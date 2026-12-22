@@ -37,7 +37,7 @@ export const Default: Story = {
     docs: {
       description: {
         story:
-          'Renders the Timeout field with no value — the unit selector sits on ms. Typing a number fires onChange with that many milliseconds.',
+          'Renders the Timeout field with no value — the unit selector sits on seconds. Typing 42 fires onChange with 42 seconds in milliseconds.',
       },
     },
   },
@@ -45,9 +45,9 @@ export const Default: Story = {
     const canvas = within(canvasElement);
     const input = canvas.getByLabelText('Timeout amount');
     await expect(input).toBeInTheDocument();
-    await expect(canvas.getByText('ms')).toBeInTheDocument();
+    await expect(canvas.getByText('seconds')).toBeInTheDocument();
     await userEvent.type(input, '42');
-    await waitFor(() => expect(args.onChange).toHaveBeenLastCalledWith(42), { timeout: 5000 });
+    await waitFor(() => expect(args.onChange).toHaveBeenLastCalledWith(42000), { timeout: 5000 });
   },
 };
 
