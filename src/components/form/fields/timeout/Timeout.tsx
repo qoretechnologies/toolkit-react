@@ -3,7 +3,7 @@ import { TSizes } from '@qoretechnologies/reqore/dist/constants/sizes';
 import { memo, useMemo, useState } from 'react';
 import {
   getLargestExactTimeoutUnit,
-  TIMEOUT_UNITS,
+  offeredTimeoutUnits,
   timeoutUnitSymbol,
   timeoutUnitToMs,
   TTimeoutUnit,
@@ -23,6 +23,13 @@ export interface ITimeoutFormFieldProps {
   /** Show unit symbols (ms/s/m/h) instead of full names. Defaults to the
    * viewport's phone-width flag. */
   abbreviateUnits?: boolean;
+  /** The units the picker offers; every unit when not given. A host that
+   * stores the number in a larger unit than milliseconds offers that unit and
+   * the larger ones (`['seconds', 'minutes', 'hours']`), so no choice can make
+   * the value a fraction of what it stores: switching a unit re-interprets the
+   * shown amount, and 30 seconds switched to ms would be 30 ms. A value no
+   * offered unit divides evenly is still shown in its own unit. */
+  units?: TTimeoutUnit[];
   /** Unknown props (`aria-label`, …) forward to the primary (amount) input. */
   [key: string]: unknown;
 }
@@ -34,14 +41,17 @@ export interface ITimeoutFormFieldProps {
  * re-interprets the shown amount (45 seconds → 45 minutes).
  */
 export const TimeoutFormField = memo(
-  ({ value, onChange, disabled, readOnly, size, abbreviateUnits, ...rest }: ITimeoutFormFieldProps) => {
+  ({ value, onChange, disabled, readOnly, size, abbreviateUnits, units, ...rest }: ITimeoutFormFieldProps) => {
     const isMobile = useReqoreProperty('isMobile');
     const shortUnits = abbreviateUnits ?? isMobile;
     // the units in the host's words (`fields.timeoutUnits`); the value each stands for is its key
     const words = useReqraftLabels().fields;
-    const unitItems = useMemo(
-      () => TIMEOUT_UNITS.map(({ value }) => ({ value, label: words.timeoutUnits[value] ?? value })),
-      [words]
+    const offeredKey = offeredTimeoutUnits(units)
+      .map(({ value }) => value)
+      .join();
+    const offered = useMemo(
+      () => offeredKey.split(',') as TTimeoutUnit[],
+      [offeredKey]
     );
     // The ms value alone can't say whether 45000 should read "45 seconds" or
     // "45000 ms", so the unit is pinned once the user touches the field.
@@ -52,8 +62,18 @@ export const TimeoutFormField = memo(
     const unit =
       pinnedUnit && (value == null || value % timeoutUnitToMs(pinnedUnit) === 0)
         ? pinnedUnit
-        : getLargestExactTimeoutUnit(value);
+        : getLargestExactTimeoutUnit(value, offered);
     const amount = value != null ? value / timeoutUnitToMs(unit) : undefined;
+    // the unit the value is shown in is listed too when it is not offered (500 ms where seconds and up are), so
+    // the open picker marks it as the one in use
+    const unitItems = useMemo(
+      () =>
+        offeredTimeoutUnits(offered.includes(unit) ? offered : [...offered, unit]).map(({ value }) => ({
+          value,
+          label: words.timeoutUnits[value] ?? value,
+        })),
+      [offered, unit, words]
+    );
 
     return (
       <ReqoreControlGroup stack fluid size={size}>

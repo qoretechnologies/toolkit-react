@@ -244,3 +244,54 @@ export const ReadOnly: Story = {
     await expect(canvas.getByText('seconds').closest('button')).toBeDisabled();
   },
 };
+
+export const OffersOnlyLargerUnits: Story = {
+  args: {
+    value: 30000,
+    units: ['seconds', 'minutes', 'hours'],
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders the Timeout field for a number stored in seconds, with its unit picker open: 30 seconds, and only seconds, minutes and hours on offer, so no choice can turn the value into a fraction of a second.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByDisplayValue('30')).toBeInTheDocument();
+    await fireEvent.click(canvas.getByText('seconds'));
+    const body = within(canvasElement.ownerDocument.body);
+    await waitFor(() => expect(body.getByText('minutes')).toBeInTheDocument(), { timeout: 5000 });
+    await expect(body.getByText('hours')).toBeInTheDocument();
+    await expect(body.queryByText('ms')).toBeNull();
+  },
+};
+
+export const SmallerValueKeepsItsUnit: Story = {
+  args: {
+    value: 500,
+    units: ['seconds', 'minutes', 'hours'],
+  },
+  parameters: {
+    // Interaction-only: the play assertions are the guard, and the open picker
+    // of offered units is pictured by `OffersOnlyLargerUnits`.
+    qlip: { skip: true },
+    docs: {
+      description: {
+        story:
+          'Renders the Timeout field offering seconds and up with a value of 500 milliseconds, which no offered unit divides evenly: it is shown as 500 ms, as it is, rather than rounded to a whole second, and the open picker lists ms beside the offered units as the one in use.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByDisplayValue('500')).toBeInTheDocument();
+    await fireEvent.click(canvas.getByText('ms'));
+    const body = within(canvasElement.ownerDocument.body);
+    // the unit in use is listed with the offered ones, so the open picker can mark it
+    await waitFor(() => expect(body.getByText('seconds')).toBeInTheDocument(), { timeout: 5000 });
+    await expect(body.getAllByText('ms').length).toBeGreaterThan(1);
+  },
+};

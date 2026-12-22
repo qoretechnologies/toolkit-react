@@ -236,12 +236,26 @@ export const timeoutUnitSymbol = (unit: TTimeoutUnit): string =>
   reqraftLabels().fields.timeoutUnitSymbols[unit] ??
   TIMEOUT_UNITS.find(({ value }) => value === unit)!.short;
 
+/** The units a timeout field offers, smallest first: the ones named, in
+ * `TIMEOUT_UNITS` order, or every unit when none are named. */
+export const offeredTimeoutUnits = (units?: TTimeoutUnit[]): typeof TIMEOUT_UNITS =>
+  units?.length ? TIMEOUT_UNITS.filter(({ value }) => units.includes(value)) : TIMEOUT_UNITS;
+
 /** The largest unit that represents `value` without rounding (45000 →
- * seconds, 90500 → ms). Zero divides evenly by everything, so it stays ms. */
-export const getLargestExactTimeoutUnit = (value?: number): TTimeoutUnit => {
-  for (let i = TIMEOUT_UNITS.length - 1; i >= 0; i--) {
-    if (value != null && value !== 0 && value % TIMEOUT_UNITS[i].ms === 0) {
-      return TIMEOUT_UNITS[i].value;
+ * seconds, 90500 → ms), of the units offered (`offeredTimeoutUnits`). Zero and
+ * no value take the smallest offered unit. A value no offered unit divides
+ * evenly (500 where only seconds and up are offered) takes the largest unit of
+ * all that does, so it is still shown as it is rather than rounded. */
+export const getLargestExactTimeoutUnit = (value?: number, units?: TTimeoutUnit[]): TTimeoutUnit => {
+  const offered = offeredTimeoutUnits(units);
+  if (value == null || value === 0) {
+    return offered[0].value;
+  }
+  for (const candidates of [offered, TIMEOUT_UNITS]) {
+    for (let i = candidates.length - 1; i >= 0; i--) {
+      if (value % candidates[i].ms === 0) {
+        return candidates[i].value;
+      }
     }
   }
   return 'ms';
