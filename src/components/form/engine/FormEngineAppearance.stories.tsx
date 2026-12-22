@@ -2135,14 +2135,11 @@ const expectShortControls = () => {
   expect(words, 'the date’s words end inside its box').toBeLessThanOrEqual(
     box.getBoundingClientRect().right - parseFloat(getComputedStyle(box).paddingRight)
   );
-  // where the date has a clear of its own (a touch screen's has none: its input opens the calendar, and the field's ⋯
-  // clears it)
-  const clear = starts.querySelector<HTMLElement>('.reqore-clear-input-button');
-  if (clear) {
-    expect(words, 'the date’s words end before its clear button').toBeLessThanOrEqual(
-      clear.getBoundingClientRect().left
-    );
-  }
+  // the date's clear ×, with a mouse and on a touch screen alike
+  const clear = starts.querySelector<HTMLElement>('.reqore-clear-input-button')!;
+  expect(words, 'the date’s words end before its clear button').toBeLessThanOrEqual(
+    clear.getBoundingClientRect().left
+  );
 };
 
 export const OneRhythm: Story = {
@@ -2307,11 +2304,6 @@ export const OneRhythmOnATouchScreen: Story = {
       for (const input of controlsOf('tint')) {
         expect(input.getBoundingClientRect().height).toBeGreaterThanOrEqual(TAP_TARGET_PX);
       }
-      // a touch screen's date opens its calendar and has no clear of its own (its ⋯ clears it): what it showed for a
-      // moment, before the picker knew it was touched, has gone
-      await waitFor(() =>
-        expect(openField('starts')!.querySelector('.reqore-clear-input-button')).toBeNull()
-      );
       // the label column stays: a name beside its editor, on its line, as with a mouse
       const label = openField('name')!
         .querySelector<HTMLElement>('.options-readfirst-label-text')!
@@ -2339,7 +2331,7 @@ export const OneRhythmOnATouchScreen: Story = {
           `the help of ${field}`
         );
       }
-      for (const field of ['name', 'port']) {
+      for (const field of ['name', 'port', 'starts']) {
         expectReachedBeside(
           openField(field)!.querySelector<HTMLElement>('.reqore-clear-input-button')!,
           `the clear of ${field}`,

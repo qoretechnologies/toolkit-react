@@ -333,8 +333,8 @@ These are rules: every surface that shows help, a hover or a choice follows them
   means something by its number gives its own. The one exception is
   the color picker on a coarse pointer: its hue and alpha handles, swatches, inputs and help are finger targets,
   not text rows, and stay at least 44px there (48px). A touch screen as wide as a desktop (a tablet held sideways)
-  keeps the label column with the 38px editors and the short widths; its date has no clear of its own (Reqore's
-  touch date input opens the calendar), its ⋯ clears it. On a coarse pointer an open field's name, which closes it,
+  keeps the label column with the 38px editors and the short widths; its date opens Reqore's calendar where it is
+  tapped, and its × clears it, as with a mouse. On a coarse pointer an open field's name, which closes it,
   is a finger's target across its cell in the label column, under its help (?), never past its row or over its
   editor: the row's height beside the editor (54px), the band down to the editor on a phone (40px). Stories:
   `OneRhythm` (+ `OnAPhone`, `OnATouchScreen`), `Color · On A Touch Screen`.
