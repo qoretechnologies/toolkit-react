@@ -254,7 +254,7 @@ export const OffersOnlyLargerUnits: Story = {
     docs: {
       description: {
         story:
-          'Renders the Timeout field for a number stored in seconds, with its unit picker open: 30 seconds, and only seconds, minutes and hours on offer, so no choice can turn the value into a fraction of a second.',
+          'Renders the Timeout field for a number stored in seconds, with its unit picker open: 30 seconds, and only seconds, minutes and hours on offer, so no choice can turn the value into a fraction of a second. The list is short, so it has no search box.',
       },
     },
   },
@@ -266,6 +266,7 @@ export const OffersOnlyLargerUnits: Story = {
     await waitFor(() => expect(body.getByText('minutes')).toBeInTheDocument(), { timeout: 5000 });
     await expect(body.getByText('hours')).toBeInTheDocument();
     await expect(body.queryByText('ms')).toBeNull();
+    await expect(body.queryByPlaceholderText(/search/i)).toBeNull();
   },
 };
 

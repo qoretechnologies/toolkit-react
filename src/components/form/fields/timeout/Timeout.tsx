@@ -20,7 +20,7 @@ export interface ITimeoutFormFieldProps {
   disabled?: boolean;
   readOnly?: boolean;
   size?: TSizes;
-  /** Show unit symbols (ms/s/m/h) instead of full names. Defaults to the
+  /** Show unit symbols (ms/s/min/h) instead of full names. Defaults to the
    * viewport's phone-width flag. */
   abbreviateUnits?: boolean;
   /** The units the picker offers; every unit when not given. A host that
@@ -92,6 +92,8 @@ export const TimeoutFormField = memo(
         <SelectFormField
           fixed
           hideItemCount
+          // at most four units: a search box would only take room
+          filterable={false}
           items={unitItems}
           // Where space is tight only the trigger abbreviates — the open
           // picker keeps the full unit names.

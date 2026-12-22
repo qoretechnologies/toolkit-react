@@ -224,14 +224,14 @@ export type TTimeoutUnit = 'ms' | 'seconds' | 'minutes' | 'hours';
 export const TIMEOUT_UNITS: { value: TTimeoutUnit; ms: number; short: string }[] = [
   { value: 'ms', ms: 1, short: 'ms' },
   { value: 'seconds', ms: 1000, short: 's' },
-  { value: 'minutes', ms: 60000, short: 'm' },
+  { value: 'minutes', ms: 60000, short: 'min' },
   { value: 'hours', ms: 3600000, short: 'h' },
 ];
 
 export const timeoutUnitToMs = (unit: TTimeoutUnit): number =>
   TIMEOUT_UNITS.find(({ value }) => value === unit)!.ms;
 
-/** The unit's symbol where space is tight ("s", "m"), in the host's words. */
+/** The unit's symbol where space is tight ("s", "min"), in the host's words. */
 export const timeoutUnitSymbol = (unit: TTimeoutUnit): string =>
   reqraftLabels().fields.timeoutUnitSymbols[unit] ??
   TIMEOUT_UNITS.find(({ value }) => value === unit)!.short;

@@ -104,7 +104,7 @@ export interface IFieldLabels {
   clearCron: string;
   /** A timeout's units, as its unit picker names them. */
   timeoutUnits: Record<TTimeoutUnitName, string>;
-  /** A timeout's units where there is little room (a phone): "s", "m". */
+  /** A timeout's units where there is little room (a phone): "s", "min". */
   timeoutUnitSymbols: Record<TTimeoutUnitName, string>;
   /** A timeout as it reads ("45 seconds", "1 minute"): `count` in `unit`, the plural chosen by the count. */
   timeoutAmount: (count: number, unit: TTimeoutUnitName) => string;
@@ -181,7 +181,7 @@ export const DEFAULT_FIELD_LABELS: IFieldLabels = {
   },
   clearCron: 'Clear',
   timeoutUnits: { ms: 'ms', seconds: 'seconds', minutes: 'minutes', hours: 'hours' },
-  timeoutUnitSymbols: { ms: 'ms', seconds: 's', minutes: 'm', hours: 'h' },
+  timeoutUnitSymbols: { ms: 'ms', seconds: 's', minutes: 'min', hours: 'h' },
   timeoutAmount: (count, unit) =>
     unit === 'ms' ? `${count} ms`
     : `${count} ${count === 1 ? unit.slice(0, -1) : unit}`,
