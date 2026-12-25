@@ -26,6 +26,8 @@ import {
 } from '../../../helpers/options';
 import { isUntypedOptionType } from '../../../helpers/optionUiTypes';
 import { allowedValueName, allowedValueOf } from '../../../helpers/allowedValues';
+import { isConditionOption } from '../../../helpers/expressions';
+import { readConditionValueText } from '../fields/template/writtenAsText';
 import {
   hasAllDependenciesFullfilled,
   parseDependency,
@@ -408,6 +410,11 @@ export interface IOptionFieldMessagesProps {
    * it empty (`FormEngine`'s `visitedOptions` / `revealRequired`).
    */
   requirementPending?: boolean;
+  /**
+   * When the open editable `TemplateField` already displays the condition Value-view error with its
+   * "Write as expression" action, omit the duplicate sentence here.
+   */
+  suppressConditionValueError?: boolean;
 }
 
 /**
@@ -442,6 +449,7 @@ export const getOptionFieldMessages = ({
   calm,
   readOnly,
   requirementPending,
+  suppressConditionValueError,
 }: IOptionFieldMessagesProps): IOptionFieldMessage[] => {
   const feWords = reqraftLabels().formEngine;
   const optionSchema = schema[name];
@@ -492,15 +500,24 @@ export const getOptionFieldMessages = ({
       }
     );
     if (!validationData.isValid) {
-      const reason = validationData.reason || feWords.valueNotValid;
-      /* A value that is not one of the choices says what to do about it where the author can: an
-         editable form adds "pick one from the list"; a read view only states it. Told by the result's
-         flag, never by comparing its words, which are the host's. */
-      const isUnlistedChoice = !readOnly && !!validationData.unlistedChoice;
-      result.push({
-        label: isUnlistedChoice ? feWords.unlistedChoice(reason) : reason,
-        intent: 'danger',
-      });
+      const shownByField =
+        suppressConditionValueError &&
+        !readOnly &&
+        isConditionOption(optionSchema) &&
+        !option.is_expression &&
+        typeof option.value === 'string' &&
+        !readConditionValueText(option.value, getType(typeToValidate)).ok;
+      if (!shownByField) {
+        const reason = validationData.reason || feWords.valueNotValid;
+        /* A value that is not one of the choices says what to do about it where the author can: an
+           editable form adds "pick one from the list"; a read view only states it. Told by the result's
+           flag, never by comparing its words, which are the host's. */
+        const isUnlistedChoice = !readOnly && !!validationData.unlistedChoice;
+        result.push({
+          label: isUnlistedChoice ? feWords.unlistedChoice(reason) : reason,
+          intent: 'danger',
+        });
+      }
     }
   } else {
     // An empty required field says so from the start, on a new form too. A
@@ -569,6 +586,7 @@ export const OptionFieldMessages = ({
   getType,
   isRendererOnly,
   requirementPending,
+  suppressConditionValueError,
 }: IOptionFieldMessagesProps) => {
   const calm = useIsCalmForm();
   const theme = useReqoreTheme();
@@ -583,6 +601,7 @@ export const OptionFieldMessages = ({
         isRendererOnly,
         calm,
         requirementPending,
+        suppressConditionValueError,
       }),
     [
       JSON.stringify(schema),
@@ -592,6 +611,7 @@ export const OptionFieldMessages = ({
       isRendererOnly,
       calm,
       requirementPending,
+      suppressConditionValueError,
     ]
   );
 

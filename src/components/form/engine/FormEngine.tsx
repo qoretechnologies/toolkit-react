@@ -4443,6 +4443,11 @@ const FormEngineImpl = ({
             allOptions={availableOptions}
             name={optionName}
             option={{ type: resolvedType, ...other }}
+            suppressConditionValueError={
+              !readOnly &&
+              !options?.[optionName]?.disabled &&
+              !(options?.[optionName] as { readonly?: boolean } | undefined)?.readonly
+            }
             getType={getTypeForOption}
             isRendererOnly={isRendererOnly}
             // Open is not left: a field the form opened for typing (the first empty

@@ -22,9 +22,11 @@ import { IQorusAllowedValue } from '@qoretechnologies/ts-toolkit';
 import { isUntypedOptionType } from '../../../../helpers/optionUiTypes';
 import {
   findTemplate,
+  getTemplateKey,
   isCompleteTemplateToken,
   isValueTemplate,
   splitAtTemplateTokens,
+  templateTokenSpans,
   templateType,
 } from '../../../../helpers/templates';
 
@@ -80,9 +82,254 @@ export const valueTextOf = (value: unknown, type?: string): string => {
   return '';
 };
 
+/** Template prefixes that wrap executable expression text rather than referencing a single value. */
+const EXPRESSION_TEMPLATE_KEYS = new Set(['qore-expr', 'qore-expr-value', 'python-expr']);
+
+/** Whether `value` is an expression-wrapper template token (`$qore-expr:{...}`, etc.). */
+export const isExpressionTemplateToken = (value: unknown): boolean =>
+  typeof value === 'string' &&
+  isCompleteTemplateToken(value.trim()) &&
+  EXPRESSION_TEMPLATE_KEYS.has(getTemplateKey(value.trim()).toLowerCase());
+
+type TCmpToken =
+  | { kind: 'operand'; text: string }
+  | { kind: 'cmp'; text: string }
+  | { kind: 'logic'; text: string }
+  | { kind: 'not'; text: string }
+  | { kind: 'arith'; text: string }
+  | { kind: 'lparen' }
+  | { kind: 'rparen' }
+  | { kind: 'comma' }
+  | { kind: 'ident'; text: string };
+
+const CMP_SYMBOLS = ['==', '!=', '<>', '>=', '<=', '=~', '!~', '>', '<'] as const;
+const LOGIC_SYMBOLS = ['&&', '||'] as const;
+const WORD_CMP_OPS = new Set(['in', 'like', 'ilike', 'contains']);
+const WORD_LOGIC_OPS = new Set(['and', 'or']);
+const LITERAL_KEYWORDS = new Set(['true', 'false', 'null']);
+
+/**
+ * Tokenizes text as a comparison expression (templates, `@fields`, quoted strings with spaces,
+ * signed/negative numbers, literals, function calls, comparison & logical operators).
+ * Returns `undefined` on any unexpected prose so plain strings with templates still turn into `concat(...)`.
+ */
+const tokenizeComparison = (text: string): TCmpToken[] | undefined => {
+  const spans = templateTokenSpans(text);
+  let spanIdx = 0;
+  const tokens: TCmpToken[] = [];
+  let i = 0;
+
+  while (i < text.length) {
+    if (/\s/.test(text[i])) {
+      i += 1;
+      continue;
+    }
+    while (spanIdx < spans.length && spans[spanIdx][1] <= i) {
+      spanIdx += 1;
+    }
+    if (spanIdx < spans.length && spans[spanIdx][0] === i) {
+      const [start, end] = spans[spanIdx];
+      tokens.push({ kind: 'operand', text: text.slice(start, end) });
+      i = end;
+      spanIdx += 1;
+      continue;
+    }
+    const c = text[i];
+    if (c === '(') {
+      tokens.push({ kind: 'lparen' });
+      i += 1;
+      continue;
+    }
+    if (c === ')') {
+      tokens.push({ kind: 'rparen' });
+      i += 1;
+      continue;
+    }
+    if (c === ',') {
+      tokens.push({ kind: 'comma' });
+      i += 1;
+      continue;
+    }
+    if (c === '"' || c === "'") {
+      let j = i + 1;
+      while (j < text.length && text[j] !== c) {
+        if (text[j] === '\\') j += 1;
+        j += 1;
+      }
+      if (j >= text.length) return undefined;
+      tokens.push({ kind: 'operand', text: text.slice(i, j + 1) });
+      i = j + 1;
+      continue;
+    }
+    if (c === '@') {
+      if (text[i + 1] === '"') {
+        let j = i + 2;
+        while (j < text.length && text[j] !== '"') {
+          if (text[j] === '\\') j += 1;
+          j += 1;
+        }
+        if (j >= text.length) return undefined;
+        tokens.push({ kind: 'operand', text: text.slice(i, j + 1) });
+        i = j + 1;
+        continue;
+      }
+      const fieldMatch = /^@[\p{L}_][\p{L}\p{M}\p{N}_.]*(?:\[\*\]|\{\*\})*/u.exec(text.slice(i));
+      if (!fieldMatch) return undefined;
+      tokens.push({ kind: 'operand', text: fieldMatch[0] });
+      i += fieldMatch[0].length;
+      continue;
+    }
+    const logicSym = LOGIC_SYMBOLS.find((op) => text.startsWith(op, i));
+    if (logicSym) {
+      tokens.push({ kind: 'logic', text: logicSym });
+      i += logicSym.length;
+      continue;
+    }
+    const cmpSym = CMP_SYMBOLS.find((op) => text.startsWith(op, i));
+    if (cmpSym) {
+      tokens.push({ kind: 'cmp', text: cmpSym });
+      i += cmpSym.length;
+      continue;
+    }
+    if (c === '!') {
+      tokens.push({ kind: 'not', text: '!' });
+      i += 1;
+      continue;
+    }
+    const numMatch = /^(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?/i.exec(text.slice(i));
+    if (numMatch) {
+      tokens.push({ kind: 'operand', text: numMatch[0] });
+      i += numMatch[0].length;
+      continue;
+    }
+    if ('+-*/%'.includes(c)) {
+      tokens.push({ kind: 'arith', text: c });
+      i += 1;
+      continue;
+    }
+    const wordMatch = /^[A-Za-z_]\w*/.exec(text.slice(i));
+    if (wordMatch) {
+      const word = wordMatch[0];
+      const lower = word.toLowerCase();
+      if (LITERAL_KEYWORDS.has(lower)) {
+        tokens.push({ kind: 'operand', text: word });
+      } else if (WORD_CMP_OPS.has(lower)) {
+        tokens.push({ kind: 'cmp', text: word });
+      } else if (WORD_LOGIC_OPS.has(lower)) {
+        tokens.push({ kind: 'logic', text: word });
+      } else if (lower === 'not') {
+        tokens.push({ kind: 'not', text: word });
+      } else {
+        tokens.push({ kind: 'ident', text: word });
+      }
+      i += word.length;
+      continue;
+    }
+    return undefined;
+  }
+
+  return tokens;
+};
+
+/**
+ * Whether `text` is a comparison (or logical combination of comparisons) written as text, such as
+ * `$local:x > 5`, `$local:status == "in progress"`, `$local:temp < -5`, or `$local:a != $local:b`.
+ * Plain text with embedded templates (`"SUP-$record:{pos}"`, `"Hello $local:name"`) returns `false`.
+ */
+export const isComparisonExpressionText = (text: string): boolean => {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  const tokens = tokenizeComparison(trimmed);
+  if (!tokens || tokens.length < 2) return false;
+
+  let at = 0;
+  let sawComparisonOrLogic = false;
+  const peek = () => tokens[at];
+
+  const parsePrimary = (): boolean => {
+    const tok = peek();
+    if (!tok) return false;
+    if (tok.kind === 'arith' && (tok.text === '-' || tok.text === '+')) {
+      at += 1;
+      return parsePrimary();
+    }
+    if (tok.kind === 'not') {
+      at += 1;
+      return parsePrimary();
+    }
+    if (tok.kind === 'operand') {
+      at += 1;
+      return true;
+    }
+    if (tok.kind === 'ident') {
+      at += 1;
+      if (peek()?.kind !== 'lparen') return false;
+      at += 1;
+      if (peek()?.kind === 'rparen') {
+        at += 1;
+        return true;
+      }
+      if (!parseLogic()) return false;
+      while (peek()?.kind === 'comma') {
+        at += 1;
+        if (!parseLogic()) return false;
+      }
+      if (peek()?.kind !== 'rparen') return false;
+      at += 1;
+      return true;
+    }
+    if (tok.kind === 'lparen') {
+      at += 1;
+      if (!parseLogic()) return false;
+      if (peek()?.kind !== 'rparen') return false;
+      at += 1;
+      return true;
+    }
+    return false;
+  };
+
+  const parseArith = (): boolean => {
+    if (!parsePrimary()) return false;
+    while (peek()?.kind === 'arith') {
+      at += 1;
+      if (!parsePrimary()) return false;
+    }
+    return true;
+  };
+
+  const parseComparison = (): boolean => {
+    if (!parseArith()) return false;
+    // support `not in` / `not like` / `not contains`
+    if (peek()?.kind === 'not' && tokens[at + 1]?.kind === 'cmp') {
+      at += 2;
+      sawComparisonOrLogic = true;
+      return parseArith();
+    }
+    if (peek()?.kind === 'cmp') {
+      at += 1;
+      sawComparisonOrLogic = true;
+      return parseArith();
+    }
+    return true;
+  };
+
+  const parseLogic = (): boolean => {
+    if (!parseComparison()) return false;
+    while (peek()?.kind === 'logic') {
+      at += 1;
+      sawComparisonOrLogic = true;
+      if (!parseComparison()) return false;
+    }
+    return true;
+  };
+
+  return parseLogic() && at === tokens.length && sawComparisonOrLogic;
+};
+
 /**
  * A value written as an expression's text: a literal as DPQL writes it (`12`, `true`, `"open"`), a template
- * as itself, text with templates as the text and the templates joined (`concat("SUP-", $record:{pos})`).
+ * as itself, a comparison as itself (`$local:x > 5`), and text with templates as the text and the templates
+ * joined (`concat("SUP-", $record:{pos})`).
  * The Expression tab opens on this for a value that is not an expression yet.
  */
 export const expressionTextOfValue = (value: unknown): string => {
@@ -94,6 +341,7 @@ export const expressionTextOfValue = (value: unknown): string => {
   if (text === '') return '';
   if (isCompleteTemplateToken(text)) return String(text);
   const plain: string = text;
+  if (isComparisonExpressionText(plain)) return plain.trim();
   const parts = splitAtTemplateTokens(plain);
   if (parts.length === 1) return JSON.stringify(plain);
   return `concat(${parts.map((part) => (isCompleteTemplateToken(part) ? part : JSON.stringify(part))).join(', ')})`;
@@ -184,6 +432,48 @@ export interface ITemplateTextValue {
   /** the value's type: the field's own, or for an untyped field the type the text gives it */
   type?: string;
 }
+
+export type TConditionValueRead =
+  | { ok: true; value: boolean | number | string; type?: string }
+  | { ok: false; reason: 'expression-template' | 'not-a-condition-value' };
+
+/**
+ * Reads what a condition's Value view is allowed to save: `true`/`false` (`Yes`/`No`), a finite number,
+ * or one complete non-expression template reference. Expression templates (`$qore-expr:{...}`) and any
+ * other text (such as `$local:amount > 100`) are refused so they are written on the Expression view.
+ */
+export const readConditionValueText = (
+  text: string,
+  type?: string
+): TConditionValueRead => {
+  const trimmed = text.trim();
+  if (isCompleteTemplateToken(trimmed)) {
+    if (isExpressionTemplateToken(trimmed)) {
+      return { ok: false, reason: 'expression-template' };
+    }
+    return { ok: true, value: trimmed, type };
+  }
+  const boolVal = scalarLiteral(text, 'bool');
+  if (boolVal !== undefined) {
+    return { ok: true, value: boolVal, type };
+  }
+  const numVal = scalarLiteral(text, 'number');
+  if (numVal !== undefined && Number.isFinite(numVal)) {
+    return { ok: true, value: numVal, type };
+  }
+  return { ok: false, reason: 'not-a-condition-value' };
+};
+
+/** Whether a saved condition value (not an expression AST) is a valid simple condition value. */
+export const isConditionSimpleValue = (value: unknown): boolean => {
+  if (typeof value === 'boolean') return true;
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return isCompleteTemplateToken(trimmed) && !isExpressionTemplateToken(trimmed);
+  }
+  return false;
+};
 
 /** What the field holds for `text`, written in its template editor. See the top of this file. */
 export const templateTextValue = (
