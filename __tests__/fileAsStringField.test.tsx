@@ -14,7 +14,7 @@ import { ReqraftFileAsStringFormField } from '../src/components/form/fields/file
 import {
   decodeTextFileBytes,
   encodeFileAsString,
-} from '../src/components/form/fields/file/fileAsString';
+} from '../src/components/form/fields/file/fileAsStringCodec';
 import { FetchContext } from '../src/contexts/FetchContext';
 import { stripSensitiveOptions } from '../src/helpers/options';
 import { validateField } from '../src/helpers/validations';

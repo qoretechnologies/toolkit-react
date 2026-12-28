@@ -15,7 +15,7 @@ import { IExpressionValue } from '../expressions/types';
 import yaml from 'js-yaml';
 import type { TFormValueLabel } from './valueLabel';
 import { formatTimeoutValue, richtextToString } from '../../../helpers/common';
-import { inlineFileAsStringByteSize, isInlineFileAsString } from '../fields/file/fileAsString';
+import { inlineFileAsStringByteSize, isInlineFileAsString } from '../fields/file/fileAsStringCodec';
 import { firstDeclaredType } from '../../../helpers/optionUiTypes';
 import { findAllowedValueOption } from '../../../helpers/allowedValues';
 import { isOptionValueEmpty } from '../../../helpers/validations';

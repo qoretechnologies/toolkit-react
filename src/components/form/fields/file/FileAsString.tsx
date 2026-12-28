@@ -23,7 +23,7 @@ import {
   inlineFileAsStringByteSize,
   isInlineFileAsString,
   readTextFileAsString,
-} from './fileAsString';
+} from './fileAsStringCodec';
 
 /** Display-only bullets for a loaded sensitive key; actual secret text never enters the DOM. */
 const MASKED_SECRET_DISPLAY = '••••••••••••';

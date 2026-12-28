@@ -13,7 +13,7 @@ export * from './fields/color/Color';
 export * from './fields/date/Date';
 export * from './fields/file/File';
 export * from './fields/file/FileAsString';
-export * from './fields/file/fileAsString';
+export * from './fields/file/fileAsStringCodec';
 export * from './fields/long-string/LongString';
 export * from './fields/markdown/Markdown';
 export * from './fields/multi-select/MultiSelectFormField';
