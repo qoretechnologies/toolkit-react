@@ -1670,6 +1670,7 @@ export const TextViewSurvivesALateHostChange: Story = {
       canvasElement.querySelector('.expression-field [contenteditable="true"]')
     ).toBeInTheDocument();
     expect(canvasElement.querySelector('.expression-field .expression')).not.toBeInTheDocument();
+    expect(canvasElement.querySelector('.dpql-detected-undo')).toBeInTheDocument();
   },
 };
 

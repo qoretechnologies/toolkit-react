@@ -4523,23 +4523,27 @@ const FormEngineImpl = ({
                 forceDropdown={effectiveForceDropdown}
               />
             );
-            if (!isOpenOption) {
-              return templateFieldNode;
-            }
-            // Keep the wrapper mounted for the life of an open option so toggling
-            // `showOpenTypePicker` (for example moving from value to expression mode)
-            // never unmounts `TemplateField` and wipes its local state (such as Undo).
+            // Keep a single stable wrapper around `TemplateField` for every option
+            // (using `display: contents` when no inline type selector is shown so
+            // layout is unchanged). A host that re-types an option late (for example
+            // `string` → `auto` or `auto` → `string`) or toggling value ↔ expression
+            // then never changes the React tree shape or unmounts `TemplateField`,
+            // preserving local state such as the Undo banner for an accepted offer.
             return (
               <div
-                className='open-field-with-type-picker'
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'stretch',
-                  gap: 5,
-                  width: '100%',
-                  minWidth: 0,
-                }}
+                className={showOpenTypePicker ? 'open-field-with-type-picker' : undefined}
+                style={
+                  showOpenTypePicker ?
+                    {
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'stretch',
+                      gap: 5,
+                      width: '100%',
+                      minWidth: 0,
+                    }
+                  : { display: 'contents' }
+                }
               >
                 {showOpenTypePicker ?
                   <div>
