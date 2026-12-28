@@ -825,10 +825,18 @@ export const OptionWithAnyType: Story = {
       expect(field.querySelector('.value-tab-text [data-slate-editor]')).toBeTruthy();
     }
 
-    // The value a type was set for (number 1234) is written as text, as typed - and keeps its type.
+    // The value a type was set for (number 1234) is written as text, as typed - and keeps its type,
+    // with the inline type selector showing the readable name "Number" (never raw "number").
     // This guards against the bug where availableOptions overwrites the stored type with schema 'any'.
     const textOf = (field: HTMLElement) => field.querySelector('.value-tab-text [data-slate-editor]')?.textContent ?? '';
     await waitFor(() => expect(fields().filter((field) => textOf(field).includes('1234'))).toHaveLength(1));
+    const numberField = fields().find((field) => textOf(field).includes('1234'))!;
+    const numberPicker = numberField
+      .closest('.open-field-with-type-picker')
+      ?.querySelector('.open-field-type-picker');
+    expect(numberPicker?.textContent).toContain('Number');
+    expect(numberPicker?.textContent).not.toContain('number');
+
     const empty = () => fields().filter((field) => !textOf(field).includes('1234'));
 
     // A click in an empty option's text lists the templates: a template picked there is the value.
@@ -858,17 +866,25 @@ export const OptionWithAnyType: Story = {
     );
     await waitFor(() => expect(canvasElement.textContent).toContain('Richtext Template'));
     // a rich-text template makes the value rich text: its own editor, which takes templates itself, holds
-    // the template as a chip - no tabs
+    // the template as a chip - no tabs, and its inline type selector shows "Rich text" (never raw "richtext")
     await waitFor(() => expect(fields()).toHaveLength(3));
-    expect(
-      [...canvasElement.querySelectorAll<HTMLElement>('[data-slate-editor]')].some(
-        (editor) => !editor.closest('.value-tabs-field') && editor.textContent?.includes('Richtext Template')
-      )
-    ).toBe(true);
+    const richEditor = [...canvasElement.querySelectorAll<HTMLElement>('[data-slate-editor]')].find(
+      (editor) => !editor.closest('.value-tabs-field') && editor.textContent?.includes('Richtext Template')
+    );
+    expect(richEditor).toBeTruthy();
+    const richPicker = richEditor
+      ?.closest('.open-field-with-type-picker')
+      ?.querySelector('.open-field-type-picker');
+    expect(richPicker?.textContent).toContain('Rich text');
+    expect(richPicker?.textContent).not.toContain('richtext');
 
-    // Another's field menu sets a value of a type: True or false makes it a yes / no, still one input.
-    // "Set custom value" is its only group, so that section opens itself rather than asking for a click first.
-    await userEvent.click(last.querySelector('.template-more') as HTMLElement);
+    // Where the inline type selector is shown, the duplicate ⋮ "Set custom value" menu is omitted.
+    expect(last.querySelector('.template-more')).toBeNull();
+    const lastPicker = last
+      .closest('.open-field-with-type-picker')
+      ?.querySelector('.open-field-type-picker') as HTMLElement;
+    expect(lastPicker).toBeTruthy();
+    await userEvent.click(lastPicker);
     await _testsClickButton({ label: 'True or false' });
     // its list offers its Yes and No first; there is no switch
     const yesNo = () => fields()[fields().length - 1];

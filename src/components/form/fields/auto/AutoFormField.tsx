@@ -62,6 +62,7 @@ import { StringFormField } from '../string/String';
 import { UrlFormField } from '../url/Url';
 import { FormFieldsSkeleton } from '../../engine/FormFieldsSkeleton';
 import { isUntypedOptionType } from '../../../../helpers/optionUiTypes';
+import { getQorusTypes, qorusTypeEntry } from '../../../../helpers/qorusTypeCatalogue';
 import { reqraftLabels, useReqraftLabels } from '../../../../helpers/reqraftLabels';
 
 /** UI superset of `TQorusType` — the IDE's `Field/systemOptions` `IQorusType`. */
@@ -193,6 +194,20 @@ export const getImmediateValueTypes = (): { name: IQorusType; display_name: stri
   // what each is called, in the host's words (`setReqraftLabels`, `fields.valueTypes`), read when it is asked for
   const names = reqraftLabels().fields.valueTypes;
   return IMMEDIATE_VALUE_TYPES.map((name) => ({ name, display_name: names[name] ?? name }));
+};
+
+/**
+ * Readable label for a type shown on the open-type selector button, including
+ * concrete stored types outside the 9 immediate choices (such as `number` →
+ * "Number" and `richtext` → "Rich text") so the trigger never displays a raw code.
+ */
+export const getImmediateValueTypeLabel = (typeName: string | undefined): string | undefined => {
+  if (!typeName) {
+    return undefined;
+  }
+  const normalized = editorTypeOf(typeName);
+  const names = reqraftLabels().fields.valueTypes;
+  return names[normalized] ?? qorusTypeEntry(getQorusTypes(), normalized)?.display_name ?? undefined;
 };
 
 /** The types a value typed into the field can be, in the order the picker lists them. */
@@ -1284,7 +1299,7 @@ function AutoField<T = any>({
            text editor, never on a blocking "Please select data type" prompt. What is
            typed is stored as plain text (`string`) unless the author explicitly
            switches the type picker to another type (such as Whole number, List, or
-           Key/value {}). */
+           Key-value pairs (hash)). */
         case 'any':
         case 'auto':
         case 'all':
@@ -1314,7 +1329,7 @@ function AutoField<T = any>({
      unless a parent form already renders it (`hideTypePicker`) or the field has
      fixed allowed values. An open field defaults to reading as Text (`string`)
      so the author can see how typed input is interpreted and switch on purpose
-     to Whole number, Number, List, Key/value {}, etc. */
+     to Whole number, Number, List, Key-value pairs (hash), etc. */
   const hasFixedAllowedValues =
     (size(rest.allowed_values) > 0 && !rest.allowed_values_creatable) ||
     (size(rest.element_allowed_values) > 0 && !rest.element_allowed_values_creatable);
@@ -1366,11 +1381,17 @@ function AutoField<T = any>({
   // Render type picker if the type is auto or any
   return (
     <ReqoreErrorBoundary>
-      <ReqoreControlGroup {...rest} className={`auto-field-group`} vertical fluid>
+      <ReqoreControlGroup
+        {...rest}
+        className={`auto-field-group`}
+        vertical
+        fluid
+        style={showPicker ? { ...(rest.style as React.CSSProperties), gap: 5 } : rest.style}
+      >
         {showPicker && (
           <SelectFormField
+            className='open-field-type-picker'
             fixed
-            flat
             minimal={rest.minimal}
             size={rest.size}
             items={types as ISelectFormFieldItem[]}
@@ -1378,6 +1399,7 @@ function AutoField<T = any>({
                does not; the IDE's picker shows none either. */
             hideItemCount
             value={pickerValue}
+            valueLabel={getImmediateValueTypeLabel(pickerValue)}
             onChange={(value) => {
               handleTypeChange(name, value as IQorusType);
             }}

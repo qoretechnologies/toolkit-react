@@ -14,6 +14,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { FormEngine } from '../src/components/form/engine/FormEngine';
 import {
   AutoFormField,
+  getImmediateValueTypeLabel,
   resolveAutoFieldTypes,
 } from '../src/components/form/fields/auto/AutoFormField';
 import { FetchContext } from '../src/contexts/FetchContext';
@@ -415,7 +416,7 @@ describe('FormEngine open-type fields', () => {
 
     await waitFor(() => {
       const picker = container.querySelector('[data-field="payload"] .open-field-type-picker');
-      expect(picker?.textContent).toContain('Key/value {}');
+      expect(picker?.textContent).toContain('Key-value pairs (hash)');
     });
     expect(container.querySelector('[data-field="payload"] .reqraft-object-field')).toBeTruthy();
     expect(onChange).not.toHaveBeenCalled();
@@ -514,5 +515,82 @@ describe('type-depends-on with list and hash stored as YAML text', () => {
     })) as HTMLTextAreaElement;
     expect(textarea.value).toBe('[a, b]');
     expect(container.querySelector('.reqraft-object-field')).toBeNull();
+  });
+});
+
+describe('open-type selector presentation and deduplication', () => {
+  it('resolves readable names for number, richtext, hash, rgbcolor and binary without raw codes', () => {
+    expect(getImmediateValueTypeLabel('number')).toBe('Number');
+    expect(getImmediateValueTypeLabel('richtext')).toBe('Rich text');
+    expect(getImmediateValueTypeLabel('hash')).toBe('Key-value pairs (hash)');
+    expect(getImmediateValueTypeLabel('rgbcolor')).toBe('Color');
+    expect(getImmediateValueTypeLabel('binary')).toBe('Binary data');
+    expect(getImmediateValueTypeLabel('string')).toBe('Text');
+  });
+
+  it('shows readable labels, a tight 5px gap and no duplicate row menu on FormEngine open-type fields', async () => {
+    const { container } = render(
+      wrap(
+        <FormEngine
+          name='open-type-selector-test'
+          options={{
+            num_field: {
+              type: 'any',
+              display_name: 'Numeric value',
+              required: true,
+            },
+            rich_field: {
+              type: 'any',
+              display_name: 'Formatted note',
+              required: true,
+            },
+          }}
+          value={{
+            num_field: { type: 'number', value: 42 },
+            rich_field: { type: 'richtext', value: 'Hello' },
+          }}
+          onChange={vi.fn()}
+        />
+      )
+    );
+
+    await waitFor(() => {
+      expect(container.querySelectorAll('.open-field-type-picker')).toHaveLength(2);
+    });
+
+    const pickers = Array.from(container.querySelectorAll('.open-field-type-picker'));
+    expect(pickers[0].textContent).toContain('Number');
+    expect(pickers[0].textContent).not.toContain('number');
+    expect(pickers[1].textContent).toContain('Rich text');
+    expect(pickers[1].textContent).not.toContain('richtext');
+
+    // Every open-type field shares the tight 5px wrapper and omits the duplicate ⋮ menu
+    const wrappers = Array.from(container.querySelectorAll('.open-field-with-type-picker'));
+    expect(wrappers).toHaveLength(2);
+    for (const wrapper of wrappers) {
+      expect((wrapper as HTMLElement).style.gap).toBe('5px');
+    }
+    expect(container.querySelector('.template-more')).toBeNull();
+  });
+
+  it('keeps a 5px gap between the standalone AutoFormField selector and its input', async () => {
+    const { container } = render(
+      wrap(
+        <AutoFormField
+          name='payload'
+          defaultType='any'
+          defaultInternalType='string'
+          value='hello'
+          onChange={vi.fn()}
+        />
+      )
+    );
+
+    await waitFor(() => {
+      expect(container.querySelector('.open-field-type-picker')).toBeTruthy();
+    });
+    const group = container.querySelector('.auto-field-group') as HTMLElement;
+    expect(group).toBeTruthy();
+    expect(group.style.gap).toBe('5px');
   });
 });

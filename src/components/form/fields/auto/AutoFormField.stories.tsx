@@ -63,9 +63,9 @@ const IMMEDIATE_TYPE_NAMES = [
   'Binary data',
   'Number',
   'List',
-  'Key/value {}',
+  'Key-value pairs (hash)',
   'Whole number',
-  'RGB color',
+  'Color',
 ];
 
 /**
@@ -315,7 +315,7 @@ export const NoSoftTypes: Story = {
     docs: {
       description: {
         story:
-          'Renders an untyped AutoFormField holding a text value. The type picker, chosen as Text, offers the 9 base types by readable name (True or false, Date, Text, Binary, Number, List, Key/value {}, Whole number, RGB color) and no soft type, and shows no item count.',
+          'Renders an untyped AutoFormField holding a text value. The type picker, chosen as Text, offers the 9 base types by readable name (True or false, Date, Text, Binary data, Number, List, Key-value pairs (hash), Whole number, Color) and no soft type, and shows no item count.',
       },
     },
   },
@@ -374,16 +374,16 @@ export const ViaFormEngine: Story = {
 };
 
 /**
- * The ⋮ on that same field holds one group — "Set custom value" and the data
- * types under it — and opens it, rather than asking for a click to reach the
- * only thing on offer.
+ * An open-type field in FormEngine shows the inline type selector with all
+ * readable type names (one click, matching the catalog names) and omits the
+ * duplicate ⋮ "Set custom value" menu when nothing else is in ⋮.
  */
 export const ViaFormEngineMenuOpensItsOnlyGroup: Story = {
   parameters: {
     docs: {
       description: {
         story:
-          'The untyped field\'s ⋮ holds nothing but the "Set custom value" section, so that section is already open: the data types are one click from the menu, not two. Every type is one line, the same height; where its description says more than its name it is the entry\'s tooltip. Where a menu holds more than one group the sections stay shut, because there the click is the choice.',
+          'An untyped field in FormEngine offers its data types directly from the inline type selector (using the same readable names as the catalog, such as "Key-value pairs (hash)") and omits the duplicate ⋮ menu when it has no other items.',
       },
     },
   },
@@ -411,41 +411,26 @@ export const ViaFormEngineMenuOpensItsOnlyGroup: Story = {
       await canvas.findByText('My Auto Field', undefined, { timeout: 10000 })
     ).toBeInTheDocument();
 
-    const menu = await waitFor(
+    // No duplicate ⋮ "Set custom value" button when the inline type selector is shown.
+    await expect(canvasElement.querySelector('.template-more')).toBeNull();
+
+    const picker = await waitFor(
       () => {
-        const el = canvasElement.querySelector('.template-more');
+        const el = canvasElement.querySelector<HTMLElement>('.open-field-type-picker');
         expect(el).toBeTruthy();
-        return el as HTMLElement;
+        return el!;
       },
       { timeout: 10000 }
     );
-    await userEvent.click(menu);
+    await userEvent.click(picker);
 
-    // The section still names its rows...
-    await waitFor(
-      () => expect(document.body.textContent).toContain('Set custom value'),
-      { timeout: 10000 }
-    );
-    // ...and the rows are there to click, with no header click in between: each type by the name the server's
-    // catalogue gives it (key-value pairs: "Key-value pairs (hash)").
     const setOfFields = defaultQorusTypes.find((type) => type.name === 'hash')!.display_name!;
     await waitFor(() => expect(document.body.textContent).toContain(setOfFields), {
       timeout: 10000,
     });
-    // every type is one line, of one height: no entry draws a description under its name
-    const entries = await waitFor(() => {
-      const section = [...document.querySelectorAll<HTMLElement>('.reqore-menu-section')].find((element) =>
-        element.textContent?.includes('Set custom value')
-      );
-      const buttons = [...(section?.querySelectorAll<HTMLElement>('.reqore-button') ?? [])].filter(
-        (button) => !button.textContent?.includes('Set custom value')
-      );
-      expect(buttons.length, 'the data types').toBeGreaterThan(3);
-      return buttons;
+    await waitFor(() => expect(document.body.textContent).toContain('Binary data'), {
+      timeout: 10000,
     });
-    await expect(entries.filter((entry) => entry.querySelector('.reqore-button-description'))).toHaveLength(0);
-    const heights = new Set(entries.map((entry) => Math.round(entry.getBoundingClientRect().height)));
-    await expect([...heights], 'one height for every type').toHaveLength(1);
   },
 };
 
