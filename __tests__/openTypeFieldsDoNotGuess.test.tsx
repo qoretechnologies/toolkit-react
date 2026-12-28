@@ -429,3 +429,90 @@ describe('FormEngine open-type fields', () => {
     expect(validateField('all', null)).toBe(true);
   });
 });
+
+describe('type-depends-on with list and hash stored as YAML text', () => {
+  it('keeps a YAML-encoded hash when the sibling field declares hash', async () => {
+    const onChange = vi.fn();
+    const yamlHash = 'host: example.com\nport: 443\n';
+    const { container } = render(
+      wrap(
+        <AutoFormField
+          name='config_value'
+          defaultType='auto'
+          value={yamlHash}
+          type-depends-on='value_type'
+          requestFieldData={(fieldName) => (fieldName === 'value_type' ? 'hash' : undefined)}
+          onChange={onChange}
+        />
+      )
+    );
+
+    await waitFor(() => expect(container.querySelector('.reqraft-object-field')).toBeTruthy());
+    // Must keep the YAML hash value rather than wiping it to undefined.
+    expect(onChange).toHaveBeenCalledWith('config_value', yamlHash, 'hash', false);
+    expect(container.querySelectorAll('.array-auto-item')).toHaveLength(2);
+  });
+
+  it('keeps a YAML-encoded list when the sibling field declares list', async () => {
+    const onChange = vi.fn();
+    const yamlList = '- alpha\n- beta\n- gamma\n';
+    const { container } = render(
+      wrap(
+        <AutoFormField
+          name='config_value'
+          defaultType='auto'
+          value={yamlList}
+          type-depends-on='value_type'
+          requestFieldData={(fieldName) => (fieldName === 'value_type' ? 'list' : undefined)}
+          onChange={onChange}
+        />
+      )
+    );
+
+    await waitFor(() => expect(container.querySelector('.reqraft-object-field')).toBeTruthy());
+    expect(onChange).toHaveBeenCalledWith('config_value', yamlList, 'list', false);
+    expect(container.querySelectorAll('.array-auto-item')).toHaveLength(3);
+  });
+
+  it('clears incompatible plain text when the sibling field explicitly switches to hash or list', async () => {
+    const onChange = vi.fn();
+    render(
+      wrap(
+        <AutoFormField
+          name='config_value'
+          defaultType='string'
+          value='plain words only'
+          type-depends-on='value_type'
+          requestFieldData={(fieldName) => (fieldName === 'value_type' ? 'hash' : undefined)}
+          onChange={onChange}
+        />
+      )
+    );
+
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith('config_value', undefined, 'hash', false));
+  });
+
+  it('never guesses list or hash when the sibling field declares an open type (any/auto/all)', async () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      wrap(
+        <AutoFormField
+          name='config_value'
+          defaultType='string'
+          value='[a, b]'
+          type-depends-on='value_type'
+          requestFieldData={(fieldName) => (fieldName === 'value_type' ? 'all' : undefined)}
+          onChange={onChange}
+        />
+      )
+    );
+
+    const textarea = (await waitFor(() => {
+      const el = container.querySelector('textarea');
+      expect(el).toBeTruthy();
+      return el;
+    })) as HTMLTextAreaElement;
+    expect(textarea.value).toBe('[a, b]');
+    expect(container.querySelector('.reqraft-object-field')).toBeNull();
+  });
+});

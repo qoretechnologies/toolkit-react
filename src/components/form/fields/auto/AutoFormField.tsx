@@ -50,7 +50,7 @@ import LongStringFormField from '../long-string/LongString';
 import MarkdownFormField from '../markdown/Markdown';
 import { MultiSelectFormField } from '../multi-select/MultiSelectFormField';
 import NumberFormField, { numberKindOf } from '../number/Number';
-import { ReqraftObjectFormField } from '../object/Object';
+import { objectDataOf, ReqraftObjectFormField } from '../object/Object';
 import RadioGroupFormField from '../radio-group/RadioGroup';
 import { RichTextFormField } from '../rich-text/RichText';
 import { SchemaDefinitionEditor } from '../schema-definition';
@@ -442,14 +442,37 @@ function AutoField<T = any>({
         if (!currentType) {
           handleChange(name, value === undefined ? undefined : value, typeValue);
         } else if (!isUntypedOptionType(typeValue)) {
-          const typeFromValue =
-            value !== undefined && value !== '' ? getTypeFromValue(value) : 'any';
+          const targetBase = editorTypeOf(typeValue);
+          const valueMatchesDeclared = (() => {
+            if (value === null) {
+              return true;
+            }
+            if (value === undefined || value === '') {
+              return false;
+            }
+            const runtimeType = getTypeFromValue(value);
+            if (runtimeType === typeValue || runtimeType === targetBase) {
+              return true;
+            }
+            // When the sibling field explicitly declares `hash` or `list`, a value stored as
+            // YAML text is kept as long as it parses into the declared structure.
+            if (
+              typeof value === 'string' &&
+              (targetBase === 'hash' || targetBase === 'free-hash')
+            ) {
+              const parsed = objectDataOf(value, 'object');
+              return !!parsed && typeof parsed === 'object' && !Array.isArray(parsed);
+            }
+            if (
+              typeof value === 'string' &&
+              (targetBase === 'list' || targetBase === 'free-list')
+            ) {
+              return Array.isArray(objectDataOf(value, 'array'));
+            }
+            return false;
+          })();
 
-          handleChange(
-            name,
-            value === null ? null : typeValue === typeFromValue ? value : undefined,
-            typeValue
-          );
+          handleChange(name, valueMatchesDeclared ? value : undefined, typeValue);
         }
       }
     }
