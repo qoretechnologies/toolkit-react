@@ -1,10 +1,11 @@
 // Copyright 2026 Qore Technologies, s.r.o.
 /**
  * Typing directly into a condition's Value view:
- * - Comparisons and `$qore-expr:{...}` are never emitted to `onChange`; the field keeps the text
- *   visible, explains what to do, and carries that typed comparison into the Expression view when
- *   the user clicks "Write as expression".
- * - `true`, `false`, finite numbers, and a single non-expression reference save cleanly.
+ * - Comparisons and arbitrary text are reported to `onChange` as raw text (so form validation marks
+ *   the form invalid rather than keeping the old valid value), keep the text visible, explain what
+ *   to do, and carry that typed comparison into the Expression view when the user clicks
+ *   "Write as expression".
+ * - `true`, `false`, finite numbers, and a single complete template token parse cleanly and clear the error.
  */
 import { ReqoreUIProvider } from '@qoretechnologies/reqore';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
@@ -129,7 +130,7 @@ const ConditionHost = ({
 };
 
 describe('typing into a condition Value view', () => {
-  it('never emits comparisons or $qore-expr, while emitting true, false, numbers, and one reference', async () => {
+  it('reports refused text to onChange so forms become invalid, while parsing true, false, numbers, and one reference', async () => {
     const onChange = vi.fn();
     const { container, getByTestId } = render(<ConditionHost initial={true} onChange={onChange} />);
 
@@ -139,7 +140,7 @@ describe('typing into a condition Value view', () => {
 
     const input = getByTestId('value-text') as HTMLTextAreaElement;
 
-    // Comparison text is kept visible in the editor, never saved, and explains what to do.
+    // Comparison text is kept visible, reported as invalid text to the form, and explains what to do.
     act(() => {
       fireEvent.change(input, { target: { value: '$local:amount > 100' } });
     });
@@ -148,18 +149,18 @@ describe('typing into a condition Value view', () => {
         /Only true, false, a number, or one reference/i
       )
     );
-    expect(onChange).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(onChange).toHaveBeenLastCalledWith('value', '$local:amount > 100', 'bool', false)
+    );
 
-    // $qore-expr:{...} is also never saved and shows the expression-template sentence.
+    // Partial boolean is also reported as invalid text so the form does not stay valid on old `true`.
     act(() => {
-      fireEvent.change(input, { target: { value: '$qore-expr:{$local:x > 5}' } });
+      fireEvent.change(input, { target: { value: 'fals' } });
     });
     await waitFor(() =>
-      expect(container.querySelector('.value-tab-condition-error')?.textContent).toMatch(
-        /expression template/i
-      )
+      expect(onChange).toHaveBeenLastCalledWith('value', 'fals', 'bool', false)
     );
-    expect(onChange).not.toHaveBeenCalled();
+    expect(container.querySelector('.value-tab-condition-error')).not.toBeNull();
 
     // Finite numbers, single references, and booleans save cleanly and clear the message.
     act(() => {
@@ -183,7 +184,7 @@ describe('typing into a condition Value view', () => {
     expect(container.querySelector('.value-tab-condition-error')).toBeNull();
   });
 
-  it('carries a typed-but-unsaved comparison into Expression when clicking Write as expression', async () => {
+  it('carries a typed comparison into Expression when clicking Write as expression', async () => {
     const onChange = vi.fn();
     const { container, getByTestId } = render(<ConditionHost initial={true} onChange={onChange} />);
 
@@ -197,7 +198,9 @@ describe('typing into a condition Value view', () => {
     await waitFor(() =>
       expect(container.querySelector('.value-tab-switch-expression')).not.toBeNull()
     );
-    expect(onChange).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(onChange).toHaveBeenLastCalledWith('value', '$local:amount > 100', 'bool', false)
+    );
 
     act(() => {
       fireEvent.click(container.querySelector('.value-tab-switch-expression')!);

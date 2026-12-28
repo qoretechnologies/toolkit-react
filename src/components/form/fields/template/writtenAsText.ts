@@ -83,13 +83,52 @@ export const valueTextOf = (value: unknown, type?: string): string => {
 };
 
 /** Template prefixes that wrap executable expression text rather than referencing a single value. */
-const EXPRESSION_TEMPLATE_KEYS = new Set(['qore-expr', 'qore-expr-value', 'python-expr']);
+const EXPRESSION_WRAPPER_KEYS = new Set(['qore-expr', 'python-expr']);
 
-/** Whether `value` is an expression-wrapper template token (`$qore-expr:{...}`, etc.). */
-export const isExpressionTemplateToken = (value: unknown): boolean =>
-  typeof value === 'string' &&
-  isCompleteTemplateToken(value.trim()) &&
-  EXPRESSION_TEMPLATE_KEYS.has(getTemplateKey(value.trim()).toLowerCase());
+/** Extracts the braced body from a complete `$key:{...}` template token, or `undefined` if not braced. */
+const bracedTemplateBody = (token: string): string | undefined => {
+  const colonIdx = token.indexOf(':');
+  if (colonIdx < 0 || token[colonIdx + 1] !== '{' || !token.endsWith('}')) {
+    return undefined;
+  }
+  return token.slice(colonIdx + 2, -1);
+};
+
+/**
+ * Unwraps nested `$qore-expr-value:{...}` tokens inside an expression body so `$qore-expr-value:{$data:{1.result}}`
+ * becomes `$data:{1.result}`.
+ */
+const unwrapExpressionValueTokens = (body: string): string => {
+  const spans = templateTokenSpans(body);
+  if (!spans.length) return body;
+  let result = '';
+  let last = 0;
+  for (const [start, end] of spans) {
+    result += body.slice(last, start);
+    const token = body.slice(start, end);
+    const key = getTemplateKey(token).toLowerCase();
+    const inner = key === 'qore-expr-value' ? bracedTemplateBody(token) : undefined;
+    result += inner !== undefined ? unwrapExpressionValueTokens(inner) : token;
+    last = end;
+  }
+  result += body.slice(last);
+  return result;
+};
+
+/**
+ * Unwraps a saved expression-wrapper template token (`$qore-expr:{...}` or `$python-expr:{...}`)
+ * into its inner expression text, also unwrapping nested `$qore-expr-value:{...}` references.
+ * Returns `undefined` when `text` is not an expression-wrapper token.
+ */
+export const unwrapExpressionTemplate = (text: string): string | undefined => {
+  const trimmed = text.trim();
+  if (!isCompleteTemplateToken(trimmed)) return undefined;
+  const key = getTemplateKey(trimmed).toLowerCase();
+  if (!EXPRESSION_WRAPPER_KEYS.has(key)) return undefined;
+  const body = bracedTemplateBody(trimmed);
+  if (body === undefined) return undefined;
+  return unwrapExpressionValueTokens(body).trim();
+};
 
 type TCmpToken =
   | { kind: 'operand'; text: string }
@@ -328,20 +367,28 @@ export const isComparisonExpressionText = (text: string): boolean => {
 
 /**
  * A value written as an expression's text: a literal as DPQL writes it (`12`, `true`, `"open"`), a template
- * as itself, a comparison as itself (`$local:x > 5`), and text with templates as the text and the templates
- * joined (`concat("SUP-", $record:{pos})`).
+ * as itself, and text with templates as the text and the templates joined (`concat("SUP-", $record:{pos})`).
+ * For condition fields (`options.isCondition`), saved expression-wrapper templates (`$qore-expr:{...}`) are
+ * unwrapped and comparisons written as text (`$local:x > 5`) are kept intact rather than turned into `concat(...)`.
  * The Expression tab opens on this for a value that is not an expression yet.
  */
-export const expressionTextOfValue = (value: unknown): string => {
+export const expressionTextOfValue = (
+  value: unknown,
+  options?: { isCondition?: boolean }
+): string => {
   if (value === undefined || value === null) return value === null ? 'null' : '';
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   if (typeof value !== 'string') return '';
   const text = String(value);
   // nothing written is nothing to write: not an empty concat()
   if (text === '') return '';
+  if (options?.isCondition) {
+    const unwrapped = unwrapExpressionTemplate(text);
+    if (unwrapped !== undefined) return unwrapped;
+  }
   if (isCompleteTemplateToken(text)) return String(text);
   const plain: string = text;
-  if (isComparisonExpressionText(plain)) return plain.trim();
+  if (options?.isCondition && isComparisonExpressionText(plain)) return plain.trim();
   const parts = splitAtTemplateTokens(plain);
   if (parts.length === 1) return JSON.stringify(plain);
   return `concat(${parts.map((part) => (isCompleteTemplateToken(part) ? part : JSON.stringify(part))).join(', ')})`;
@@ -435,12 +482,12 @@ export interface ITemplateTextValue {
 
 export type TConditionValueRead =
   | { ok: true; value: boolean | number | string; type?: string }
-  | { ok: false; reason: 'expression-template' | 'not-a-condition-value' };
+  | { ok: false; reason: 'not-a-condition-value' };
 
 /**
- * Reads what a condition's Value view is allowed to save: `true`/`false` (`Yes`/`No`), a finite number,
- * or one complete non-expression template reference. Expression templates (`$qore-expr:{...}`) and any
- * other text (such as `$local:amount > 100`) are refused so they are written on the Expression view.
+ * Reads what a condition's Value view accepts as a plain value: `true`/`false` (`Yes`/`No`), a finite number,
+ * or one complete template token (including existing saved `$qore-expr:{...}` tokens so saved forms stay valid).
+ * Any other text (such as `$local:amount > 100` or partial words) is refused so it is written on the Expression view.
  */
 export const readConditionValueText = (
   text: string,
@@ -448,9 +495,6 @@ export const readConditionValueText = (
 ): TConditionValueRead => {
   const trimmed = text.trim();
   if (isCompleteTemplateToken(trimmed)) {
-    if (isExpressionTemplateToken(trimmed)) {
-      return { ok: false, reason: 'expression-template' };
-    }
     return { ok: true, value: trimmed, type };
   }
   const boolVal = scalarLiteral(text, 'bool');
@@ -462,17 +506,6 @@ export const readConditionValueText = (
     return { ok: true, value: numVal, type };
   }
   return { ok: false, reason: 'not-a-condition-value' };
-};
-
-/** Whether a saved condition value (not an expression AST) is a valid simple condition value. */
-export const isConditionSimpleValue = (value: unknown): boolean => {
-  if (typeof value === 'boolean') return true;
-  if (typeof value === 'number') return Number.isFinite(value);
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    return isCompleteTemplateToken(trimmed) && !isExpressionTemplateToken(trimmed);
-  }
-  return false;
 };
 
 /** What the field holds for `text`, written in its template editor. See the top of this file. */

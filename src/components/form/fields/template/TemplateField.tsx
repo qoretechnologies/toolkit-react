@@ -925,7 +925,7 @@ const TemplateFieldImpl = memo(
     tabsKindRef.current = tabsKind;
     /** What the Text view is seeded with when the value is not an expression yet; null outside it. */
     const [expressionSeed, setExpressionSeed] = useState<string | null>(
-      opensInExpressionText ? expressionTextOfValue(value) : null
+      opensInExpressionText ? expressionTextOfValue(value, { isCondition: isConditionField }) : null
     );
     /** Whether the current `expressionSeed` came from an explicit "Write as expression" click and should commit once parsed. */
     const [commitExpressionSeed, setCommitExpressionSeed] = useState(false);
@@ -1161,18 +1161,20 @@ const TemplateFieldImpl = memo(
            whichever tab is open by the time it arrives: an edit sent as its field goes away (the tab
            switched straight after it) arrives on the next tab. */
         const asExpression = tabsKindRef.current ? false : effectiveIsFunction;
-        /* A condition's Value view saves only Yes/No, a finite number, or one complete non-expression
-           reference. Anything else (comparisons, $qore-expr, arbitrary text) stays in the editor so
-           nothing is lost, is never emitted as a saved value, and shows what to do. */
+        /* A condition's Value view parses Yes/No, a finite number, or one complete template token.
+           Refused text (comparisons, arbitrary text) is still reported to the form as text so form
+           validation marks the field invalid until the author fixes it or switches to Expression. */
         if (
           isConditionField &&
           (templateSupportsCustomValues || (tabsKindRef.current && valueTabIsText))
         ) {
           const conditionRead = readConditionValueText(templateValue, type as string);
-          if (!conditionRead.ok) {
-            return;
-          }
-          onChange?.(name, conditionRead.value, conditionRead.type as TQorusType, asExpression);
+          onChange?.(
+            name,
+            conditionRead.ok ? conditionRead.value : templateValue,
+            (conditionRead.ok ? conditionRead.type : type) as TQorusType,
+            asExpression
+          );
           return;
         }
         /* Read from the text where the field is written as text: a lone template takes its own
@@ -1447,7 +1449,9 @@ const TemplateFieldImpl = memo(
               ? templateValue
               : value;
           setExpressionSeed(
-            !flushed && !valueIsExpression ? expressionTextOfValue(seedSource) : null
+            !flushed && !valueIsExpression
+              ? expressionTextOfValue(seedSource, { isCondition: isConditionField })
+              : null
           );
           setCommitExpressionSeed(next === 'expression' && !!opts?.commitSeed && !flushed && !valueIsExpression);
           // the text written there that did not parse, while the field still holds what it was written over
@@ -1657,11 +1661,7 @@ const TemplateFieldImpl = memo(
         setIsTemplate(valueTabIsText);
       }
       setExpressionFromText(null);
-      if (isConditionField && !readConditionValueText(expressionFromText, type as string).ok) {
-        setTemplateValue(expressionFromText);
-      } else {
-        onChange?.(name, expressionFromText, type as TQorusType, false);
-      }
+      onChange?.(name, expressionFromText, type as TQorusType, false);
       /* Text that cannot be a value of the field's type (`12 + 2` in a whole number) is not a value it can
          keep: put back, it is a value the field refuses. It is offered again as an expression, beside that
          refusal, so the way back is in sight; text that can be a value is kept as one
@@ -1731,7 +1731,10 @@ const TemplateFieldImpl = memo(
       !effectiveIsFunction &&
       /* the template editor is text too: an expression written around a template is detected there; and a
          form's Value tab written as text takes any text, whatever the field says of custom values (an untyped
-         option's did, and an expression typed there was kept as text, offered as nothing) */
+         option's did, and an expression typed there was kept as text, offered as nothing). A condition field
+         with value tabs already shows its own inline error and "Write as expression" button, so skip the
+         delayed offer there rather than shifting the row and replacing the button 500 ms later. */
+      !(isConditionField && tabsKind === 'full') &&
       (!isTemplate || templateSupportsCustomValues || (tabsKind === 'full' && valueTabIsText)) &&
       !hasOnlyAllowedValues &&
       !rest.readonly &&
@@ -2456,11 +2459,8 @@ const TemplateFieldImpl = memo(
               : undefined;
           const conditionValueError =
             conditionRead && !conditionRead.ok
-              ? 'reason' in conditionRead && conditionRead.reason === 'expression-template'
-                ? (words.conditionExpressionTemplateDisallowed ??
-                    DEFAULT_REQRAFT_LABELS.valueTabs.conditionExpressionTemplateDisallowed)
-                : (words.conditionValueMustBeSimple ??
-                    DEFAULT_REQRAFT_LABELS.valueTabs.conditionValueMustBeSimple)
+              ? (words.conditionValueMustBeSimple ??
+                  DEFAULT_REQRAFT_LABELS.valueTabs.conditionValueMustBeSimple)
               : undefined;
           return (
             <ReqoreControlGroup vertical fluid gapSize='small'>
@@ -2473,24 +2473,25 @@ const TemplateFieldImpl = memo(
                   intent='danger'
                   className='value-tab-condition-error'
                 >
-                  {conditionValueError}
-                  {tabsKind === 'full' && !dpqlOfferPrompt ? (
-                    <>
-                      {' '}
-                      <ReqoreButton
-                        fixed
-                        compact
-                        size={rest.size}
-                        icon='Functions'
-                        className='value-tab-switch-expression'
-                        onClick={() => selectTab('expression', { commitSeed: true })}
-                        disabled={rest.readOnly || rest.readonly}
-                      >
-                        {words.switchToExpression ??
-                          DEFAULT_REQRAFT_LABELS.valueTabs.switchToExpression}
-                      </ReqoreButton>
-                    </>
-                  ) : null}
+                  <ReqoreControlGroup vertical fluid gapSize='small'>
+                    <span>{conditionValueError}</span>
+                    {tabsKind === 'full' && !dpqlOfferPrompt ?
+                      <ReqoreControlGroup fluid wrap style={{ maxWidth: '100%' }}>
+                        <ReqoreButton
+                          fixed
+                          compact
+                          size='small'
+                          icon='Functions'
+                          className='value-tab-switch-expression'
+                          onClick={() => selectTab('expression', { commitSeed: true })}
+                          disabled={rest.readOnly || rest.readonly}
+                        >
+                          {words.switchToExpression ??
+                            DEFAULT_REQRAFT_LABELS.valueTabs.switchToExpression}
+                        </ReqoreButton>
+                      </ReqoreControlGroup>
+                    : null}
+                  </ReqoreControlGroup>
                 </ReqoreMessage>
               : null}
               {conversionNote ?

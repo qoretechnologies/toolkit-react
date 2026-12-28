@@ -3210,3 +3210,58 @@ export const TypingOnWhileTheValueComesBackLate: StoryObj<typeof meta> = {
     expect(reported()).toBe('$record:{pos}/SUP-1042');
   },
 };
+
+const playConditionComparisonError = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+  await waitFor(() => expect(valueViewOf(canvasElement)).toBe('value'));
+  const message = await waitFor(() => {
+    const el = canvasElement.querySelector<HTMLElement>('.value-tab-condition-error');
+    expect(el).toBeTruthy();
+    return el!;
+  });
+  expect(message.textContent).toMatch(/Only true, false, a number, or one reference/i);
+  const button = message.querySelector<HTMLElement>('.value-tab-switch-expression');
+  expect(button).toBeTruthy();
+  expect(button!.textContent).toMatch(/Write as expression/i);
+};
+
+export const ConditionComparisonAsValue: StoryObj<typeof meta> = {
+  args: {
+    ...aValueField,
+    type: 'bool',
+    defaultType: 'bool',
+    isDefaultFunction: true,
+    metadata: { condition: true },
+    value: '$record:{pos} > 10',
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Renders a condition field holding a comparison written as plain text on the Value view: the field stays on Value unchanged, displays the error explaining that only true, false, a number, or one reference can be saved as a value, and offers the "Write as expression" button beside it.',
+      },
+    },
+  },
+  play: playConditionComparisonError,
+};
+
+export const ConditionComparisonAsValueOnAPhone: StoryObj<typeof meta> = {
+  ...ConditionComparisonAsValue,
+  ...onAPhone,
+  parameters: {
+    ...onAPhone.parameters,
+    docs: {
+      description: {
+        story:
+          'The same condition error message and "Write as expression" button at phone width (390 px): the message wraps cleanly and the button stays inside the screen.',
+      },
+    },
+  },
+  play: async (context) => {
+    await playConditionComparisonError(context as any);
+    const canvas = context.canvasElement as HTMLElement;
+    const message = canvas.querySelector<HTMLElement>('.value-tab-condition-error')!;
+    const button = message.querySelector<HTMLElement>('.value-tab-switch-expression')!;
+    expect(message.getBoundingClientRect().right).toBeLessThanOrEqual(PHONE_VIEWPORT.width + 0.5);
+    expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(PHONE_VIEWPORT.width + 0.5);
+  },
+};

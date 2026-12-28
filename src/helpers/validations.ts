@@ -398,24 +398,18 @@ export const _validateField = (
     type = type.slice(0, pos);
   }
   /* On a condition option (not an expression AST), only Yes/No, a finite number, or one complete
-     non-expression reference is valid as a plain value. Expression templates (`$qore-expr:{...}`)
-     and comparison/condition text belong on the Expression view. */
+     template reference is valid as a plain value; comparisons and arbitrary text belong on Expression. */
   if (
     isConditionOption(field) &&
     !field?.isFunction &&
     typeof value === 'string' &&
-    value.trim() !== ''
+    value.trim() !== '' &&
+    !readConditionValueText(value, type).ok
   ) {
-    const conditionRead = readConditionValueText(value, type);
-    if (!conditionRead.ok) {
-      return invalidResult(
-        'reason' in conditionRead && conditionRead.reason === 'expression-template'
-          ? (words().conditionExpressionTemplateDisallowed ??
-              'An expression template cannot be saved as a value here. Write the condition as an expression instead.')
-          : (words().conditionValueMustBeSimple ??
-              'Only true, false, a number, or one reference can be saved as a value here. Write a condition as an expression instead.')
-      );
-    }
+    return invalidResult(
+      words().conditionValueMustBeSimple ??
+        'Only true, false, a number, or one reference can be saved as a value here. Write a condition as an expression instead.'
+    );
   }
   /* A value whose type is not text, written with text around a template, is not of that type: a whole
      number written as "$record:{pos} Stk." passed as a template - anything starting with `$` and holding

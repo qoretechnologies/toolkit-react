@@ -61,8 +61,8 @@ import {
 import {
   expressionTextOfValue,
   isComparisonExpressionText,
-  isExpressionTemplateToken,
   readConditionValueText,
+  unwrapExpressionTemplate,
 } from '../src/components/form/fields/template/writtenAsText';
 import { validateFieldWithResult } from '../src/helpers/validations';
 import { FetchContext } from '../src/contexts/FetchContext';
@@ -161,8 +161,29 @@ describe('expressionTextOfValue on comparisons', () => {
 
     for (const expr of comparisons) {
       expect(isComparisonExpressionText(expr), expr).toBe(true);
-      expect(expressionTextOfValue(expr), expr).toBe(expr);
+      expect(expressionTextOfValue(expr, { isCondition: true }), expr).toBe(expr);
     }
+  });
+
+  it('keeps ordinary text fields as plain strings or concat(...) rather than comparisons', () => {
+    expect(expressionTextOfValue('$local:amount in $local:currency')).toBe(
+      'concat($local:amount, " in ", $local:currency)'
+    );
+    expect(expressionTextOfValue('$local:first and $local:last')).toBe(
+      'concat($local:first, " and ", $local:last)'
+    );
+    expect(expressionTextOfValue('5 > 3')).toBe('"5 > 3"');
+  });
+
+  it('unwraps saved $qore-expr:{...} wrappers when converting a condition to an expression', () => {
+    expect(
+      expressionTextOfValue('$qore-expr:{$qore-expr-value:{$data:{1.result}} == "DISPUTED"}', {
+        isCondition: true,
+      })
+    ).toBe('$data:{1.result} == "DISPUTED"');
+    expect(
+      expressionTextOfValue('$qore-expr:{$local:x > 5}', { isCondition: true })
+    ).toBe('$local:x > 5');
   });
 
   it('still builds concat(...) for plain interpolated text with templates', () => {
@@ -197,18 +218,22 @@ describe('readConditionValueText and condition validation', () => {
     });
   });
 
-  it('rejects comparisons, arbitrary text, and $qore-expr / $python-expr templates', () => {
-    expect(isExpressionTemplateToken('$qore-expr:{$local:x > 5}')).toBe(true);
-    expect(isExpressionTemplateToken('$python-expr:{x > 5}')).toBe(true);
-    expect(isExpressionTemplateToken('$local:active')).toBe(false);
+  it('rejects comparisons and arbitrary text, while keeping saved $qore-expr templates valid and unwrappable', () => {
+    expect(unwrapExpressionTemplate('$qore-expr:{$local:x > 5}')).toBe('$local:x > 5');
+    expect(
+      unwrapExpressionTemplate('$qore-expr:{$qore-expr-value:{$data:{1.result}} == "DISPUTED"}')
+    ).toBe('$data:{1.result} == "DISPUTED"');
+    expect(unwrapExpressionTemplate('$python-expr:{x > 5}')).toBe('x > 5');
+    expect(unwrapExpressionTemplate('$local:active')).toBeUndefined();
 
     expect(readConditionValueText('$local:amount > 100', 'bool')).toEqual({
       ok: false,
       reason: 'not-a-condition-value',
     });
     expect(readConditionValueText('$qore-expr:{$local:x > 5}', 'bool')).toEqual({
-      ok: false,
-      reason: 'expression-template',
+      ok: true,
+      value: '$qore-expr:{$local:x > 5}',
+      type: 'bool',
     });
     expect(readConditionValueText('$local:a $local:b', 'bool')).toEqual({
       ok: false,
@@ -227,14 +252,17 @@ describe('readConditionValueText and condition validation', () => {
     expect(validateFieldWithResult('bool', 1, field).isValid).toBe(true);
     expect(validateFieldWithResult('bool', -3.5, field).isValid).toBe(true);
     expect(validateFieldWithResult('bool', '$local:active', field).isValid).toBe(true);
+    expect(
+      validateFieldWithResult(
+        'bool',
+        '$qore-expr:{$qore-expr-value:{$data:{1.result}} == "DISPUTED"}',
+        field
+      ).isValid
+    ).toBe(true);
 
     const cmp = validateFieldWithResult('bool', '$local:amount > 100', field);
     expect(cmp.isValid).toBe(false);
     expect(cmp.reason).toMatch(/as an expression/i);
-
-    const qoreExpr = validateFieldWithResult('bool', '$qore-expr:{$local:x > 5}', field);
-    expect(qoreExpr.isValid).toBe(false);
-    expect(qoreExpr.reason).toMatch(/as an expression/i);
   });
 });
 
@@ -293,17 +321,18 @@ describe('TemplateField on condition options', () => {
     );
   });
 
-  it('rejects $qore-expr:{...} on Value with an explicit message telling the user to use the Expression view', async () => {
+  it('keeps saved $qore-expr:{...} valid on Value without error', async () => {
     const onChange = vi.fn();
     const { container } = render(
-      <ConditionHost initial='$qore-expr:{$local:x > 5}' onChange={onChange} />
+      <ConditionHost
+        initial='$qore-expr:{$qore-expr-value:{$data:{1.result}} == "DISPUTED"}'
+        onChange={onChange}
+      />
     );
     await waitFor(() =>
       expect(container.querySelector('.value-field')?.getAttribute('data-view')).toBe('value')
     );
     expect(onChange).not.toHaveBeenCalled();
-    const err = container.querySelector('.value-tab-condition-error');
-    expect(err?.textContent).toMatch(/expression template/i);
-    expect(err?.textContent).toMatch(/as an expression/i);
+    expect(container.querySelector('.value-tab-condition-error')).toBeNull();
   });
 });

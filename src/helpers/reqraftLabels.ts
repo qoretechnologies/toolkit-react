@@ -108,8 +108,6 @@ export interface IValueTabsLabels {
   cannotShowCondition: string;
   /** Said on a condition's Value view when typed text is not Yes, No, a number, or one reference. */
   conditionValueMustBeSimple?: string;
-  /** Said on a condition's Value view when an expression template (`$qore-expr:{...}`) is entered. */
-  conditionExpressionTemplateDisallowed?: string;
   /** Button beside a condition's Value-view error that switches to the Expression view. */
   switchToExpression?: string;
   /** Said on the field's own control for a template it cannot show; `tab` is where it is shown instead. */
@@ -594,8 +592,6 @@ export const DEFAULT_REQRAFT_LABELS: IReqraftLabels = {
     cannotShowCondition: "This condition can't be shown as a value.",
     conditionValueMustBeSimple:
       'Only true, false, a number, or one reference can be saved as a value here. Write a condition as an expression instead.',
-    conditionExpressionTemplateDisallowed:
-      'An expression template cannot be saved as a value here. Write the condition as an expression instead.',
     switchToExpression: 'Write as expression',
     // the field has no tabs: a template its own control cannot show is shown as an expression
     templateShownOn: () => "This template can't be shown as a value.",

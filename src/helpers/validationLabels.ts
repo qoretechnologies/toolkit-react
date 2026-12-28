@@ -35,8 +35,6 @@ export interface IValidationLabels {
   textAroundTemplate: (texts: string[], type: string | undefined) => string;
   /** A condition's plain value is not Yes, No, a number, or one reference. */
   conditionValueMustBeSimple?: string;
-  /** A condition's plain value uses an expression template (`$qore-expr:{...}`). */
-  conditionExpressionTemplateDisallowed?: string;
 
   missingValue: string;
   missingType: string;
@@ -288,8 +286,6 @@ export const DEFAULT_VALIDATION_LABELS: IValidationLabels = {
     `"${texts.join(' … ')}" makes this text, not ${notA(type)}. Delete it to keep the template alone.`,
   conditionValueMustBeSimple:
     'Only true, false, a number, or one reference can be saved as a value here. Write a condition as an expression instead.',
-  conditionExpressionTemplateDisallowed:
-    'An expression template cannot be saved as a value here. Write the condition as an expression instead.',
 
   missingValue: 'Missing value',
   missingType: 'Missing type',
