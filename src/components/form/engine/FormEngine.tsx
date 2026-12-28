@@ -1662,6 +1662,15 @@ export interface IFormEngineProps extends Omit<IReqoreCollectionProps, 'onChange
   valueKey?: string | number;
 
   /**
+   * The fields whose value the host works out from the rest of the form while the person leaves them alone (an
+   * internal name that follows the display name being typed). A change the host makes to one of them, while the
+   * person has not changed it, moves the value its row is compared with along with it: the row offers no revert,
+   * and "Revert all" leaves it, as there is nothing the person chose to set back. Once the person changes it, it
+   * compares as any other field (the host then stops listing it).
+   */
+  derivedFields?: string[];
+
+  /**
    * Cap how many rows a status box shows before the rest fold behind a
    * "N more fields" control. Applies to every box — Needs attention, Set and
    * Optional alike — so a long form stays scannable instead of making the
@@ -1767,6 +1776,7 @@ const FormEngineImpl = ({
   expandOptionsRequest,
   alwaysExpandedOptions: alwaysExpandedOptionsProp,
   valueKey,
+  derivedFields,
   maxFieldsShown,
   // The form's own props, read here and never handed on to the collection drawn below (`{...rest}`).
   options: optionsSchema,
@@ -2580,6 +2590,25 @@ const FormEngineImpl = ({
     }
     // The host's change, with the form's own edits it did not touch kept (see `mergeOwnEdits`).
     const base = seenValue.current;
+    /* A field the host works out (`derivedFields`) and the person has not changed: what it is compared with moves
+       with the host's value, so the row does not read as the person's change. */
+    const following = (derivedFields ?? []).filter(
+      (field) =>
+        !isEqual(
+          (fixedValue as TQorusForm)?.[field]?.value,
+          (originalValue.current as TQorusForm | undefined)?.[field]?.value
+        ) &&
+        isEqual(
+          (localValue.fields as TQorusForm)?.[field]?.value,
+          (originalValue.current as TQorusForm | undefined)?.[field]?.value
+        )
+    );
+    if (following.length && originalValue.current) {
+      originalValue.current = {
+        ...originalValue.current,
+        ...Object.fromEntries(following.map((field) => [field, (fixedValue as TQorusForm)[field]])),
+      };
+    }
     setLocalValue((current) => {
       const merged = mergeOwnEdits(value, current.fields, base);
       return {

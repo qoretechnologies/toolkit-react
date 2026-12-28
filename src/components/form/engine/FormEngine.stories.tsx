@@ -315,7 +315,7 @@ export const OptionalOpened: Story = {
     docs: {
       description: {
         story:
-          'Renders FormEngine with only the optional half of the basic schema, then clicks the More options available banner — the optional fields drop down into the form.',
+          'Renders FormEngine with only the optional half of the basic schema, then clicks the More options available banner — the list of optional fields opens right under it.',
       },
     },
   },
@@ -323,15 +323,50 @@ export const OptionalOpened: Story = {
     minColumnWidth: '300px',
     options: getOptions(true),
   },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, parameters }) => {
     const canvas = within(canvasElement);
+    // The list is opened in the frame it is captured in: a frame resized under an open list
+    // lays the form out again, and the list was captured on its way to its new place.
+    await atTheCaptureSize(parameters);
 
     await waitFor(
       () => expect(canvas.queryAllByText(/More options available/)[0]).toBeInTheDocument(),
       { timeout: 10000 }
     );
+    const bar = () =>
+      canvas.queryAllByText(/More options available/)[0].closest('button')!.getBoundingClientRect();
+
+    // The form lays itself out in the new frame, so the bar comes to rest before the click.
+    let last = bar().bottom;
+    let since = performance.now();
+    await waitFor(
+      () => {
+        const { bottom } = bar();
+        if (bottom !== last) {
+          last = bottom;
+          since = performance.now();
+        }
+        expect(performance.now() - since).toBeGreaterThanOrEqual(500);
+      },
+      { timeout: 10000, interval: 50 }
+    );
 
     await fireEvent.click(canvas.queryAllByText(/More options available/)[0]);
+
+    // The list opens against the bar: under it, or above it in a window with no room below.
+    await waitFor(
+      () => {
+        const list = screen
+          .getByPlaceholderText(/Search \d+ items/)
+          .closest('.reqore-popover-content')!;
+        const { top, bottom } = list.getBoundingClientRect();
+        const { top: barTop, bottom: barBottom } = bar();
+        expect(Math.min(Math.abs(top - barBottom), Math.abs(barTop - bottom))).toBeLessThanOrEqual(
+          10
+        );
+      },
+      { timeout: 5000 }
+    );
   },
 };
 

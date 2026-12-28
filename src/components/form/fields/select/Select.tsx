@@ -79,6 +79,11 @@ export interface ISelectFormFieldProps {
   showPlaceholder?: boolean;
   showRightIcon?: boolean;
   hideItemCount?: boolean;
+  /**
+   * Offer a search box at the top of the anchored list (default `true`). Turn it
+   * off for a short, fixed list, where a search box only takes room.
+   */
+  filterable?: boolean;
   forceDropdown?: boolean;
   fluid?: boolean;
   flat?: boolean;
@@ -122,6 +127,7 @@ export const SelectFormField = memo(
     showPlaceholder = true,
     showRightIcon = true,
     hideItemCount,
+    filterable = true,
     forceDropdown = true,
     fluid,
     flat,
@@ -641,7 +647,7 @@ export const SelectFormField = memo(
             items={reqoreItems}
             // Calm: the list takes the app's theme. The classic look keeps its navy one.
             listCustomTheme={calm ? undefined : CLASSIC_LIST_THEME}
-            filterable
+            filterable={filterable}
             fluid={fluid}
             compact
             badge={itemCount}
