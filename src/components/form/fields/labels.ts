@@ -33,6 +33,16 @@ export interface IFieldLabels {
   /** The hover of an uploaded file, to replace it: `extensions` are the file types it takes ("JSON or YAML"). */
   uploadDifferentFile: (extensions: string) => string;
   clickOrDropFiles: string;
+  /** The text-only upload box (`file-as-string`): click or drop prompt, size hint, path box and refusals. */
+  clickOrDropTextFile: string;
+  textFileKind: string;
+  maxFileSizeHint: (maxSize: string) => string;
+  filePathOrAddressPlaceholder: string;
+  secretFilePathOrAddressPlaceholder: string;
+  replaceFile: string;
+  fileAsStringNotText: (name: string) => string;
+  fileAsStringEmpty: (name: string) => string;
+  fileAsStringTooLarge: (name: string, maxSize: string) => string;
   /** A list's controls. */
   edit: string;
   remove: string;
@@ -124,6 +134,15 @@ export const DEFAULT_FIELD_LABELS: IFieldLabels = {
   uploadedFile: 'Uploaded file',
   uploadDifferentFile: (extensions) => `Upload a different ${extensions} file`,
   clickOrDropFiles: 'Click or drop files here to upload',
+  clickOrDropTextFile: 'Click or drop a text file here',
+  textFileKind: 'text',
+  maxFileSizeHint: (maxSize) => `Text files up to ${maxSize}`,
+  filePathOrAddressPlaceholder: 'Or enter a file path or address',
+  secretFilePathOrAddressPlaceholder: 'Enter a path or upload a file',
+  replaceFile: 'Upload a different file',
+  fileAsStringNotText: (name) => `"${name}" is not a text file. Choose a plain text file.`,
+  fileAsStringEmpty: (name) => `"${name}" is empty. Choose a file with content.`,
+  fileAsStringTooLarge: (name, maxSize) => `"${name}" is too large. Choose a file of ${maxSize} or less.`,
   edit: 'Edit',
   remove: 'Remove',
   removeAllValues: 'Remove all the values',

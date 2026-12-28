@@ -148,6 +148,7 @@ const COMPACT_COMPLEX_TYPES = new Set([
   'array-auto',
   'file',
   'file-string',
+  'file-as-string',
   'richtext',
   'long-string',
   'any',
