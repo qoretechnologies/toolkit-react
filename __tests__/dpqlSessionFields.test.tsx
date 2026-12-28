@@ -25,6 +25,7 @@ vi.mock('../src/components/smartEditor/useLspSession', () => ({
 }));
 
 import { useDpqlSession } from '../src/components/dpqlEditor/useDpqlSession';
+import { TemplateCatalogueProvider } from '../src/helpers/templateCatalogueContext';
 
 const FIELDS: Record<string, { type: string | string[]; desc?: string }> = { qty: { type: 'int' }, pos: { type: ['int', 'string'] }, day: { type: 'date', desc: 'Liefertermin' } };
 
@@ -64,5 +65,56 @@ describe('a DPQL document given its fields', () => {
     requests.length = 0;
     renderHook(() => useDpqlSession({ fields: {} }));
     expect(requests.length).toBe(0);
+  });
+});
+
+describe('a DPQL document in an action', () => {
+  const RECORD = { provider: '@crm/find-contacts', recordType: 'record' };
+  const setContext = () => requests.filter((r) => r.method === 'dpql/setContext').map((r) => r.params);
+  const inAction = ({ children }: { children?: React.ReactNode }) => (
+    <TemplateCatalogueProvider app='Crm' action='find-contacts-list'>
+      {children}
+    </TemplateCatalogueProvider>
+  );
+
+  beforeEach(() => {
+    requests.length = 0;
+    openedWith = undefined;
+  });
+
+  it('names the action when it opens and when it is bound, and again when the action changes', async () => {
+    const { rerender } = renderHook(
+      ({ action }) => useDpqlSession({ ...RECORD, app: 'Crm', action, actionCode: 4 }),
+      { initialProps: { action: 'find-contacts' } }
+    );
+    expect(openedWith).toMatchObject({ app: 'Crm', action: 'find-contacts', action_code: 4 });
+    await waitFor(() => expect(setContext()).toHaveLength(1));
+    expect(setContext()[0]).toMatchObject({ app: 'Crm', action: 'find-contacts', action_code: 4 });
+    rerender({ action: 'find-contacts-list' });
+    await waitFor(() => expect(setContext()).toHaveLength(2));
+    expect(setContext()[1].action).toBe('find-contacts-list');
+  });
+
+  it('takes the names from its host, and its own before them', async () => {
+    renderHook(() => useDpqlSession(RECORD), { wrapper: inAction });
+    expect(openedWith).toMatchObject({ app: 'Crm', action: 'find-contacts-list' });
+    await waitFor(() => expect(setContext()).toHaveLength(1));
+    expect(setContext()[0]).toMatchObject({ app: 'Crm', action: 'find-contacts-list' });
+    renderHook(() => useDpqlSession({ ...RECORD, app: 'Shop', action: 'find-orders' }), { wrapper: inAction });
+    expect(openedWith).toMatchObject({ app: 'Shop', action: 'find-orders' });
+  });
+
+  it('sends neither name without both, nor for a text with no record of its own', async () => {
+    for (const names of [{}, { app: 'Crm' }, { action: 'find-contacts' }]) {
+      requests.length = 0;
+      renderHook(() => useDpqlSession({ ...RECORD, ...names }));
+      await waitFor(() => expect(setContext()).toHaveLength(1));
+      for (const sent of [setContext()[0], openedWith]) {
+        expect('app' in sent).toBe(false);
+        expect('action' in sent).toBe(false);
+      }
+    }
+    renderHook(() => useDpqlSession({ initialText: '1 + 1' }), { wrapper: inAction });
+    expect(openedWith).toBeUndefined();
   });
 });

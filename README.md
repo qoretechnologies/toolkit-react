@@ -68,6 +68,7 @@ Props in brief:
 | `recordType` | `string` | `'record'` (default), `'create'`, or `'update'` |
 | `options` | `Record<string, any>` | Extra `dpql/setContext` options |
 | `actionCode` | `number` | FSM action code (`DPAT_FIND` / `DPAT_UPDATE` / `DPAT_DELETE`) — derives search-context semantics |
+| `app`, `action` | `string` | The registered names of the action the text configures, sent together so the server reads its semantics from the action's registration; inside a `TemplateCatalogueProvider` with `app` and `action`, that action's |
 | `fsmContext` | `TDpqlFsmContext` | Binds FSM context via `dpql/setFsmContext` — enables `$data:` state-field completions |
 | `height` | `string` | CSS height of the editable area (default `'200px'`) |
 | `readOnly` | `boolean` | |
