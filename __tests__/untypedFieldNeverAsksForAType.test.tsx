@@ -144,7 +144,7 @@ describe('the untyped editor on its own', () => {
     );
   });
 
-  it('stores what is typed as untyped, the way template mode does', async () => {
+  it('stores what is typed as text (string), never guessing or leaving it untyped', async () => {
     const onChange = vi.fn();
     const { container } = render(
       wrap(<AutoFormField name='value' defaultType={'auto' as never} value={undefined} onChange={onChange} />)
@@ -158,7 +158,7 @@ describe('the untyped editor on its own', () => {
     fireEvent.change(editor, { target: { value: '42' } });
 
     await waitFor(() => expect(onChange).toHaveBeenCalled());
-    expect(onChange.mock.calls.at(-1)?.slice(0, 3)).toEqual(['value', '42', 'auto']);
+    expect(onChange.mock.calls.at(-1)?.slice(0, 3)).toEqual(['value', '42', 'string']);
   });
 
   it('keeps the editor of a type the field already holds', async () => {

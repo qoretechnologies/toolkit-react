@@ -15,6 +15,7 @@ import jsyaml from 'js-yaml';
 import { useEffect, useState } from 'react';
 
 import { StoryMeta } from '../../../../types';
+import { PHONE_VIEWPORT } from '../../../../stories/tracking';
 import { buildTemplates } from '../../../../helpers/templates';
 import { defaultQorusTypes } from '../../../../hooks/useQorusTypes';
 import { FormEngine } from '../../engine/FormEngine';
@@ -144,14 +145,14 @@ const expectOffered = async (popover: HTMLElement, labels: string[]) => {
 
 // --- reqraft behavioral stories (kept from the field-migration batch) -------
 
-/** Untyped, no value — the field opens on an editor to type into, never on a type question. */
+/** Untyped, no value — the field opens on a multiline text editor showing Text, never on a blocking type prompt. */
 export const Empty: Story = {
   args: {},
   parameters: {
     docs: {
       description: {
         story:
-          'Renders AutoFormField with no value or defaultType. The field opens on a text editor to type into; it does not show a type picker or ask for a data type.',
+          'Renders AutoFormField with no value or defaultType. The field opens on a multiline text editor with its type selector reading Text; it never blocks typing with a data-type prompt.',
       },
     },
   },
@@ -569,13 +570,14 @@ const expectRemoveBesideAdd = async (root: HTMLElement) => {
 
 export const Hash: Story = {
   args: {
+    defaultType: 'hash',
     value: jsyaml.dump({ key: 'value' }),
   },
   parameters: {
     docs: {
       description: {
         story:
-          'Renders AutoFormField with a YAML-serialized hash value — the type is inferred as hash and the object editor is shown holding the parsed data. Its Remove sits beside "Add new item", on one line, and its tooltip, shown here, says it removes all the values.',
+          'Renders AutoFormField for a hash holding a YAML-serialized object — the object editor is shown holding the parsed data. Its Remove sits beside "Add new item", on one line, and its tooltip, shown here, says it removes all the values.',
       },
     },
   },
@@ -1063,4 +1065,229 @@ export const DpqlFieldOffersItsTemplates: Story = {
     await waitFor(() => expect(pickerLabels()).toContain('Interface Name'));
     expect(pickerLabels()).toContain('Current Timestamp');
   },
+};
+
+// --- Open-type fields: no guessing, multiline text, explicit list/number ----
+
+const OpenFieldReadForm = () => {
+  const [val, setVal] = useState<any>({
+    message: { type: 'string', value: '[a, b]' },
+    code: { type: 'string', value: '0123' },
+  });
+  return (
+    <FormEngine
+      compact
+      expandMode='multi'
+      initialExpandedOptions={['message', 'code']}
+      name='openFieldReadDemo'
+      options={{
+        message: {
+          type: 'all' as any,
+          ui_type: 'all' as any,
+          display_name: 'Message',
+          short_desc: 'Accepts text or another type; new text is read as Text.',
+          preselected: true,
+        },
+        code: {
+          type: 'auto',
+          ui_type: 'auto',
+          display_name: 'Reference Code',
+          short_desc: 'Leading zeros stay text unless Whole number is chosen.',
+          preselected: true,
+        },
+      }}
+      value={val}
+      onChange={(_n, v) => setVal(v)}
+    />
+  );
+};
+
+export const OpenFieldShowsHowItIsRead: Story = {
+  render: () => <OpenFieldReadForm />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Two open-type fields holding "[a, b]" and "0123": each field shows "Text" in its type selector so the person sees how the input is read, and neither value is guessed as a list or a number.',
+      },
+    },
+  },
+  async play({ canvasElement }) {
+    const pickers = await waitFor(
+      () => {
+        const els = canvasElement.querySelectorAll('.open-field-type-picker');
+        expect(els.length).toBe(2);
+        return els;
+      },
+      { timeout: 10000 }
+    );
+    expect(pickers[0].textContent).toContain('Text');
+    expect(pickers[1].textContent).toContain('Text');
+    await expect(within(canvasElement).findByDisplayValue('[a, b]')).resolves.toBeTruthy();
+    await expect(within(canvasElement).findByDisplayValue('0123')).resolves.toBeTruthy();
+  },
+};
+
+export const OpenFieldShowsHowItIsReadOnAPhone: Story = {
+  render: () => <OpenFieldReadForm />,
+  parameters: {
+    qlip: { viewport: PHONE_VIEWPORT },
+    docs: {
+      description: {
+        story:
+          'The same open-type fields on a 390px phone screen: the type selector showing "Text" stacks cleanly above each value editor.',
+      },
+    },
+  },
+  play: OpenFieldShowsHowItIsRead.play,
+};
+
+const MULTILINE_MESSAGE = [
+  'Sort this: $data:{ev.multi}',
+  '- Check each incoming order line',
+  '- Keep leading zeros like 0123 intact',
+  '# Notes for the summary',
+  'Return one concise paragraph per item.',
+].join('\n');
+
+const OpenFieldMultilineForm = () => {
+  const [val, setVal] = useState<any>({
+    content: { type: 'all', value: MULTILINE_MESSAGE },
+  });
+  return (
+    <FormEngine
+      compact
+      initialExpandedOptions={['content']}
+      name='openFieldMultilineDemo'
+      options={{
+        content: {
+          type: 'all' as any,
+          ui_type: 'all' as any,
+          display_name: 'Message Content',
+          short_desc: 'Long prompt with several lines.',
+          preselected: true,
+        },
+      }}
+      value={val}
+      onChange={(_n, v) => setVal(v)}
+    />
+  );
+};
+
+export const OpenFieldMultilineText: Story = {
+  render: () => <OpenFieldMultilineForm />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'An open-type field holding a multi-line message with colons, dashes and headings. The field reads as Text in a multiline editor that preserves every line break.',
+      },
+    },
+  },
+  async play({ canvasElement }) {
+    const textarea = (await waitFor(
+      () => {
+        const el = canvasElement.querySelector('[data-field="content"] textarea');
+        expect(el).toBeTruthy();
+        return el;
+      },
+      { timeout: 10000 }
+    )) as HTMLTextAreaElement;
+    expect(textarea.value).toBe(MULTILINE_MESSAGE);
+    const picker = canvasElement.querySelector('[data-field="content"] .open-field-type-picker');
+    expect(picker?.textContent).toContain('Text');
+  },
+};
+
+export const OpenFieldMultilineTextOnAPhone: Story = {
+  render: () => <OpenFieldMultilineForm />,
+  parameters: {
+    qlip: { viewport: PHONE_VIEWPORT },
+    docs: {
+      description: {
+        story:
+          'The same multi-line open-type field on a 390px phone screen, preserving all line breaks without horizontal overflow.',
+      },
+    },
+  },
+  play: OpenFieldMultilineText.play,
+};
+
+const OpenFieldExplicitListAndNumberForm = () => {
+  const [val, setVal] = useState<any>({
+    tags: {
+      type: 'list',
+      value: [
+        { type: 'string', value: 'priority' },
+        { type: 'string', value: 'billing' },
+      ],
+    },
+    retries: { type: 'int', value: 42 },
+  });
+  return (
+    <FormEngine
+      compact
+      expandMode='multi'
+      initialExpandedOptions={['tags', 'retries']}
+      name='openFieldTypedDemo'
+      options={{
+        tags: {
+          type: 'auto',
+          ui_type: 'auto',
+          display_name: 'Tags',
+          short_desc: 'Switched to List on purpose via the type selector.',
+          preselected: true,
+        },
+        retries: {
+          type: 'any',
+          ui_type: 'any',
+          display_name: 'Retry Count',
+          short_desc: 'Switched to Whole number on purpose via the type selector.',
+          preselected: true,
+        },
+      }}
+      value={val}
+      onChange={(_n, v) => setVal(v)}
+    />
+  );
+};
+
+export const OpenFieldExplicitListAndNumber: Story = {
+  render: () => <OpenFieldExplicitListAndNumberForm />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Two open-type fields where the person intentionally picked List for one and Whole number for the other using the type selector: each shows its chosen type and renders the matching editor.',
+      },
+    },
+  },
+  async play({ canvasElement }) {
+    await waitFor(
+      () => {
+        const listPicker = canvasElement.querySelector('[data-field="tags"] .open-field-type-picker');
+        const numPicker = canvasElement.querySelector(
+          '[data-field="retries"] .open-field-type-picker'
+        );
+        expect(listPicker?.textContent).toContain('List');
+        expect(numPicker?.textContent).toContain('Whole number');
+      },
+      { timeout: 10000 }
+    );
+    await expect(within(canvasElement).findByDisplayValue('42')).resolves.toBeTruthy();
+  },
+};
+
+export const OpenFieldExplicitListAndNumberOnAPhone: Story = {
+  render: () => <OpenFieldExplicitListAndNumberForm />,
+  parameters: {
+    qlip: { viewport: PHONE_VIEWPORT },
+    docs: {
+      description: {
+        story:
+          'The same open-type fields chosen as List and Whole number on a 390px phone screen.',
+      },
+    },
+  },
+  play: OpenFieldExplicitListAndNumber.play,
 };

@@ -468,8 +468,9 @@ describe('auto', () => {
     expect(validateField('auto', '')).toBe(false);
   });
 
-  it('rejects invalid YAML', () => {
-    expect(validateField('auto', '{')).toBe(false);
+  it('accepts arbitrary non-empty text without parsing it as YAML', () => {
+    expect(validateField('auto', '{')).toBe(true);
+    expect(validateField('auto', '[urgent] hello')).toBe(true);
   });
 
   // An `auto` field's value is usually already the structure it describes --
@@ -492,11 +493,10 @@ describe('auto', () => {
     expect(validateField('auto', { order: { items: [{ sku: 'a' }] } })).toBe(true);
   });
 
-  it('still reads a YAML string as YAML', () => {
-    // The string path is the one that has YAML in it, and it is unchanged.
+  it('accepts YAML-like strings as plain text without guessing', () => {
     expect(validateField('auto', 'key: value')).toBe(true);
     expect(validateField('auto', '[1, 2]')).toBe(true);
-    expect(validateField('auto', '{')).toBe(false);
+    expect(validateField('auto', '{')).toBe(true);
   });
 
   it('accepts a number and a boolean without stringifying them', () => {

@@ -86,6 +86,7 @@ import {
 } from '../../../helpers/options';
 import {
   IValidationResult,
+  getTypeFromValue,
   hasAllDependenciesFullfilled,
   parseDependency,
   validateField,
@@ -99,6 +100,7 @@ import { isQueryCancelled } from '../../../utils/fetch';
 import { queryUnlessCancelled } from '../../../utils/queryUnlessCancelled';
 import { Description } from '../../Description';
 import { FocusedEditing } from '../../FocusedEditing';
+import { editorTypeOf, getImmediateValueTypes } from '../fields/auto/AutoFormField';
 import { SelectFormField } from '../fields/select/Select';
 import { FieldMessageDetails } from './FieldMessageDetails';
 import { FieldMessageOffers, IFieldMessageOffer } from './FieldMessageOffers';
@@ -4197,6 +4199,32 @@ const FormEngineImpl = ({
         schemaUiType ||
         (optionSchema?.type as TQorusType) ||
         'any';
+      const isOpenOption = offersTypeChoices(optionSchema, anyLikeUiTypes);
+      /* A non-string value stored under an open type (`any`, `auto`, `all`) opens in
+         the editor for its runtime JS type (hash, list, int, bool, ...) without
+         rewriting its stored envelope unless the author edits it. Strings always stay
+         text — never guessed as YAML. */
+      const editorResolvedType: TQorusType =
+        isUntypedOptionType(resolvedType) &&
+        !optionHoldsExpression(other) &&
+        expressionAwareValue !== undefined &&
+        expressionAwareValue !== null &&
+        typeof expressionAwareValue !== 'string' ?
+          (getTypeFromValue(expressionAwareValue) as TQorusType)
+        : resolvedType;
+      const optionFieldDisabled =
+        options?.[optionName]?.disabled ||
+        (options?.[optionName] as { readonly?: boolean } | undefined)?.readonly ||
+        readOnly ||
+        !hasAllDependenciesFullfilled(
+          options?.[optionName]?.depends_on,
+          availableOptions,
+          options || {}
+        );
+      const showOpenTypePicker =
+        isOpenOption && !optionHoldsExpression(other) && !size(optionSchema?.allowed_values);
+      const openPickerValue =
+        isUntypedOptionType(editorResolvedType) ? 'string' : editorTypeOf(editorResolvedType);
       const effectiveForceDropdown =
         forceDropdown ??
         (templateFieldProps as { forceDropdown?: boolean } | undefined)?.forceDropdown;
@@ -4307,8 +4335,28 @@ const FormEngineImpl = ({
               <ReqoreVerticalSpacer height={5} />
             </>
           : null}
+          {showOpenTypePicker ?
+            <div style={{ marginBottom: 6 }}>
+              <SelectFormField
+                className='open-field-type-picker'
+                fixed
+                flat
+                minimal
+                hideItemCount
+                size={editorSize || rest.size}
+                disabled={optionFieldDisabled}
+                items={getImmediateValueTypes()}
+                value={openPickerValue}
+                onChange={(nextType) =>
+                  handleValueChange(optionName, undefined, nextType as TQorusType)
+                }
+              />
+            </div>
+          : null}
           <TemplateField
             valueLabelSchema={formatValue ? optionSchema : undefined}
+            hideTypePicker={showOpenTypePicker}
+            multilineText={isOpenOption}
             fluid
             {...(options?.[optionName] as any)}
             // resolve the field's `inherit_props` against
@@ -4383,7 +4431,7 @@ const FormEngineImpl = ({
             // fixed catalogue and never exposes free-form entry.
             allowCustomValues={
               isFixedCompactAllowedValueOption(optionSchema) ||
-              (options?.[optionName]?.supports_custom_values !== false && resolvedType !== 'any')
+              options?.[optionName]?.supports_custom_values !== false
             }
             // A field may declare a template list OF ITS OWN, and when it does
             // that list is the one to offer. The engine-wide `stringTemplates`
@@ -4408,11 +4456,11 @@ const FormEngineImpl = ({
               // The RENDERER type picks the editor — the storage type lives on
               // the value envelope. Passing storage here rendered a `richtext`
               // field as a plain string input.
-              resolvedType,
+              editorResolvedType,
               options?.[optionName]?.allowed_values,
               other.op
             )}
-            ui_type={resolvedType}
+            ui_type={editorResolvedType}
             name={optionName}
             uniqueName={`${uniqueName ? `${uniqueName}.` : `${name ? `${name}.` : ''}`}${optionName}`}
             onChange={
@@ -4441,20 +4489,7 @@ const FormEngineImpl = ({
             templateTooltip={
               (options?.[optionName] as IOptionsSchemaArg | undefined)?.template_tooltip
             }
-            disabled={
-              options?.[optionName]?.disabled ||
-              // a system-owned field states that as `readonly`; only the older
-              // compat projection also sent `disabled`, so honouring only
-              // `disabled` rendered an editable control for a value the user
-              // cannot change (see CompactRow's `fieldReadonly`)
-              (options?.[optionName] as { readonly?: boolean } | undefined)?.readonly ||
-              readOnly ||
-              !hasAllDependenciesFullfilled(
-                options?.[optionName]?.depends_on,
-                availableOptions,
-                options || {}
-              )
-            }
+            disabled={optionFieldDisabled}
             readOnly={readOnly}
             size={editorSize || rest.size}
             menuItems={

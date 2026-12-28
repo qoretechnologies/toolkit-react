@@ -1,0 +1,431 @@
+// Copyright 2026 Qore Technologies, s.r.o.
+// An open-type field (`any`, `auto`, `all`) never guesses a type from text.
+//
+// - A value stored before the edit keeps its stored type until the person changes it.
+// - A new value typed into an open field is stored as text (`string`), preserving line breaks,
+//   even when it looks like YAML (`[a, b]`, `0123`, `Key: value`, `# Title`, `[urgent] ...`).
+// - The field shows how it is read and lets the person switch to a list, number or key/value hash
+//   on purpose.
+// - A list whose elements are open-typed (`element_type: 'any'`) keeps each element's concrete
+//   type (such as `hash` for a chat message) when edited, instead of overwriting it with `any`.
+import { ReqoreUIProvider } from '@qoretechnologies/reqore';
+import { fireEvent, render, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { FormEngine } from '../src/components/form/engine/FormEngine';
+import {
+  AutoFormField,
+  resolveAutoFieldTypes,
+} from '../src/components/form/fields/auto/AutoFormField';
+import { FetchContext } from '../src/contexts/FetchContext';
+import { isUntypedOptionType } from '../src/helpers/optionUiTypes';
+import { validateField, validateFieldWithResult } from '../src/helpers/validations';
+import { emptyFetchContext } from './support/fetchContext';
+
+const OPEN_TYPES = ['any', 'auto', 'all'] as const;
+
+/** Plain texts that look like YAML or numbers, yet must stay exact text in an open field. */
+const TRICKY_TEXTS = [
+  'yes',
+  'A plain sentence.',
+  '$data:{ev.multi}',
+  'Sort this: $data:{ev.multi}',
+  'First line\nSecond line\n\nFourth line',
+  '- first $data:{ev.multi}',
+  '[a, b]',
+  '# Title',
+  'keep this # not a comment',
+  '0123',
+  '[urgent] please review',
+  '{name} is waiting',
+  '"Hi" said the caller',
+  '* bullet item',
+  '@team please review',
+];
+
+const wrap = (node: React.ReactNode) => (
+  <ReqoreUIProvider>
+    <FetchContext.Provider value={emptyFetchContext()}>{node}</FetchContext.Provider>
+  </ReqoreUIProvider>
+);
+
+describe('open-type vocabulary and validation never guess from text', () => {
+  it('recognises any, auto and all as untyped option types', () => {
+    for (const type of OPEN_TYPES) {
+      expect(isUntypedOptionType(type)).toBe(true);
+    }
+  });
+
+  it.each(OPEN_TYPES)('validates every plain text in a %s field without YAML parsing', (openType) => {
+    for (const text of TRICKY_TEXTS) {
+      const result = validateFieldWithResult(openType, text);
+      expect(result.isValid, `${openType} should accept ${JSON.stringify(text)}`).toBe(true);
+    }
+  });
+
+  it.each(OPEN_TYPES)(
+    'resolves every stored text in a %s field as string without guessing list, int, hash or date',
+    (openType) => {
+      for (const text of TRICKY_TEXTS) {
+        expect(
+          resolveAutoFieldTypes(openType, undefined, text),
+          `${openType} with ${JSON.stringify(text)}`
+        ).toEqual({
+          type: openType,
+          internalType: 'string',
+        });
+      }
+    }
+  );
+
+  it.each(OPEN_TYPES)(
+    'keeps real non-string JS values on their own runtime type in a %s field',
+    (openType) => {
+      expect(resolveAutoFieldTypes(openType, undefined, 0)).toEqual({
+        type: openType,
+        internalType: 'int',
+      });
+      expect(resolveAutoFieldTypes(openType, undefined, false)).toEqual({
+        type: openType,
+        internalType: 'bool',
+      });
+      expect(resolveAutoFieldTypes(openType, undefined, 42)).toEqual({
+        type: openType,
+        internalType: 'int',
+      });
+      expect(resolveAutoFieldTypes(openType, undefined, ['a', 'b'])).toEqual({
+        type: openType,
+        internalType: 'list',
+      });
+      expect(resolveAutoFieldTypes(openType, undefined, { role: 'user', content: 'Hi' })).toEqual({
+        type: openType,
+        internalType: 'hash',
+      });
+    }
+  );
+});
+
+describe('AutoFormField open-type editing', () => {
+  it.each(OPEN_TYPES)(
+    'shows how an empty %s field is read (Text) and stores new text as string with line breaks intact',
+    async (openType) => {
+      const onChange = vi.fn();
+      const { container } = render(
+        wrap(
+          <AutoFormField
+            name='content'
+            defaultType={openType}
+            value={undefined}
+            debounceMs={0}
+            onChange={onChange}
+          />
+        )
+      );
+
+      // The field shows how it is read right away (Text) via its existing type selector.
+      await waitFor(() => {
+        const pickerTrigger = container.querySelector('.auto-field-group [aria-haspopup]');
+        expect(pickerTrigger).toBeTruthy();
+        expect(pickerTrigger?.textContent).toContain('Text');
+      });
+
+      const textarea = container.querySelector('textarea') as HTMLTextAreaElement;
+      expect(textarea).toBeTruthy();
+      // Enter is allowed (multiline editor, not flattened to one line).
+      expect(fireEvent.keyDown(textarea, { key: 'Enter' })).toBe(true);
+
+      // Typing a multiline YAML-like string preserves line breaks and stores it as string.
+      const multiline = 'Sort this: $data:{ev.multi}\nLine 2\n[a, b]\n0123';
+      fireEvent.change(textarea, { target: { value: multiline } });
+
+      await waitFor(() => expect(onChange).toHaveBeenCalled());
+      expect(onChange.mock.calls.at(-1)).toEqual(['content', multiline, 'string', false]);
+    }
+  );
+
+  it('stores every tricky text as exact string in an open AutoFormField', async () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      wrap(
+        <AutoFormField
+          name='content'
+          defaultType='all'
+          value={undefined}
+          debounceMs={0}
+          onChange={onChange}
+        />
+      )
+    );
+
+    const textarea = (await waitFor(() => {
+      const el = container.querySelector('textarea');
+      expect(el).toBeTruthy();
+      return el;
+    })) as HTMLTextAreaElement;
+
+    for (const text of TRICKY_TEXTS) {
+      fireEvent.change(textarea, { target: { value: text } });
+      await waitFor(() =>
+        expect(onChange).toHaveBeenLastCalledWith('content', text, 'string', false)
+      );
+    }
+  });
+
+  it('does not emit onChange when opening a value already stored as any or all', async () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      wrap(
+        <AutoFormField
+          name='content'
+          defaultType='all'
+          value='[a, b]'
+          debounceMs={0}
+          onChange={onChange}
+        />
+      )
+    );
+
+    const textarea = (await waitFor(() => {
+      const el = container.querySelector('textarea');
+      expect(el).toBeTruthy();
+      return el;
+    })) as HTMLTextAreaElement;
+    expect(textarea.value).toBe('[a, b]');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('emits the chosen concrete type when switching an open field to Whole number on purpose', async () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      wrap(
+        <AutoFormField
+          name='amount'
+          defaultType='auto'
+          defaultInternalType='int'
+          value={undefined}
+          onChange={onChange}
+        />
+      )
+    );
+
+    const input = (await waitFor(() => {
+      const el = container.querySelector('input');
+      expect(el).toBeTruthy();
+      return el;
+    })) as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: '42' } });
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(onChange.mock.calls.at(-1)?.slice(0, 3)).toEqual(['amount', 42, 'int']);
+  });
+});
+
+describe('FormEngine open-type fields', () => {
+  it('keeps a value stored as all untouched until edited, preserves line breaks, and saves edits as string', async () => {
+    const onChange = vi.fn();
+    const initial = {
+      content: { type: 'all', value: 'Sort this: $data:{ev.multi}\nLine 2' },
+    };
+    const { container } = render(
+      wrap(
+        <FormEngine
+          compact
+          name='chat'
+          options={{
+            content: {
+              type: 'all' as never,
+              ui_type: 'all' as never,
+              display_name: 'Content',
+              required: true,
+              preselected: true,
+            },
+          }}
+          value={initial as never}
+          onChange={onChange}
+        />
+      )
+    );
+
+    // Open the row for editing.
+    const row = await waitFor(() => {
+      const el = container.querySelector('[data-field="content"]');
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    fireEvent.click(row);
+
+    const textarea = (await waitFor(() => {
+      const el = container.querySelector('[data-field="content"] textarea');
+      expect(el).toBeTruthy();
+      return el;
+    })) as HTMLTextAreaElement;
+
+    // Opening does not rewrite the stored `all` type or flatten the value.
+    expect(textarea.value).toBe('Sort this: $data:{ev.multi}\nLine 2');
+    expect(onChange).not.toHaveBeenCalled();
+
+    // The open field shows how it is read (Text).
+    const picker = container.querySelector('[data-field="content"] [aria-haspopup]');
+    expect(picker?.textContent).toContain('Text');
+
+    // Editing preserves line breaks and stores the value as `string`.
+    fireEvent.change(textarea, {
+      target: { value: 'Sort this: $data:{ev.multi}\nLine 2~' },
+    });
+
+    await waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 3000 });
+    const latest = onChange.mock.calls.at(-1)?.[1];
+    expect(latest?.content).toMatchObject({
+      type: 'string',
+      value: 'Sort this: $data:{ev.multi}\nLine 2~',
+    });
+  });
+
+  it('keeps multiline editing for a stored string in an open-type option', async () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      wrap(
+        <FormEngine
+          compact
+          name='analyze'
+          options={{
+            data: {
+              type: 'any' as never,
+              ui_type: 'any' as never,
+              display_name: 'Data',
+              required: true,
+              preselected: true,
+            },
+          }}
+          value={{ data: { type: 'string', value: 'First line\nSecond line' } } as never}
+          onChange={onChange}
+        />
+      )
+    );
+
+    const row = await waitFor(() => {
+      const el = container.querySelector('[data-field="data"]');
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    fireEvent.click(row);
+
+    const textarea = (await waitFor(() => {
+      const el = container.querySelector('[data-field="data"] textarea');
+      expect(el).toBeTruthy();
+      return el;
+    })) as HTMLTextAreaElement;
+
+    expect(fireEvent.keyDown(textarea, { key: 'Enter' })).toBe(true);
+    fireEvent.change(textarea, { target: { value: 'First line\nSecond line~' } });
+
+    await waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 3000 });
+    expect(onChange.mock.calls.at(-1)?.[1]?.data).toMatchObject({
+      type: 'string',
+      value: 'First line\nSecond line~',
+    });
+  });
+
+  it('preserves hash element type and multiline content when editing a chat message in an open list', async () => {
+    const onChange = vi.fn();
+    const initialMessages = [
+      {
+        type: 'hash',
+        value: {
+          role: { type: 'string', value: 'user' },
+          content: { type: 'string', value: 'Sort this: $data:{ev.multi}\nLine 2' },
+        },
+      },
+    ];
+
+    const { container } = render(
+      wrap(
+        <AutoFormField
+          name='messages'
+          defaultType='list'
+          element_type='any'
+          value={initialMessages}
+          debounceMs={0}
+          onChange={onChange}
+        />
+      )
+    );
+
+    // The message row opens its hash entries; find the content row and edit it.
+    const valueRows = await waitFor(() => {
+      const rows = container.querySelectorAll('[data-field="value"]');
+      expect(rows.length).toBeGreaterThanOrEqual(2);
+      return rows;
+    });
+
+    // Click the second row's value (`content`) to expand its compact row.
+    fireEvent.click(valueRows[1]);
+
+    const contentEditor = (await waitFor(() => {
+      const el = container.querySelector('[data-field="value"] textarea');
+      expect(el).toBeTruthy();
+      return el;
+    })) as HTMLTextAreaElement;
+
+    expect(contentEditor.value).toBe('Sort this: $data:{ev.multi}\nLine 2');
+    fireEvent.change(contentEditor, {
+      target: { value: 'Sort this: $data:{ev.multi}\nLine 2~' },
+    });
+
+    await waitFor(() => expect(onChange).toHaveBeenCalled(), { timeout: 3000 });
+    const [, emittedMessages, emittedType] = onChange.mock.calls.at(-1)!;
+    expect(emittedType).toBe('list');
+    expect(emittedMessages).toEqual([
+      {
+        type: 'hash',
+        value: {
+          role: { type: 'string', value: 'user' },
+          content: { type: 'string', value: 'Sort this: $data:{ev.multi}\nLine 2~' },
+        },
+      },
+    ]);
+  });
+
+  it('opens a non-string value stored under any in its runtime editor without rewriting it', async () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      wrap(
+        <FormEngine
+          compact
+          name='stored-any-object'
+          options={{
+            payload: {
+              type: 'any' as never,
+              ui_type: 'any' as never,
+              display_name: 'Payload',
+              preselected: true,
+            },
+          }}
+          value={{ payload: { type: 'any', value: { role: 'user', content: 'Hi' } } } as never}
+          onChange={onChange}
+        />
+      )
+    );
+
+    const row = await waitFor(() => {
+      const el = container.querySelector('[data-field="payload"]');
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    fireEvent.click(row);
+
+    await waitFor(() => {
+      const picker = container.querySelector('[data-field="payload"] .open-field-type-picker');
+      expect(picker?.textContent).toContain('Key/value {}');
+    });
+    expect(container.querySelector('[data-field="payload"] .reqraft-object-field')).toBeTruthy();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('validates stored all values the same as any and auto', () => {
+    expect(validateField('all', 'hello')).toBe(true);
+    expect(validateField('all', '[urgent] check this')).toBe(true);
+    expect(validateField('all', '# Heading')).toBe(true);
+    expect(validateField('all', '')).toBe(false);
+    expect(validateField('all', null)).toBe(true);
+  });
+});

@@ -1276,62 +1276,23 @@ export const _validateField = (
       return validResult();
     }
     case 'auto':
-    case 'any': {
-      // Only a STRING has YAML in it. An `auto` field's value is usually
-      // already the structure it describes -- a hash the form's hash editor
-      // wrote, a list from a list editor -- and `jsyaml.load()` stringifies
-      // whatever it is handed first: an object becomes `"[object Object]"`,
-      // which YAML then reads as the flow sequence `["object Object"]`. So the
-      // auto-detected type came back `list`, the value was validated as a list,
-      // and every hash stored in an `auto` field was reported *"Value must be a
-      // list"* -- an invalid marker on a value that is fine. A list fared no
-      // better: `[1, 2]` stringified to `"1,2"` and detected as a string.
-      //
-      // Every other branch that accepts either shape already parses through
-      // `maybeParseYaml`, which passes a non-string straight through; this one
-      // reached for `jsyaml` directly. It cannot use `maybeParseYaml` as-is
-      // because that reports a YAML error as an absent value, and "not valid
-      // YAML" and "empty" are different answers here.
-      let parsedData: any = value;
-      if (isString(value)) {
-        try {
-          parsedData = jsyaml.load(value);
-        } catch (e) {
-          return invalidResult(words().notYaml);
-        }
-      }
-
-      /* A FALSY value is not an ABSENT one. `null`, `0`, `false` and `""` are
-         all values an author may hold in an `auto`/`any` field — a test
-         assertion expecting a count of zero, a flag that is off, or a blank
-         string — and the truthiness gate that used to stand here refused every
-         one of them as *"Value is empty"*. It surfaced on an assertion's
-         Expected Value holding `null`: opening it reported *"Value for argument
-         1 ("any") is invalid: Value is empty"* on the value the author had
-         deliberately chosen. Only `undefined` is actually empty.
-
-         `null` and `""` are answered here rather than delegated, for two
-         different reasons: `getTypeFromValue(null)` answers `auto`, which would
-         re-enter this very branch, and the `string` validator rejects `""`
-         because that is the rule for a REQUIRED text field — a different
-         question from whether an untyped field may hold a blank string. */
-      if (parsedData === undefined) {
+    case 'any':
+    case 'all': {
+      /* An open-type field never parses text as YAML to guess its type.
+         A stored string — including text containing colons, brackets, hashes,
+         leading zeros or quotes — is valid text as written. Only `undefined`
+         and `""` are empty; an explicit `null` is a value, and non-string
+         values are validated against their actual runtime type. */
+      if (value === undefined || value === '') {
         return invalidResult(words().valueEmpty);
       }
 
-      if (parsedData === null || parsedData === '') {
+      if (value === null || isString(value)) {
         return validResult();
       }
 
-      /* Validate what was PARSED, against the type detected from the same
-         parse. Validating the raw `value` instead made the two disagree
-         whenever parsing changed the shape: typing `1` into an `auto` field
-         parsed to the number 1, detected `int`, and then validated the STRING
-         "1" against it — "Value must be an integer", on a value that is one.
-         The author saw their field go invalid on the first character they
-         typed. */
       return withContext(
-        validateFieldWithResult(getTypeFromValue(parsedData), parsedData),
+        validateFieldWithResult(getTypeFromValue(value), value),
         words().autoTypeInvalid
       );
     }
@@ -2009,7 +1970,7 @@ export const getTypeFromValue = (value: any) => {
       return 'hash';
     case isArray(value):
       return 'list';
-    case new Date(value).toString() !== 'Invalid Date':
+    case isDate(value):
       return 'date';
     case isString(value):
       return 'string';
