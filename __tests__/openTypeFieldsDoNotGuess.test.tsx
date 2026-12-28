@@ -593,4 +593,117 @@ describe('open-type selector presentation and deduplication', () => {
     expect(group).toBeTruthy();
     expect(group.style.gap).toBe('5px');
   });
+
+  it('shows Text (never the host editor name) for an anyLikeUiTypes field with no chosen type, and shows a chosen type', async () => {
+    const HOST_OPEN_EDITOR = 'custom-open-editor';
+    const HostEditor = ({ value }: { value?: unknown }) => (
+      <input data-testid='host-open-editor' value={String(value ?? '')} readOnly />
+    );
+
+    const { container } = render(
+      wrap(
+        <FormEngine
+          name='any-like-ui-types-test'
+          anyLikeUiTypes={[HOST_OPEN_EDITOR]}
+          componentOverrides={{ [HOST_OPEN_EDITOR]: HostEditor }}
+          options={{
+            empty_host_field: {
+              type: 'auto',
+              ui_type: HOST_OPEN_EDITOR as never,
+              display_name: 'Empty host open field',
+              required: true,
+            },
+            untyped_host_field: {
+              type: 'auto',
+              ui_type: HOST_OPEN_EDITOR as never,
+              display_name: 'Untyped host open field',
+              required: true,
+            },
+            host_named_stored_field: {
+              type: 'auto',
+              ui_type: HOST_OPEN_EDITOR as never,
+              display_name: 'Host-named stored field',
+              required: true,
+            },
+            chosen_int_field: {
+              type: 'auto',
+              ui_type: HOST_OPEN_EDITOR as never,
+              display_name: 'Chosen number field',
+              required: true,
+            },
+          }}
+          value={{
+            untyped_host_field: { type: 'auto', value: 'hello' },
+            host_named_stored_field: { type: HOST_OPEN_EDITOR as never, value: 'world' },
+            chosen_int_field: { type: 'int', value: 42 },
+          }}
+          onChange={vi.fn()}
+        />
+      )
+    );
+
+    await waitFor(() => {
+      expect(container.querySelectorAll('.open-field-type-picker')).toHaveLength(4);
+    });
+
+    const pickers = Array.from(container.querySelectorAll('.open-field-type-picker'));
+    const pickerFor = (displayName: string) => {
+      const match = pickers.find((picker) =>
+        picker
+          .closest('.reqore-panel, .options-readfirst-row')
+          ?.textContent?.toLowerCase()
+          .includes(displayName.toLowerCase())
+      );
+      expect(match, `expected picker for "${displayName}"`).toBeTruthy();
+      return match!;
+    };
+
+    // Unset, auto-typed, and host-editor-typed rows all read "Text" — never the host editor name.
+    for (const label of [
+      'Empty host open field',
+      'Untyped host open field',
+      'Host-named stored field',
+    ]) {
+      const picker = pickerFor(label);
+      expect(picker.textContent).toContain('Text');
+      expect(picker.textContent).not.toContain(HOST_OPEN_EDITOR);
+    }
+    // A row with a chosen concrete type displays that concrete type.
+    const chosenPicker = pickerFor('Chosen number field');
+    expect(chosenPicker.textContent).toContain('Whole number');
+    expect(chosenPicker.textContent).not.toContain(HOST_OPEN_EDITOR);
+  });
+
+  it('hides the inline type selector when a host declares its editor in selfTypedUiTypes', async () => {
+    const SELF_TYPED_EDITOR = 'self-typed-host-editor';
+    const SelfTypedEditor = () => <div data-testid='self-typed-editor'>Own type selector</div>;
+
+    const { container } = render(
+      wrap(
+        <FormEngine
+          name='self-typed-ui-types-test'
+          anyLikeUiTypes={[SELF_TYPED_EDITOR]}
+          selfTypedUiTypes={[SELF_TYPED_EDITOR]}
+          componentOverrides={{ [SELF_TYPED_EDITOR]: SelfTypedEditor }}
+          options={{
+            own_typed_field: {
+              type: 'auto',
+              ui_type: SELF_TYPED_EDITOR as never,
+              display_name: 'Host self-typed field',
+              required: true,
+            },
+          }}
+          value={{}}
+          onChange={vi.fn()}
+        />
+      )
+    );
+
+    await waitFor(() => {
+      expect(container.querySelector('[data-testid="self-typed-editor"]')).toBeTruthy();
+    });
+
+    expect(container.querySelector('.open-field-type-picker')).toBeNull();
+    expect(container.querySelector('.template-more')).toBeNull();
+  });
 });

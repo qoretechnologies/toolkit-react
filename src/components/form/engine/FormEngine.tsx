@@ -1544,18 +1544,25 @@ export interface IFormEngineProps extends Omit<IReqoreCollectionProps, 'onChange
    */
   templateAwareUiTypes?: string[];
   /**
-   * Extra `ui_type` names that mean "a value of any type", for the purpose of
-   * offering the per-type choices in the row's menu.
+   * Extra `ui_type` names that mean "a value of any type", so `FormEngine`
+   * treats them as open-type fields and shows the inline type selector (reading
+   * "Text" until a concrete type is chosen, never exposing the host editor name).
    *
-   * A field that pins no concrete type offers "enter a value of type X" for
-   * each type the form knows. That was gated on the schema saying
-   * `ui_type: 'any'` alone, which misses two cases: an option that declares its
-   * untypedness as `type: 'auto'` and carries no `ui_type` at all (the server
-   * spells an assertion's Expected Value exactly that way), and an option whose
-   * `ui_type` is a HOST's own untyped editor. Merged with reqraft's built-ins
-   * (`any`, `auto`), the same way `templateAwareUiTypes` is.
+   * Merged with reqraft's built-ins (`any`, `auto`, `all`), the same way
+   * `templateAwareUiTypes` is. If a host editor already chooses the type itself,
+   * either omit its `ui_type` from `anyLikeUiTypes` or list it in
+   * `selfTypedUiTypes` to suppress the inline selector.
    */
   anyLikeUiTypes?: string[];
+  /**
+   * Host `ui_type` names whose own editor already lets the author choose the
+   * value type.
+   *
+   * When an option matches this list, `FormEngine` hides its inline open-type
+   * selector (and suppresses `AutoFormField`'s picker and the duplicate type
+   * menu) so the field does not render two type controls.
+   */
+  selfTypedUiTypes?: string[];
 
   /**
    * Bag of values forwarded from an outer FormEngine scope, used as a
@@ -1776,6 +1783,7 @@ const FormEngineImpl = ({
   rendererOnlyUiTypes,
   templateAwareUiTypes,
   anyLikeUiTypes,
+  selfTypedUiTypes,
   inheritedFromParent,
   autoFocusFirstRequired,
   expandFirstRequired,
@@ -4225,10 +4233,29 @@ const FormEngineImpl = ({
           availableOptions,
           options || {}
         );
+      const isAnyLikePickerType = (candidate: unknown): boolean =>
+        isUntypedOptionType(candidate) ||
+        (typeof candidate === 'string' && !!anyLikeUiTypes?.includes(candidate));
+      const isSelfTypedUiType =
+        (typeof schemaUiType === 'string' && !!selfTypedUiTypes?.includes(schemaUiType)) ||
+        (typeof resolvedType === 'string' && !!selfTypedUiTypes?.includes(resolvedType));
       const showOpenTypePicker =
-        isOpenOption && !optionHoldsExpression(other) && !size(optionSchema?.allowed_values);
+        isOpenOption &&
+        !isSelfTypedUiType &&
+        !optionHoldsExpression(other) &&
+        !size(optionSchema?.allowed_values);
+      // A field open through `anyLikeUiTypes` keeps its host editor mounted as
+      // `editorResolvedType`, so the selector must check whether a concrete
+      // `storedRowType` was chosen and otherwise fall back to `string` ("Text")
+      // — never letting an internal host `ui_type` name reach the selector.
+      const openPickerCandidate =
+        isAnyLikePickerType(editorResolvedType) &&
+        storedRowType &&
+        !isAnyLikePickerType(storedRowType) ?
+          storedRowType
+        : editorResolvedType;
       const openPickerValue =
-        isUntypedOptionType(editorResolvedType) ? 'string' : editorTypeOf(editorResolvedType);
+        isAnyLikePickerType(openPickerCandidate) ? 'string' : editorTypeOf(openPickerCandidate);
       const effectiveForceDropdown =
         forceDropdown ??
         (templateFieldProps as { forceDropdown?: boolean } | undefined)?.forceDropdown;
@@ -4343,7 +4370,7 @@ const FormEngineImpl = ({
             const templateFieldNode = (
               <TemplateField
                 valueLabelSchema={formatValue ? optionSchema : undefined}
-                hideTypePicker={showOpenTypePicker}
+                hideTypePicker={showOpenTypePicker || isSelfTypedUiType}
                 multilineText={isOpenOption}
                 fluid
                 {...(options?.[optionName] as any)}
@@ -4484,7 +4511,11 @@ const FormEngineImpl = ({
                 // "Set custom value" section from the ⋮ menu (if nothing else sits
                 // in ⋮, TemplateField hides the menu button completely).
                 menuItems={
-                  offersTypeChoices(options?.[optionName], anyLikeUiTypes) && !showOpenTypePicker ?
+                  (
+                    offersTypeChoices(options?.[optionName], anyLikeUiTypes) &&
+                    !showOpenTypePicker &&
+                    !isSelfTypedUiType
+                  ) ?
                     getCustomMenuTemplateItems(optionName)
                   : undefined
                 }
@@ -4588,6 +4619,8 @@ const FormEngineImpl = ({
       handleRemoveOperator,
       getCustomMenuTemplateItems,
       getTypeForOption,
+      anyLikeUiTypes,
+      selfTypedUiTypes,
       inheritedScopes,
       inheritedFromParent,
       revealRequired,
