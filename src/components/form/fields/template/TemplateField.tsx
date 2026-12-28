@@ -2833,6 +2833,25 @@ const TemplateFieldImpl = memo(
       );
     }
 
+    const controls = renderControls();
+    const hasFixedAllowedValues =
+      (size(rest.allowed_values) > 0 && !rest.allowed_values_creatable) ||
+      (size(rest.element_allowed_values) > 0 && !rest.element_allowed_values_creatable);
+    // When standalone AutoFormField renders its own open-type selector row, place
+    // the ⋮ control on that selector row so the input below spans the full width
+    // and both end at the same right edge.
+    const controlsInAutoPickerRow =
+      !!controls &&
+      !isTemplate &&
+      allowCustomValues &&
+      Component === Auto &&
+      !hideTypePicker &&
+      !rest.arg_schema &&
+      !dateTakesTemplates &&
+      !((value === null || value === 'null') && rest.canBeNull) &&
+      !hasFixedAllowedValues &&
+      typeIsAnyLike;
+
     return (
       <ReqoreControlGroup
         fluid={rest.fluid}
@@ -2853,6 +2872,7 @@ const TemplateFieldImpl = memo(
             {...callerComponentProps}
             componentOverrides={componentOverrides}
             {...componentTypeProp}
+            {...(controlsInAutoPickerRow ? { pickerTrailing: controls } : {})}
             aria-label={fieldAriaLabel}
             className={`${className} template-selector`}
             templates={componentTemplates}
@@ -2944,7 +2964,7 @@ const TemplateFieldImpl = memo(
           />
         : null}
 
-        {renderControls()}
+        {controlsInAutoPickerRow ? null : controls}
       </ReqoreControlGroup>
     );
   }

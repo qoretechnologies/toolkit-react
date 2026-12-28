@@ -8,13 +8,15 @@
 //   on purpose.
 // - A list whose elements are open-typed (`element_type: 'any'`) keeps each element's concrete
 //   type (such as `hash` for a chat message) when edited, instead of overwriting it with `any`.
+import { useState } from 'react';
 import { ReqoreUIProvider } from '@qoretechnologies/reqore';
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { FormEngine } from '../src/components/form/engine/FormEngine';
 import {
   AutoFormField,
   getImmediateValueTypeLabel,
+  getImmediateValueTypes,
   resolveAutoFieldTypes,
 } from '../src/components/form/fields/auto/AutoFormField';
 import { FetchContext } from '../src/contexts/FetchContext';
@@ -519,6 +521,20 @@ describe('type-depends-on with list and hash stored as YAML text', () => {
 });
 
 describe('open-type selector presentation and deduplication', () => {
+  it('lists the 9 immediate value types with the common ones first', () => {
+    expect(getImmediateValueTypes().map((t) => [t.name, t.display_name])).toEqual([
+      ['string', 'Text'],
+      ['int', 'Whole number'],
+      ['float', 'Number'],
+      ['bool', 'True or false'],
+      ['date', 'Date'],
+      ['list', 'List'],
+      ['hash', 'Key-value pairs (hash)'],
+      ['rgbcolor', 'Color'],
+      ['binary', 'Binary data'],
+    ]);
+  });
+
   it('resolves readable names for number, richtext, hash, rgbcolor and binary without raw codes', () => {
     expect(getImmediateValueTypeLabel('number')).toBe('Number');
     expect(getImmediateValueTypeLabel('richtext')).toBe('Rich text');
@@ -706,4 +722,85 @@ describe('open-type selector presentation and deduplication', () => {
     expect(container.querySelector('.open-field-type-picker')).toBeNull();
     expect(container.querySelector('.template-more')).toBeNull();
   });
+
+  it.each([false, true])(
+    'updates the selector label after choosing Whole number and choosing Text back on an anyLikeUiTypes field (compact=%s)',
+    async (compact) => {
+      const HOST_OPEN_EDITOR = 'custom-open-editor';
+      const HostEditor = ({ value }: { value?: unknown }) => (
+        <input data-testid='host-open-editor' value={String(value ?? '')} readOnly />
+      );
+      const changes: Record<string, { type?: string; value?: unknown }>[] = [];
+
+      const StatefulHostForm = () => {
+        const [val, setVal] = useState<Record<string, { type?: string; value?: unknown }>>({});
+        return (
+          <FormEngine
+            compact={compact}
+            expandRequiredFields={compact}
+            name='any-like-choice-test'
+            anyLikeUiTypes={[HOST_OPEN_EDITOR]}
+            componentOverrides={{ [HOST_OPEN_EDITOR]: HostEditor }}
+            options={{
+              expected: {
+                type: 'auto',
+                ui_type: HOST_OPEN_EDITOR as never,
+                display_name: 'Expected Value',
+                required: true,
+              },
+            }}
+            value={val as never}
+            onChange={(_name, next) => {
+              const nextMap = (next ?? {}) as Record<string, { type?: string; value?: unknown }>;
+              changes.push(nextMap);
+              setVal(nextMap);
+            }}
+          />
+        );
+      };
+
+      const { container } = render(wrap(<StatefulHostForm />));
+
+      const picker = (await waitFor(() => {
+        const el = container.querySelector('.open-field-type-picker');
+        expect(el).toBeTruthy();
+        return el!;
+      })) as HTMLElement;
+
+      // Starts on "Text", never showing the host ui_type name.
+      expect(picker.textContent).toContain('Text');
+      expect(picker.textContent).not.toContain(HOST_OPEN_EDITOR);
+
+      const findDropdownOption = (label: string) =>
+        waitFor(() => {
+          const matches = screen
+            .queryAllByText(label)
+            .filter((el) => !el.closest('.open-field-type-picker'));
+          expect(matches.length, `dropdown option "${label}"`).toBeGreaterThan(0);
+          return matches[0];
+        });
+
+      // Choose "Whole number": form records { type: 'int' } and selector shows "Whole number".
+      fireEvent.click(picker);
+      fireEvent.click(await findDropdownOption('Whole number'));
+
+      await waitFor(() => {
+        expect(changes.at(-1)?.expected?.type).toBe('int');
+        const currentPicker = container.querySelector('.open-field-type-picker')!;
+        expect(currentPicker.textContent).toContain('Whole number');
+        expect(currentPicker.textContent).not.toContain(HOST_OPEN_EDITOR);
+      });
+
+      // Choose "Text" back: form records { type: 'string' } and selector returns to "Text".
+      fireEvent.click(container.querySelector('.open-field-type-picker')!);
+      fireEvent.click(await findDropdownOption('Text'));
+
+      await waitFor(() => {
+        expect(changes.at(-1)?.expected?.type).toBe('string');
+        const currentPicker = container.querySelector('.open-field-type-picker')!;
+        expect(currentPicker.textContent).toContain('Text');
+        expect(currentPicker.textContent).not.toContain(HOST_OPEN_EDITOR);
+      });
+    }
+  );
 });

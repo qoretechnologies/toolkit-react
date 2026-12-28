@@ -174,6 +174,8 @@ export interface IAutoFieldProps
   valueLabelSchema?: TQorusFormFieldSchema;
   /** Suppresses AutoFormField's own type picker when a parent (such as FormEngine) renders it. */
   hideTypePicker?: boolean;
+  /** Trailing controls rendered on the same top row as the open-type selector so the field below keeps full width. */
+  pickerTrailing?: React.ReactNode;
   /** Keeps text editing multiline even when the stored value's concrete type is `string` (open-type options). */
   multilineText?: boolean;
 
@@ -210,17 +212,17 @@ export const getImmediateValueTypeLabel = (typeName: string | undefined): string
   return names[normalized] ?? qorusTypeEntry(getQorusTypes(), normalized)?.display_name ?? undefined;
 };
 
-/** The types a value typed into the field can be, in the order the picker lists them. */
+/** The types a value typed into the field can be, common ones first, in the order the picker lists them. */
 const IMMEDIATE_VALUE_TYPES: IQorusType[] = [
+  'string',
+  'int',
+  'float',
   'bool',
   'date',
-  'string',
-  'binary',
-  'float',
   'list',
   'hash',
-  'int',
   'rgbcolor',
+  'binary',
 ];
 
 /** @deprecated Use `getImmediateValueTypes()`; every picker now offers this list. */
@@ -320,6 +322,7 @@ function AutoField<T = any>({
   onSubFormAttentionChange,
   valueLabelSchema,
   hideTypePicker,
+  pickerTrailing,
   multilineText,
   ...rest
 }: IAutoFieldProps & T) {
@@ -1389,21 +1392,50 @@ function AutoField<T = any>({
         style={showPicker ? { ...(rest.style as React.CSSProperties), gap: 5 } : rest.style}
       >
         {showPicker && (
-          <SelectFormField
-            className='open-field-type-picker'
-            fixed
-            minimal={rest.minimal}
-            size={rest.size}
-            items={types as ISelectFormFieldItem[]}
-            /* A count on a fixed list of types says nothing the open list
-               does not; the IDE's picker shows none either. */
-            hideItemCount
-            value={pickerValue}
-            valueLabel={getImmediateValueTypeLabel(pickerValue)}
-            onChange={(value) => {
-              handleTypeChange(name, value as IQorusType);
-            }}
-          />
+          pickerTrailing ?
+            <div
+              className='open-field-picker-row'
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 5,
+                width: '100%',
+                minWidth: 0,
+              }}
+            >
+              <SelectFormField
+                className='open-field-type-picker'
+                fixed
+                minimal={rest.minimal}
+                size={rest.size}
+                items={types as ISelectFormFieldItem[]}
+                /* A count on a fixed list of types says nothing the open list
+                   does not; the IDE's picker shows none either. */
+                hideItemCount
+                value={pickerValue}
+                valueLabel={getImmediateValueTypeLabel(pickerValue)}
+                onChange={(value) => {
+                  handleTypeChange(name, value as IQorusType);
+                }}
+              />
+              {pickerTrailing}
+            </div>
+          : <SelectFormField
+              className='open-field-type-picker'
+              fixed
+              minimal={rest.minimal}
+              size={rest.size}
+              items={types as ISelectFormFieldItem[]}
+              /* A count on a fixed list of types says nothing the open list
+                 does not; the IDE's picker shows none either. */
+              hideItemCount
+              value={pickerValue}
+              valueLabel={getImmediateValueTypeLabel(pickerValue)}
+              onChange={(value) => {
+                handleTypeChange(name, value as IQorusType);
+              }}
+            />
         )}
         {renderField(currentInternalType)}
         {renderAllowedValues(currentInternalType)}

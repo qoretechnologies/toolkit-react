@@ -55,17 +55,17 @@ const waitForText = async (text: string | RegExp) => {
   await waitFor(() => expect(body.queryAllByText(text)[0]).toBeTruthy(), { timeout: 10000 });
 };
 
-/** The readable names of the types an untyped field's picker offers. */
+/** The readable names of the types an untyped field's picker offers, common ones first. */
 const IMMEDIATE_TYPE_NAMES = [
+  'Text',
+  'Whole number',
+  'Number',
   'True or false',
   'Date',
-  'Text',
-  'Binary data',
-  'Number',
   'List',
   'Key-value pairs (hash)',
-  'Whole number',
   'Color',
+  'Binary data',
 ];
 
 /**
@@ -315,7 +315,7 @@ export const NoSoftTypes: Story = {
     docs: {
       description: {
         story:
-          'Renders an untyped AutoFormField holding a text value. The type picker, chosen as Text, offers the 9 base types by readable name (True or false, Date, Text, Binary data, Number, List, Key-value pairs (hash), Whole number, Color) and no soft type, and shows no item count.',
+          'Renders an untyped AutoFormField holding a text value. The type picker, chosen as Text, offers the 9 base types by readable name with the common ones first (Text, Whole number, Number, True or false, Date, List, Key-value pairs (hash), Color, Binary data) and no soft type, and shows no item count.',
       },
     },
   },
@@ -378,7 +378,7 @@ export const ViaFormEngine: Story = {
  * readable type names (one click, matching the catalog names) and omits the
  * duplicate ⋮ "Set custom value" menu when nothing else is in ⋮.
  */
-export const ViaFormEngineMenuOpensItsOnlyGroup: Story = {
+export const ViaFormEngineInlineTypeSelector: Story = {
   parameters: {
     docs: {
       description: {

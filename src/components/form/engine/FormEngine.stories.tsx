@@ -770,7 +770,7 @@ export const OptionWithAnyType: Story = {
     docs: {
       description: {
         story:
-          "Renders four options typed as any that take templates and no expressions. An untyped value is written as text, which takes templates as chips; at the end of each is the small insert button every field has, and no tabs. The number 1234 is written as typed; a click in an empty one lists the templates, and a rich-text template picked from the list makes the value rich text, in its own editor. The operator can set a value of a type from the field menu - True or false makes it a yes / no, still one input, whose list offers Yes and No first.",
+          "Renders four options typed as any that take templates and no expressions. An untyped value is written as text, which takes templates as chips; at the end of each is the small insert button every field has, and no tabs. The number 1234 is written as typed; a click in an empty one lists the templates, and a rich-text template picked from the list makes the value rich text, in its own editor. The operator can set a value of a type from the inline type selector - True or false makes it a yes / no, still one input, whose list offers Yes and No first.",
       },
     },
   },
@@ -8275,7 +8275,7 @@ export const CompactAnyType: Story = {
     docs: {
       description: {
         story:
-          'Renders a compact form with any-typed options — the read rows summarize the current value and the editor lets the operator pick the concrete type through the More menu.',
+          'Renders a compact form with any-typed options — the read rows summarize the current value and the editor lets the operator pick the concrete type from the inline type selector.',
       },
     },
     chromatic: { disable: true },

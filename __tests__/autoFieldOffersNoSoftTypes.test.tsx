@@ -84,29 +84,29 @@ describe('the type picker of an untyped field', () => {
 
     await waitFor(() => expect(picker.props).toBeDefined());
     expect(offered()).toEqual([
+      'string',
+      'int',
+      'float',
       'bool',
       'date',
-      'string',
-      'binary',
-      'float',
       'list',
       'hash',
-      'int',
       'rgbcolor',
+      'binary',
     ]);
     expect(offered().filter((name) => name.startsWith('soft'))).toEqual([]);
     expect(
       (picker.props?.items as { display_name: string }[]).map((item) => item.display_name)
     ).toEqual([
+      'Text',
+      'Whole number',
+      'Number',
       'True or false',
       'Date',
-      'Text',
-      'Binary data',
-      'Number',
       'List',
       'Key-value pairs (hash)',
-      'Whole number',
       'Color',
+      'Binary data',
     ]);
     // The text value resolved to `string`, which the picker shows as chosen.
     expect(picker.props?.value).toBe('string');
