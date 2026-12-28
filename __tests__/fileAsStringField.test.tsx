@@ -9,6 +9,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { FormEngine } from '../src/components/form/engine/FormEngine';
 import { formatOptionValue } from '../src/components/form/engine/readFirst';
 import { AutoFormField } from '../src/components/form/fields/auto/AutoFormField';
+import { ReqraftFileFormField } from '../src/components/form/fields/file/File';
+import { ReqraftFileAsStringFormField } from '../src/components/form/fields/file/FileAsString';
 import {
   decodeTextFileBytes,
   encodeFileAsString,
@@ -340,5 +342,38 @@ describe('file-as-string field', () => {
     });
     expect(draft).not.toHaveProperty('ssl_key_path');
     expect(draft).not.toHaveProperty('gcp_sa_json_path');
+  });
+
+  it('uses touch-friendly wording on coarse pointers for both upload fields and prompts for an address', async () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(pointer: coarse)',
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+      onchange: null,
+    }));
+
+    try {
+      const { container: textContainer, unmount: unmountText } = render(
+        wrap(<ReqraftFileAsStringFormField onChange={vi.fn()} />)
+      );
+      await waitFor(() => expect(textContainer.textContent).toContain('Choose a text file'));
+      expect(textContainer.textContent).not.toContain('Click or drop');
+      expect(textContainer.querySelector('input[placeholder="Or enter an address"]')).toBeTruthy();
+      unmountText();
+
+      const { container: fileContainer, unmount: unmountFile } = render(
+        wrap(<ReqraftFileFormField onChange={vi.fn()} />)
+      );
+      await waitFor(() => expect(fileContainer.textContent).toContain('Choose files'));
+      expect(fileContainer.textContent).not.toContain('Click or drop');
+      unmountFile();
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 });

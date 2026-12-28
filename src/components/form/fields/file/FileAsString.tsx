@@ -15,6 +15,8 @@ import { reduce, size } from 'lodash';
 import React, { ChangeEvent, memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Accept, DropzoneOptions, useDropzone } from 'react-dropzone';
 import { useReqraftLabels } from '../../../../helpers/reqraftLabels';
+import { useCoarsePointer } from '../../../../hooks/useCoarsePointer';
+import { useReadableOpacity } from '../../../../hooks/useReadableOpacity';
 import {
   FILE_AS_STRING_MAX_BYTES,
   formatFileAsStringMaxSize,
@@ -53,6 +55,8 @@ export const ReqraftFileAsStringFormField = memo(
     'aria-label': ariaLabel,
   }: IReqraftFileAsStringFormFieldProps) => {
     const fieldWords = useReqraftLabels().fields;
+    const isTouch = useCoarsePointer();
+    const hintOpacity = useReadableOpacity(0.6);
     const isReadOnly = !!(readonly || readOnly);
     const isDisabled = !!(disabled || isReadOnly);
     const maxBytes = maxBytesProp ?? options.maxSize ?? FILE_AS_STRING_MAX_BYTES;
@@ -324,9 +328,9 @@ export const ReqraftFileAsStringFormField = memo(
           <ReqoreControlGroup vertical horizontalAlign='center'>
             <ReqoreH4 size='small'>
               <ReqoreIcon icon={sensitive ? 'LockLine' : 'FileAddLine'} size='small' />{' '}
-              {fieldWords.clickOrDropTextFile}
+              {isTouch ? fieldWords.chooseTextFile : fieldWords.clickOrDropTextFile}
             </ReqoreH4>
-            <ReqoreP intent='muted' size='small'>
+            <ReqoreP size='small' effect={{ opacity: hintOpacity }}>
               {extensionsText ?
                 `${extensionsText} · ${fieldWords.maxFileSizeHint(maxSizeLabel)}`
               : fieldWords.maxFileSizeHint(maxSizeLabel)}

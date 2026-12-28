@@ -70,24 +70,30 @@ export const Empty: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('Click or drop a text file here')).toBeInTheDocument();
     await expect(canvas.getByText('Text files up to 5 MB')).toBeInTheDocument();
-    await expect(
-      canvas.getByPlaceholderText('Or enter a file path or address')
-    ).toBeInTheDocument();
+    await expect(canvas.getByPlaceholderText('Or enter an address')).toBeInTheDocument();
   },
 };
 
 export const EmptyPhone: Story = {
+  tags: ['touch'],
   globals: PHONE_STORY_GLOBALS,
   parameters: {
     ...PHONE_STORY_VIEWPORT_PARAMS,
     docs: {
       description: {
         story:
-          'Renders the empty text-file upload field at phone width (390 px) with the drop zone and path input stacked cleanly inside the frame.',
+          'Renders the empty text-file upload field on a touch screen at phone width (390 px) — prompts "Choose a text file" (no drag-and-drop wording) with readable size hint and address input stacked inside the frame.',
       },
     },
   },
-  play: Empty.play,
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    await waitFor(async () => {
+      await expect(canvas.getByText('Choose a text file')).toBeInTheDocument();
+    });
+    await expect(canvas.getByText('Text files up to 5 MB')).toBeInTheDocument();
+    await expect(canvas.getByPlaceholderText('Or enter an address')).toBeInTheDocument();
+  },
 };
 
 export const ChosenTextFile: Story = {
@@ -115,6 +121,7 @@ export const ChosenTextFile: Story = {
 };
 
 export const ChosenTextFilePhone: Story = {
+  tags: ['touch'],
   globals: PHONE_STORY_GLOBALS,
   parameters: {
     ...PHONE_STORY_VIEWPORT_PARAMS,
@@ -151,6 +158,7 @@ export const StoredPath: Story = {
 };
 
 export const StoredPathPhone: Story = {
+  tags: ['touch'],
   args: StoredPath.args,
   globals: PHONE_STORY_GLOBALS,
   parameters: {
@@ -193,6 +201,7 @@ export const RefusedNonTextFile: Story = {
 };
 
 export const RefusedNonTextFilePhone: Story = {
+  tags: ['touch'],
   globals: PHONE_STORY_GLOBALS,
   parameters: {
     ...PHONE_STORY_VIEWPORT_PARAMS,
@@ -233,6 +242,7 @@ export const SensitivePrivateKey: Story = {
 };
 
 export const SensitivePrivateKeyPhone: Story = {
+  tags: ['touch'],
   args: SensitivePrivateKey.args,
   globals: PHONE_STORY_GLOBALS,
   parameters: {

@@ -27,9 +27,15 @@ export const isInlineFileAsString = (value: unknown): value is string =>
   typeof value === 'string' && value.startsWith(FILE_AS_STRING_PREFIX);
 
 /**
- * Encodes plain text file contents for a `file-as-string` option.
- * Always appends a single trailing space so `FileLocationHandler` reads it as
- * inline `data://` content unconditionally.
+ * Encodes plain text file contents for a `file-as-string` option with a single
+ * trailing space.
+ *
+ * The trailing space is intentional and required: Qore's `FileLocationHandler`
+ * strips a trailing `{...}` block from any location string as location options
+ * (`((?:{).*(?:}))$`). Without the trailing space, JSON payloads such as an
+ * OpenAPI schema or a service account key (which end with `}`) would be
+ * misparsed as location options and fail with `LOCATION-ERROR`. Trailing
+ * whitespace is harmless to JSON, YAML, XML, and PEM parsers.
  */
 export const encodeFileAsString = (content: string): string =>
   `${FILE_AS_STRING_PREFIX}${content} `;
