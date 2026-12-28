@@ -4523,9 +4523,12 @@ const FormEngineImpl = ({
                 forceDropdown={effectiveForceDropdown}
               />
             );
-            if (!showOpenTypePicker) {
+            if (!isOpenOption) {
               return templateFieldNode;
             }
+            // Keep the wrapper mounted for the life of an open option so toggling
+            // `showOpenTypePicker` (for example moving from value to expression mode)
+            // never unmounts `TemplateField` and wipes its local state (such as Undo).
             return (
               <div
                 className='open-field-with-type-picker'
@@ -4538,21 +4541,23 @@ const FormEngineImpl = ({
                   minWidth: 0,
                 }}
               >
-                <div>
-                  <SelectFormField
-                    className='open-field-type-picker'
-                    fixed
-                    hideItemCount
-                    size={editorSize || rest.size}
-                    disabled={optionFieldDisabled}
-                    items={getImmediateValueTypes()}
-                    value={openPickerValue}
-                    valueLabel={getImmediateValueTypeLabel(openPickerValue)}
-                    onChange={(nextType) =>
-                      handleValueChange(optionName, undefined, nextType as TQorusType)
-                    }
-                  />
-                </div>
+                {showOpenTypePicker ?
+                  <div>
+                    <SelectFormField
+                      className='open-field-type-picker'
+                      fixed
+                      hideItemCount
+                      size={editorSize || rest.size}
+                      disabled={optionFieldDisabled}
+                      items={getImmediateValueTypes()}
+                      value={openPickerValue}
+                      valueLabel={getImmediateValueTypeLabel(openPickerValue)}
+                      onChange={(nextType) =>
+                        handleValueChange(optionName, undefined, nextType as TQorusType)
+                      }
+                    />
+                  </div>
+                : null}
                 {templateFieldNode}
               </div>
             );
