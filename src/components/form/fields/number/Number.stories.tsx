@@ -198,11 +198,15 @@ export const TemplateContextsWithAKeyAction: Story = {
     docs: {
       description: {
         story:
-          "Renders a number's input with its template list open at Template contexts: $dynamic:* is a row that takes all of it, with a Key action beside it, always shown; a context with keys to choose keeps its arrow and Use.",
+          "Renders a number's input with its template list open at Template contexts: $dynamic:* is a row that takes all of it, with a Key action beside it, always shown; a context with keys to choose keeps its arrow and Use. The input itself has no icon.",
       },
     },
   },
   async play({ canvasElement }) {
+    // an icon of the input stands before it, in the same wrapper
+    const input = within(canvasElement).getByRole('textbox');
+    await expect(input.parentElement).toHaveClass('reqore-control-wrapper');
+    await expect(input.previousElementSibling).toBeNull();
     const row = await openDynamicRow(canvasElement);
     await expect(row.parentElement!.querySelector('.template-picker-key-action')).toBeTruthy();
   },

@@ -181,6 +181,8 @@ export const NumberFormField = ({
       <TemplateBrowser
         {...(rest as any)}
         component={ReqoreInput}
+        // a number is typed: the dropdown's own arrow would read as a list to pick from
+        showCaret={false}
         fluid
         templates={templates}
         value={text}
