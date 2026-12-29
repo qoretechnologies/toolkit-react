@@ -1075,6 +1075,50 @@ export const CalmOnAPanelSurface: Story = {
   },
 };
 
+/** A calm form inside a card that is only tinted (a light tint at 5%) on a dark surface of its own. */
+const TintedCardHost = ({ value, onChange, ...rest }: IFormEngineProps) => {
+  const [val, setValue] = useState(value);
+
+  return (
+    <div style={{ padding: '24px 16px', background: 'rgb(20, 20, 20)', minHeight: '100vh' }}>
+      <div
+        className='tinted-card-host'
+        style={{ padding: 16, borderRadius: 12, background: 'rgba(241, 240, 238, 0.05)' }}
+      >
+        <FormEngine
+          {...rest}
+          value={val}
+          onChange={(name, next, info) => {
+            setValue(next);
+            onChange?.(name, next, info);
+          }}
+        />
+      </div>
+    </div>
+  );
+};
+
+export const CalmInATintedCard: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The calm form inside a card that is only tinted, on a dark surface, as a form nested in an open row of another form is. The pinned toolbar takes the color seen through the tint, the surface a shade lighter, so it draws no light band across the form.',
+      },
+    },
+  },
+  render: (args) => <TintedCardHost {...args} />,
+  play: async () => {
+    await _testsWaitForText('Supplier Payment Release');
+    const toolbar = document
+      .querySelector('.options-readfirst-toolbar')!
+      .closest<HTMLElement>('.reqore-panel-title')!;
+    const glass = getComputedStyle(toolbar).backgroundColor.match(/[\d.]+/g) || [];
+    // rgb(20, 20, 20) seen through rgba(241, 240, 238, 0.05): never the tint itself, rgb(241, 240, 238)
+    expect(glass.slice(0, 3).map(Number)).toEqual([31, 31, 31]);
+  },
+};
+
 /** One question with two answers to pick from, or one of the reader's own, as Qonsole asks it. */
 const conflictOptions: Record<string, IOptionsSchemaArg> = {
   answer: {

@@ -36,6 +36,7 @@ import {
   getReadableColor,
   percentToHexAlpha,
 } from '@qoretechnologies/reqore/dist/helpers/colors';
+import { parseToRgb } from 'polished';
 import { IReqoreIconName } from '@qoretechnologies/reqore/dist/types/icons';
 import {
   IQorusFormField,
@@ -52,6 +53,7 @@ import {
 } from '@qoretechnologies/ts-toolkit';
 import { restoredFieldChange, shouldMarkAsExpression } from '../expressions/argumentPresence';
 import { offersTypeChoices } from './typeChoices';
+import { hostColorOf } from './hostColor';
 import { optionRowActions, resolveOptionActions, TOptionActions } from './optionActions';
 import { createRendererOnlyUiTypeCheck, isRendererOnlyUiType } from './rendererTypes';
 import { revealRow } from './revealRow';
@@ -1662,6 +1664,15 @@ export interface IFormEngineProps extends Omit<IReqoreCollectionProps, 'onChange
   valueKey?: string | number;
 
   /**
+   * The fields whose value the host works out from the rest of the form while the person leaves them alone (an
+   * internal name that follows the display name being typed). A change the host makes to one of them, while the
+   * person has not changed it, moves the value its row is compared with along with it: the row offers no revert,
+   * and "Revert all" leaves it, as there is nothing the person chose to set back. Once the person changes it, it
+   * compares as any other field (the host then stops listing it).
+   */
+  derivedFields?: string[];
+
+  /**
    * Cap how many rows a status box shows before the rest fold behind a
    * "N more fields" control. Applies to every box — Needs attention, Set and
    * Optional alike — so a long form stays scannable instead of making the
@@ -1767,6 +1778,7 @@ const FormEngineImpl = ({
   expandOptionsRequest,
   alwaysExpandedOptions: alwaysExpandedOptionsProp,
   valueKey,
+  derivedFields,
   maxFieldsShown,
   // The form's own props, read here and never handed on to the collection drawn below (`{...rest}`).
   options: optionsSchema,
@@ -2078,25 +2090,21 @@ const FormEngineImpl = ({
      search — and it has to be the host's color, or it draws a band across the
      form before anything has moved. The host is whatever paints first above the
      form: the page, a drawer's panel surface, a card. Read once it mounts (and
-     when the theme changes), not assumed from the theme's main color. */
+     when the theme changes), not assumed from the theme's main color. A host
+     that is only tinted is seen through: a card's translucent tint over a dark
+     page is the page a shade lighter, never the tint at full strength, which
+     drew near-white bands across a form nested in such a card. */
   const [compactHostColour, setCompactHostColour] = useState<number[]>();
   useLayoutEffect(() => {
     if (!calm || !compact || compactNested || !compactWrapNode) {
       setCompactHostColour(undefined);
       return;
     }
-    for (let node = compactWrapNode.parentElement; node; node = node.parentElement) {
-      const [r, g, b, alpha = 1] = (getComputedStyle(node).backgroundColor.match(/[\d.]+/g) || [])
-        .slice(0, 4)
-        .map(Number);
-      if (alpha > 0 && b !== undefined) {
-        setCompactHostColour((prev) =>
-          prev?.[0] === r && prev?.[1] === g && prev?.[2] === b ? prev : [r, g, b]
-        );
-        return;
-      }
-    }
-    setCompactHostColour(undefined);
+    const { red, green, blue } = parseToRgb(getMainBackgroundColor(theme));
+    const seen = hostColorOf(compactWrapNode, [red, green, blue]);
+    setCompactHostColour((prev) =>
+      seen && prev?.[0] === seen[0] && prev?.[1] === seen[1] && prev?.[2] === seen[2] ? prev : seen
+    );
   }, [calm, compact, compactNested, compactWrapNode, theme]);
 
   // Global label-column sizing: size the label column to the WIDEST field label
@@ -2580,6 +2588,25 @@ const FormEngineImpl = ({
     }
     // The host's change, with the form's own edits it did not touch kept (see `mergeOwnEdits`).
     const base = seenValue.current;
+    /* A field the host works out (`derivedFields`) and the person has not changed: what it is compared with moves
+       with the host's value, so the row does not read as the person's change. */
+    const following = (derivedFields ?? []).filter(
+      (field) =>
+        !isEqual(
+          (fixedValue as TQorusForm)?.[field]?.value,
+          (originalValue.current as TQorusForm | undefined)?.[field]?.value
+        ) &&
+        isEqual(
+          (localValue.fields as TQorusForm)?.[field]?.value,
+          (originalValue.current as TQorusForm | undefined)?.[field]?.value
+        )
+    );
+    if (following.length && originalValue.current) {
+      originalValue.current = {
+        ...originalValue.current,
+        ...Object.fromEntries(following.map((field) => [field, (fixedValue as TQorusForm)[field]])),
+      };
+    }
     setLocalValue((current) => {
       const merged = mergeOwnEdits(value, current.fields, base);
       return {

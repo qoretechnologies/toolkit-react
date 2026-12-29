@@ -106,6 +106,16 @@ export interface IDpqlEditorProps {
    */
   actionCode?: number;
   /**
+   * The application of the action this text configures, by its registered name (never its display name), and
+   * the action's own. Sent together, as `app` and `action`, in the `didOpen` metadata and on `dpql/setContext`:
+   * the server reads from the action's registration what `actionCode` cannot say (a search that returns a list
+   * has the messages and completions of one that returns a single record). Without them nothing is sent. Inside
+   * a `TemplateCatalogueProvider` that names its action, they are that action's.
+   */
+  app?: string;
+  /** See `app`. */
+  action?: string;
+  /**
    * Optional **minimum** height of the editable area (CSS value). The
    * editor auto-grows with its content; this is just a floor. Omit for a
    * single-line field that grows as you type (right for match-expression

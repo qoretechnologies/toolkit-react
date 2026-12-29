@@ -11,6 +11,7 @@ import { ILspDiagnostic } from '../../utils/lspClient.types';
 import { useLspSession, IUseLspSessionResult } from '../smartEditor/useLspSession';
 import { IDpqlParseOptions, IDpqlParseResult, TDpqlFields, TDpqlFsmContext } from './types';
 import type { ITemplateFieldContext } from '../../helpers/templateCatalogue';
+import { useHostAction } from '../../helpers/templateCatalogueContext';
 
 export interface IDpqlFieldMeta {
   display_name?: string;
@@ -57,6 +58,9 @@ export interface IUseDpqlSessionOptions {
   options?: Record<string, any>;
   /** FSM action code (DPAT_FIND / DPAT_UPDATE / DPAT_DELETE / …). */
   actionCode?: number;
+  /** The action's application and name as registered (see `IDpqlEditorProps.app`); the host's when not given. */
+  app?: string;
+  action?: string;
   /** The record's fields, for a record no provider has (see `IDpqlEditorProps.fields`). */
   fields?: TDpqlFields;
   /** Initial DPQL text sent on `didOpen`. */
@@ -105,6 +109,8 @@ export function useDpqlSession(
     recordType,
     options: ctxOptions,
     actionCode,
+    app: ownApp,
+    action: ownAction,
     fields,
     initialText = '',
     alertPayloadContext = false,
@@ -118,6 +124,12 @@ export function useDpqlSession(
     () => (fieldContextKey ? { field_context: JSON.parse(fieldContextKey) } : {}),
     [fieldContextKey]
   );
+
+  // The names go together: its own pair, or the host's, never one of each.
+  const hostAction = useHostAction();
+  const { app, action } =
+    ownApp || ownAction ? { app: ownApp, action: ownAction } : hostAction;
+  const actionNames = app && action ? { app, action } : undefined;
 
   // Provider/recordType context and alert-payload context are
   // server-side mutually exclusive — only one binds the URI at a time.
@@ -144,6 +156,8 @@ export function useDpqlSession(
       if (ctxOptions) m.options = ctxOptions;
       if (actionCode !== undefined) m.action_code = actionCode;
       if (hasFields) m.fields = fields;
+      // a text with no record of its own is no search, whatever action it stands in
+      if (needsProviderBinding) Object.assign(m, actionNames);
     }
     return Object.keys(m).length > 0 ? m : undefined;
   })();
@@ -202,6 +216,7 @@ export function useDpqlSession(
         recordType,
         options: ctxOptions,
         action_code: actionCode,
+        ...actionNames,
         ...(hasFields ? { fields } : {}),
         ...withFieldContext,
       })
@@ -239,6 +254,8 @@ export function useDpqlSession(
     recordType,
     ctxOptions,
     actionCode,
+    actionNames?.app,
+    actionNames?.action,
     fieldsKey,
     withFieldContext,
   ]);

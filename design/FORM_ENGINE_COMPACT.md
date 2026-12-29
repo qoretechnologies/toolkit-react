@@ -112,7 +112,11 @@ layout (templates, `on_change`, validation, dependents). Nothing about the schem
 - **Sticky-top toolbar.** The completion meter + search + Fields menu are wrapped in a `position: sticky;
   top: 0` header (opaque background masks rows scrolling beneath), so filtering and adding optional fields
   stay reachable while scrolling a long form. (Replaced an earlier bottom "Additional options" bar that, as
-  the last child of the scroll content, could never actually pin to the viewport.)
+  the last child of the scroll content, could never actually pin to the viewport.) On a calm form that
+  background, and a box header's while it is pinned, is the color the form sits on, read from its host
+  (`hostColorOf`): a host that is only tinted is seen through, so a card's faint tint over a dark page is the
+  page a shade lighter, never the tint at full strength, and the toolbar draws no band at rest. Stories:
+  `CalmOnAPanelSurface`, `CalmInATintedCard`.
 - **Zebra field blocks + spacing (no dividers) + mobile left rail.** Every field block (a row, or
   the wrapper carrying a row plus its message strips / hash preview) gets an alternating
   theme-derived tint — 3% on desktop, 5% on narrow forms — and blocks separate with an **8px gap**
