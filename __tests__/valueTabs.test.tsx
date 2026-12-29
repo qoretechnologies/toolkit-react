@@ -319,14 +319,15 @@ describe('the words of the value button', () => {
       valueTabsLabels: {
         insertAValue: 'Einen Wert einfügen',
         insertAValueTooltip: 'Einen Wert aus früheren Schritten einfügen',
+        replaceExpressionWithAValue: 'Durch einen anderen Wert ersetzen',
         writeExpression: 'Ausdruck schreiben',
         cannotShowExpression: 'Dieser Ausdruck ist kein Wert.',
         replaceWithAValue: 'Durch einen Wert ersetzen',
       },
     });
     await waitFor(() => expect(activeTab(container)).toBe('expression'));
-    // the button is its icon: its name and its hover are the words
-    expect(valueButton(container)?.getAttribute('aria-label')).toBe('Einen Wert einfügen');
+    // the button is its icon: its name and its hover are the words. A value picked takes the expression's place.
+    expect(valueButton(container)?.getAttribute('aria-label')).toBe('Durch einen anderen Wert ersetzen');
     expect(valueButton(container)?.textContent?.trim()).toBe('');
     await openValueMenu(container);
     expect(document.querySelector('.dynamic-value-write')?.textContent).toContain('Ausdruck schreiben');

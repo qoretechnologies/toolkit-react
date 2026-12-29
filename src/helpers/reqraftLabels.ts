@@ -137,6 +137,8 @@ export interface IValueTabsLabels {
   insertAValue: string;
   /** The insert button's tooltip. */
   insertAValueTooltip: string;
+  /** The name and the hover of the same button while the field holds an expression: a value picked there takes its place. */
+  replaceExpressionWithAValue: string;
   /** The picker's item that opens the expression written as text. */
   writeExpression: string;
   /** The picker's item that opens the expression built visually. */
@@ -605,6 +607,7 @@ export const DEFAULT_REQRAFT_LABELS: IReqraftLabels = {
       'The expression holds text that does not parse, so the field keeps this value until it does.',
     insertAValue: 'Insert a value',
     insertAValueTooltip: 'Insert a value from earlier steps or the data, or write an expression',
+    replaceExpressionWithAValue: 'Replace with a value',
     writeExpression: 'Write an expression',
     buildVisually: 'Build it visually',
     usePlainValue: 'Type a plain value',

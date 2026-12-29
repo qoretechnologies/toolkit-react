@@ -2359,6 +2359,7 @@ const TemplateFieldImpl = memo(
           onBuildVisually={() => selectTab('visual')}
           onUsePlainValue={usePlainValue}
           onOpen={inputOpensTheList ? () => openValuePicker.current?.() : undefined}
+          replaces={tab === 'expression' || tab === 'visual' || valueCannotBeShown}
         />
       );
       /* A lone template of another type than the field's is converted when the value is used: said as a

@@ -13602,7 +13602,7 @@ export const ValueToExpressionAndVisual: Story = {
     docs: {
       description: {
         story:
-          "Renders the form and opens Quantity (12) as expression text: the value written as expression text (12), with the form's templates offered beside it ($); the form still holds 12. A click in the text lists what can be written at the caret, in the one completion list: after 12 only an operator can, so no template is listed, and the templates beside the text cannot be used, saying why. With ` + ` typed, a click offers Browse all templates, which opens the picker with the row's fields (no `12 pos`). Visual shows the expression built from it - 12 its first operand.",
+          "Renders the form and opens Quantity (12) as expression text: the value written as expression text (12), with the form's templates offered beside it ({ }); the form still holds 12. A click in the text lists what can be written at the caret, in the one completion list: after 12 only an operator can, so no template is listed, and the templates beside the text cannot be used, saying why. With ` + ` typed, a click offers Browse all templates, which opens the picker with the row's fields (no `12 pos`). Visual shows the expression built from it - 12 its first operand.",
       },
     },
   },
@@ -14316,7 +14316,7 @@ export const SavedExpressionOpensOnExpression: Story = {
     docs: {
       description: {
         story:
-          'Renders the form and opens Computed, a whole number holding the expression pos + 1: it opens as expression text (DPQL). Asked for a plain value it says it cannot show this expression as a value and offers to replace it - the expression is kept until it is replaced. Replaced, it is a value: the field pos chosen on its own control is that field, not an expression - kept when the expression text is opened straight after the pick, and shown there as its chip, with no Preview under it: the server’s rendering of it is the same chip.',
+          'Renders the form and opens Computed, a whole number holding the expression pos + 1: it opens as expression text (DPQL), with { } at its end to insert a template and two arrows to replace it with a value. Asked for a plain value it says it cannot show this expression as a value and offers to replace it - the expression is kept until it is replaced. Replaced, it is a value: the field pos chosen on its own control is that field, not an expression - kept when the expression text is opened straight after the pick, and shown there as its chip, with no Preview under it: the server’s rendering of it is the same chip.',
       },
     },
   },
@@ -14328,6 +14328,13 @@ export const SavedExpressionOpensOnExpression: Story = {
     // the open option's name stays whole, on a phone too: beside its type it broke in two ("Compute d")
     expect(onOneLine(row, 'Computed'), 'the name on one line').toBe(true);
     await waitFor(() => expect(row.querySelector('.expression-field [data-slate-editor]')?.textContent).toContain('+'));
+    // two buttons at the text, never with the same sign: one writes a template at the caret, one replaces it all
+    const signs = ['.smart-editor-template-button', '.dynamic-value-button'].map(
+      (button) => row.querySelector(`${button} svg`)?.innerHTML
+    );
+    expect(signs.every(Boolean), 'both buttons have a sign').toBe(true);
+    expect(signs[0]).not.toBe(signs[1]);
+    expect(valueButtonOf(row)?.getAttribute('aria-label')).toBe('Replace with a value');
     await chooseTab(row, 'value');
     await waitFor(() => expect(optionRow('computed').querySelector('.value-tab-cannot-show')).toBeTruthy());
     expect(heldOption(canvasElement, 'computed').is_expression).toBe(true);
