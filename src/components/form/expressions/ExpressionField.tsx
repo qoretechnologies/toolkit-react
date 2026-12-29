@@ -121,9 +121,15 @@ export interface IExpressionFieldProps {
   defaultMode?: TExpressionMode;
   /**
    * The Text view's text when the value is not an expression yet: a template or a literal the field held
-   * when "Use template / expression" opened it. Nothing is emitted until it is edited.
+   * when "Use template / expression" opened it. Nothing is emitted until it is edited unless
+   * `autoParseInitialText` is set by an explicit user conversion action.
    */
   initialText?: string;
+  /**
+   * Parse and emit `initialText` once the language server session is ready (used when the user explicitly
+   * clicks "Write as expression" to convert a condition into an expression).
+   */
+  autoParseInitialText?: boolean;
   /**
    * What the author wrote in the Text view on an earlier visit that does not parse, given back by a host that
    * unmounts the field between visits (its tabs): shown as it was written and read again, its error with it,
@@ -320,6 +326,7 @@ export const ExpressionField = memo(
     recordType,
     defaultMode = 'text',
     initialText,
+    autoParseInitialText,
     draftText,
     onDraftChange,
     heldAsValue,
@@ -745,6 +752,28 @@ export const ExpressionField = memo(
     // the latest reader, for the seeding below, which is not run again for a new one
     const flushLatest = useRef(flushPendingParse);
     flushLatest.current = flushPendingParse;
+
+    /* When the user explicitly chose to convert text into an expression (e.g. clicking "Write as expression"
+       on a condition), parse and emit the seeded text once the session is ready so the form holds the new
+       expression without requiring a dummy edit. */
+    const autoParsedSeedRef = useRef<string | null>(null);
+    useEffect(() => {
+      if (
+        !autoParseInitialText ||
+        !initialText ||
+        !sessionReady ||
+        (ast && !heldAsValue) ||
+        userTypedRef.current
+      ) {
+        return;
+      }
+      if (autoParsedSeedRef.current === initialText) {
+        return;
+      }
+      autoParsedSeedRef.current = initialText;
+      pendingParse.current = initialText;
+      void flushLatest.current();
+    }, [autoParseInitialText, initialText, sessionReady, ast, heldAsValue]);
 
     // Text mode: parse the DPQL into the AST, debounced, once the session can read it.
     const handleDpqlChange = useCallback(

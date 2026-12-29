@@ -33,6 +33,8 @@ export interface IValidationLabels {
   templatesSideBySide: (type: string | undefined) => string;
   /** Text around one template, in a field whose type is not text; `texts` is that text, each piece as written. */
   textAroundTemplate: (texts: string[], type: string | undefined) => string;
+  /** A condition's plain value is not Yes, No, a number, or one reference. */
+  conditionValueMustBeSimple?: string;
 
   missingValue: string;
   missingType: string;
@@ -282,6 +284,8 @@ export const DEFAULT_VALIDATION_LABELS: IValidationLabels = {
     `Templates side by side make this text, not ${notA(type)}. Keep one of them alone.`,
   textAroundTemplate: (texts, type) =>
     `"${texts.join(' … ')}" makes this text, not ${notA(type)}. Delete it to keep the template alone.`,
+  conditionValueMustBeSimple:
+    'Only true, false, a number, or one reference can be saved as a value here. Write a condition as an expression instead.',
 
   missingValue: 'Missing value',
   missingType: 'Missing type',

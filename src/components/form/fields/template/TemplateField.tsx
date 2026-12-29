@@ -88,6 +88,7 @@ import {
   loneTemplateOf,
   loneValueOf,
   expressionTextOfValue,
+  readConditionValueText,
   sameValueType,
   valueTextOf,
   TValueTab,
@@ -905,11 +906,15 @@ const TemplateFieldImpl = memo(
     /** An expression that is nothing but one template (`value($record:{pos})`, as a host may hold a reference to
      *  a field): the Value tab shows it as that template, where it can show no other expression. */
     const expressionTemplate = valueIsExpression ? templateOfExpression(value) : undefined;
-    /** Where a saved value opens: an expression on Expression; a template on Value where it is written as
-     *  text, else on Template; anything else on Value. */
+    /** Whether this field is a condition option (`metadata.condition === true`). */
+    const isConditionField = isConditionOption(rest);
+    /** Where a saved value opens: an expression on Expression; an empty field whose schema defaults to
+     *  expression on Expression; a template on Value where it is written as text, else on Template;
+     *  anything else (including existing saved text) on Value unchanged. */
     const [tab, setTab] = useState<TValueTab>(() => {
       if (!tabsKind) return 'value';
       if (valueIsExpression) return tabsKind === 'full' ? 'expression' : 'value';
+      if (isDefaultFunction && isEmptyValue && tabsKind === 'full') return 'expression';
       if (typeof value === 'string' && isValueTemplate(value) && offersTemplateTab) {
         return 'template';
       }
@@ -920,8 +925,10 @@ const TemplateFieldImpl = memo(
     tabsKindRef.current = tabsKind;
     /** What the Text view is seeded with when the value is not an expression yet; null outside it. */
     const [expressionSeed, setExpressionSeed] = useState<string | null>(
-      opensInExpressionText ? expressionTextOfValue(value) : null
+      opensInExpressionText ? expressionTextOfValue(value, { isCondition: isConditionField }) : null
     );
+    /** Whether the current `expressionSeed` came from an explicit "Write as expression" click and should commit once parsed. */
+    const [commitExpressionSeed, setCommitExpressionSeed] = useState(false);
     /* What the author wrote on the Expression tab that the field does not hold (it did not parse), and the value
        it was written over. The tab's editor goes when the tab is left; the next visit shows the text as it was
        written while the field still holds that value, not the value written out. */
@@ -1154,6 +1161,22 @@ const TemplateFieldImpl = memo(
            whichever tab is open by the time it arrives: an edit sent as its field goes away (the tab
            switched straight after it) arrives on the next tab. */
         const asExpression = tabsKindRef.current ? false : effectiveIsFunction;
+        /* A condition's Value view parses Yes/No, a finite number, or one complete template token.
+           Refused text (comparisons, arbitrary text) is still reported to the form as text so form
+           validation marks the field invalid until the author fixes it or switches to Expression. */
+        if (
+          isConditionField &&
+          (templateSupportsCustomValues || (tabsKindRef.current && valueTabIsText))
+        ) {
+          const conditionRead = readConditionValueText(templateValue, type as string);
+          onChange?.(
+            name,
+            conditionRead.ok ? conditionRead.value : templateValue,
+            (conditionRead.ok ? conditionRead.type : type) as TQorusType,
+            asExpression
+          );
+          return;
+        }
         /* Read from the text where the field is written as text: a lone template takes its own
            type in an untyped field, a scalar's literal is that literal, other text is text. The Value
            tab's text is the value written as text too, even where the field takes no value of the
@@ -1392,7 +1415,7 @@ const TemplateFieldImpl = memo(
     const expressionFlush = useRef<(() => Promise<IExpression | undefined>) | null>(null);
 
     const selectTab = useCallback(
-      async (next: TValueTab) => {
+      async (next: TValueTab, opts?: { commitSeed?: boolean }) => {
         if (next === tab) return;
         /* What was just typed on the Expression tab is read before the tab goes, and is the expression the
            field now holds; it was lost with the editor when the tab was left before it was read. */
@@ -1413,14 +1436,24 @@ const TemplateFieldImpl = memo(
               onChange?.(name, literal.value, type as TQorusType, false);
             }
           }
+          setCommitExpressionSeed(false);
           setInternalIsFunction(false);
           setExpressionFromText(null);
           setIsTemplate(next === 'template' || valueTabIsText);
         } else {
-          /* The seed is the value written as text while it is not an expression yet. One that is shows itself:
-             a seed left from an earlier visit was shown in its place - the value as it was opened, not the
-             expression written since - and leaving the tab saved it. */
-          setExpressionSeed(!flushed && !valueIsExpression ? expressionTextOfValue(value) : null);
+          /* The seed is the value written as text while it is not an expression yet. On a condition
+             field where invalid text was typed in Value (and intentionally not emitted), carry that
+             typed text into the Expression view so switching keeps what the user wrote. */
+          const seedSource =
+            isConditionField && typeof templateValue === 'string' && templateValue.trim() !== ''
+              ? templateValue
+              : value;
+          setExpressionSeed(
+            !flushed && !valueIsExpression
+              ? expressionTextOfValue(seedSource, { isCondition: isConditionField })
+              : null
+          );
+          setCommitExpressionSeed(next === 'expression' && !!opts?.commitSeed && !flushed && !valueIsExpression);
           // the text written there that did not parse, while the field still holds what it was written over
           const draft = expressionDraft.current;
           const keepsDraft = !flushed && !!draft && isEqual(draft.over, value);
@@ -1430,7 +1463,7 @@ const TemplateFieldImpl = memo(
         }
         setTab(next);
       },
-      [tab, valueIsExpression, value, name, onChange, type, valueTabIsText]
+      [tab, valueIsExpression, value, name, onChange, type, valueTabIsText, isConditionField, templateValue]
     );
 
     /** Replace what a tab cannot show with an empty value of its own kind. */
@@ -1580,6 +1613,7 @@ const TemplateFieldImpl = memo(
         has_to_have_value: rest.has_to_have_value,
         rules: rest.rules,
         arg_schema: rest.arg_schema,
+        metadata: rest.metadata,
       }),
       [
         rest.validation_regex,
@@ -1589,6 +1623,7 @@ const TemplateFieldImpl = memo(
         rest.has_to_have_value,
         JSON.stringify(rest.rules),
         JSON.stringify(rest.arg_schema),
+        JSON.stringify(rest.metadata),
       ]
     );
 
@@ -1635,7 +1670,7 @@ const TemplateFieldImpl = memo(
       if (detected?.outcome === 'switch') {
         setDpqlOffer({ text: expressionFromText, expression: detected.expression });
       }
-    }, [expressionFromText, name, onChange, type]);
+    }, [expressionFromText, name, onChange, type, isConditionField, tabsKind, valueTabIsText]);
 
     const declineDpqlOffer = useCallback(() => {
       if (dpqlOffer) {
@@ -1696,7 +1731,10 @@ const TemplateFieldImpl = memo(
       !effectiveIsFunction &&
       /* the template editor is text too: an expression written around a template is detected there; and a
          form's Value tab written as text takes any text, whatever the field says of custom values (an untyped
-         option's did, and an expression typed there was kept as text, offered as nothing) */
+         option's did, and an expression typed there was kept as text, offered as nothing). A condition field
+         with value tabs already shows its own inline error and "Write as expression" button, so skip the
+         delayed offer there rather than shifting the row and replacing the button 500 ms later. */
+      !(isConditionField && tabsKind === 'full') &&
       (!isTemplate || templateSupportsCustomValues || (tabsKind === 'full' && valueTabIsText)) &&
       !hasOnlyAllowedValues &&
       !rest.readonly &&
@@ -1722,9 +1760,13 @@ const TemplateFieldImpl = memo(
          `mightBeDpqlExpression` rejects it below and the server is never
          asked. */
       const text =
-        typeof value === 'string' ? value
-        : Array.isArray(value) ? richtextToString(value as never)
-        : undefined;
+        isConditionField && typeof templateValue === 'string' && templateValue.trim() !== ''
+          ? templateValue
+          : typeof value === 'string'
+            ? value
+            : Array.isArray(value)
+              ? richtextToString(value as never)
+              : undefined;
 
       if (text && canDetectDpql && declinedTexts.current.has(text)) {
         // asked about already: an offer made for this very text (an undone switch's) stands, any other goes
@@ -1779,7 +1821,7 @@ const TemplateFieldImpl = memo(
           detectTimer.current = null;
         }
       };
-    }, [value, canDetectDpql, type, validationField, probeDpql]);
+    }, [value, templateValue, isConditionField, canDetectDpql, type, validationField, probeDpql]);
 
     const canOfferExpression =
       allowFunctions && !hasOnlyAllowedValues && !rest.readonly && !internalIsFunction;
@@ -2403,9 +2445,55 @@ const TemplateFieldImpl = memo(
                 aria-label={fieldAriaLabel}
               />
           );
+          const activeConditionText =
+            conditionField && !valueIsExpression
+              ? typeof templateValue === 'string'
+                ? templateValue
+                : typeof value === 'string'
+                  ? value
+                  : undefined
+              : undefined;
+          const conditionRead =
+            activeConditionText && activeConditionText.trim() !== ''
+              ? readConditionValueText(activeConditionText, type as string)
+              : undefined;
+          const conditionValueError =
+            conditionRead && !conditionRead.ok
+              ? (words.conditionValueMustBeSimple ??
+                  DEFAULT_REQRAFT_LABELS.valueTabs.conditionValueMustBeSimple)
+              : undefined;
           return (
             <ReqoreControlGroup vertical fluid gapSize='small'>
               {withOfferBeside(valueText)}
+              {conditionValueError ?
+                <ReqoreMessage
+                  size='small'
+                  flat
+                  opaque={false}
+                  intent='danger'
+                  className='value-tab-condition-error'
+                >
+                  <ReqoreControlGroup vertical fluid gapSize='small'>
+                    <span>{conditionValueError}</span>
+                    {tabsKind === 'full' && !dpqlOfferPrompt ?
+                      <ReqoreControlGroup fluid wrap style={{ maxWidth: '100%' }}>
+                        <ReqoreButton
+                          fixed
+                          compact
+                          size='small'
+                          icon='Functions'
+                          className='value-tab-switch-expression'
+                          onClick={() => selectTab('expression', { commitSeed: true })}
+                          disabled={rest.readOnly || rest.readonly}
+                        >
+                          {words.switchToExpression ??
+                            DEFAULT_REQRAFT_LABELS.valueTabs.switchToExpression}
+                        </ReqoreButton>
+                      </ReqoreControlGroup>
+                    : null}
+                  </ReqoreControlGroup>
+                </ReqoreMessage>
+              : null}
               {conversionNote ?
                 <ReqoreMessage
                   size='small'
@@ -2456,6 +2544,7 @@ const TemplateFieldImpl = memo(
                   : undefined,
               }}
               initialText={expressionSeed ?? undefined}
+              autoParseInitialText={commitExpressionSeed}
               draftText={expressionDraftText ?? undefined}
               onDraftChange={handleExpressionDraft}
               heldAsValue={!isEmptyValue && value !== null && typeof value !== 'object'}

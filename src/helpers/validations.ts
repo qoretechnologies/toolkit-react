@@ -26,6 +26,8 @@ import {
 } from '../components/form/expressions/argumentPresence';
 import { onReqraftLabelsChange, reqraftLabels } from './reqraftLabels';
 import type { IValidationLabels } from './validationLabels';
+import { isConditionOption } from './expressions';
+import { readConditionValueText } from '../components/form/fields/template/writtenAsText';
 
 /** The five cron fields, in order, as a schedule hash may name them. */
 // each part of a schedule under each name a caller may give it; a Qorus job's `job-schedule` hash names the weekday
@@ -395,6 +397,20 @@ export const _validateField = (
   if (pos > 0) {
     type = type.slice(0, pos);
   }
+  /* On a condition option (not an expression AST), only Yes/No, a finite number, or one complete
+     template reference is valid as a plain value; comparisons and arbitrary text belong on Expression. */
+  if (
+    isConditionOption(field) &&
+    !field?.isFunction &&
+    typeof value === 'string' &&
+    value.trim() !== '' &&
+    !readConditionValueText(value, type).ok
+  ) {
+    return invalidResult(
+      words().conditionValueMustBeSimple ??
+        'Only true, false, a number, or one reference can be saved as a value here. Write a condition as an expression instead.'
+    );
+  }
   /* A value whose type is not text, written with text around a template, is not of that type: a whole
      number written as "$record:{pos} Stk." passed as a template - anything starting with `$` and holding
      a `:` did - and the form could be saved with a value its type cannot hold. A template
@@ -498,6 +514,7 @@ export const _validateField = (
       return resultFromBoolean(
         value === true ||
           value === false ||
+          (isConditionOption(field) && typeof value === 'number' && Number.isFinite(value)) ||
           (value === undefined && field?.has_to_have_value === false),
         valueMustBe('bool')
       );
