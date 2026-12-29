@@ -106,6 +106,7 @@ import {
   getImmediateValueTypeLabel,
   getImmediateValueTypes,
 } from '../fields/auto/AutoFormField';
+import { OpenTypeFieldLayout } from '../fields/auto/OpenTypeFieldLayout';
 import { SelectFormField } from '../fields/select/Select';
 import { FieldMessageDetails } from './FieldMessageDetails';
 import { FieldMessageOffers, IFieldMessageOffer } from './FieldMessageOffers';
@@ -4525,54 +4526,33 @@ const FormEngineImpl = ({
               />
             );
             // Keep a single stable wrapper around `TemplateField` for every option
-            // (using `display: contents` when no inline type selector is shown so
-            // layout is unchanged). A host that re-types an option late (for example
-            // `string` → `auto` or `auto` → `string`) or toggling value ↔ expression
-            // then never changes the React tree shape or unmounts `TemplateField`,
-            // preserving local state such as the Undo banner for an accepted offer.
+            // (`OpenTypeFieldLayout` uses `display: contents` when no inline type
+            // selector is shown so layout is unchanged). A host that re-types an
+            // option late (for example `string` → `auto` or `auto` → `string`) or
+            // toggling value ↔ expression then never changes the React tree shape
+            // or unmounts `TemplateField`, preserving local state such as Undo.
             return (
-              <div
-                className={showOpenTypePicker ? 'open-field-with-type-picker' : undefined}
-                style={
-                  showOpenTypePicker ?
-                    {
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'stretch',
-                      gap: 5,
-                      width: '100%',
-                      minWidth: 0,
-                    }
-                  : { display: 'contents' }
+              <OpenTypeFieldLayout
+                showPicker={showOpenTypePicker}
+                items={getImmediateValueTypes()}
+                value={openPickerValue}
+                valueLabel={getImmediateValueTypeLabel(openPickerValue)}
+                size={editorSize || rest.size}
+                disabled={optionFieldDisabled}
+                onChange={(nextType) =>
+                  handleValueChange(
+                    optionName,
+                    convertValueForTypeChange(
+                      expressionAwareValue,
+                      nextType,
+                      openPickerValue
+                    ),
+                    nextType as TQorusType
+                  )
                 }
               >
-                {showOpenTypePicker ?
-                  <div>
-                    <SelectFormField
-                      className='open-field-type-picker'
-                      fixed
-                      hideItemCount
-                      size={editorSize || rest.size}
-                      disabled={optionFieldDisabled}
-                      items={getImmediateValueTypes()}
-                      value={openPickerValue}
-                      valueLabel={getImmediateValueTypeLabel(openPickerValue)}
-                      onChange={(nextType) =>
-                        handleValueChange(
-                          optionName,
-                          convertValueForTypeChange(
-                            expressionAwareValue,
-                            nextType as string,
-                            openPickerValue
-                          ),
-                          nextType as TQorusType
-                        )
-                      }
-                    />
-                  </div>
-                : null}
                 {templateFieldNode}
-              </div>
+              </OpenTypeFieldLayout>
             );
           })()}
           <OptionFieldMessages

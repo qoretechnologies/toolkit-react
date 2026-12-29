@@ -10,7 +10,7 @@
 //   type (such as `hash` for a chat message) when edited, instead of overwriting it with `any`.
 import { useState } from 'react';
 import { ReqoreUIProvider } from '@qoretechnologies/reqore';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { FormEngine } from '../src/components/form/engine/FormEngine';
 import {
@@ -20,6 +20,11 @@ import {
   getImmediateValueTypes,
   resolveAutoFieldTypes,
 } from '../src/components/form/fields/auto/AutoFormField';
+import {
+  longestChoiceLabel,
+  OPEN_TYPE_INLINE_BREAKPOINT_PX,
+  OpenTypeFieldLayout,
+} from '../src/components/form/fields/auto/OpenTypeFieldLayout';
 import { FetchContext } from '../src/contexts/FetchContext';
 import { isUntypedOptionType } from '../src/helpers/optionUiTypes';
 import { validateField, validateFieldWithResult } from '../src/helpers/validations';
@@ -1015,5 +1020,73 @@ describe('keeping the value across type changes when it fits without loss', () =
     await waitFor(() => {
       expect(reports.at(-1)).toEqual(['ratio', '4.2', 'string']);
     });
+  });
+
+  it('sizes the open-type selector to the longest choice and switches inline/stacked at 480px', () => {
+    expect(OPEN_TYPE_INLINE_BREAKPOINT_PX).toBe(480);
+    expect(longestChoiceLabel(getImmediateValueTypes())).toBe('Key-value pairs (hash)');
+
+    let observerCallback: ResizeObserverCallback | undefined;
+    const originalRO = globalThis.ResizeObserver;
+    class MockResizeObserver {
+      constructor(cb: ResizeObserverCallback) {
+        observerCallback = cb;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+
+    try {
+      const { container } = render(
+        wrap(
+          <OpenTypeFieldLayout
+            showPicker
+            items={getImmediateValueTypes()}
+            value='string'
+            valueLabel='Text'
+            onChange={vi.fn()}
+          >
+            <input />
+          </OpenTypeFieldLayout>
+        )
+      );
+
+      const wrapper = container.querySelector('.open-field-with-type-picker') as HTMLElement;
+      expect(wrapper).toBeTruthy();
+
+      // At 470px (< 480px): stacked vertically
+      act(() => {
+        observerCallback?.(
+          [{ contentRect: { width: 470 } } as unknown as ResizeObserverEntry],
+          {} as ResizeObserver
+        );
+      });
+      expect(wrapper.getAttribute('data-open-layout')).toBe('stacked');
+
+      // At 480px (>= 480px): side-by-side inline with sizer set to longest choice
+      act(() => {
+        observerCallback?.(
+          [{ contentRect: { width: 480 } } as unknown as ResizeObserverEntry],
+          {} as ResizeObserver
+        );
+      });
+      expect(wrapper.getAttribute('data-open-layout')).toBe('inline');
+      expect(
+        container.querySelector('.open-field-picker-slot')?.getAttribute('data-sizer')
+      ).toBe('Key-value pairs (hash)');
+
+      // At 490px (>= 480px): stays inline
+      act(() => {
+        observerCallback?.(
+          [{ contentRect: { width: 490 } } as unknown as ResizeObserverEntry],
+          {} as ResizeObserver
+        );
+      });
+      expect(wrapper.getAttribute('data-open-layout')).toBe('inline');
+    } finally {
+      globalThis.ResizeObserver = originalRO;
+    }
   });
 });

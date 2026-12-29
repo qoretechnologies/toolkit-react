@@ -1276,3 +1276,221 @@ export const OpenFieldExplicitListAndNumberOnAPhone: Story = {
   },
   play: OpenFieldExplicitListAndNumber.play,
 };
+
+const OpenFieldBoundaryBox = ({ width }: { width: number }) => {
+  const [textVal, setTextVal] = useState<any>('Order summary');
+  const [numVal, setNumVal] = useState<any>(42);
+  return (
+    <div
+      className='open-field-boundary-box'
+      style={{
+        width,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 12,
+      }}
+    >
+      <AutoFormField
+        name='summary'
+        defaultType='any'
+        defaultInternalType='string'
+        value={textVal}
+        onChange={(_n, v) => setTextVal(v)}
+      />
+      <AutoFormField
+        name='count'
+        defaultType='any'
+        defaultInternalType='int'
+        value={numVal}
+        onChange={(_n, v) => setNumVal(v)}
+      />
+    </div>
+  );
+};
+
+export const OpenFieldAt470PxBox: Story = {
+  render: () => <OpenFieldBoundaryBox width={470} />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Two open-type fields inside a 470px box (below the 480px container threshold): each type selector stacks above its editor so narrow boxes never squeeze the field.',
+      },
+    },
+  },
+  async play({ canvasElement }) {
+    await waitFor(
+      () => {
+        const wrappers = Array.from(
+          canvasElement.querySelectorAll<HTMLElement>('.open-field-with-type-picker')
+        );
+        expect(wrappers).toHaveLength(2);
+        for (const wrapper of wrappers) {
+          expect(wrapper.getAttribute('data-open-layout')).toBe('stacked');
+          const picker = wrapper.querySelector('.open-field-type-picker')!.getBoundingClientRect();
+          const editor = wrapper.querySelector('.open-field-editor-slot')!.getBoundingClientRect();
+          expect(picker.bottom).toBeLessThanOrEqual(editor.top + 1);
+        }
+      },
+      { timeout: 10000 }
+    );
+  },
+};
+
+export const OpenFieldAt490PxBox: Story = {
+  render: () => <OpenFieldBoundaryBox width={490} />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The same two open-type fields inside a 490px box (above the 480px container threshold): each type selector sits beside its editor on one row, uniformly sized to the longest type name so both editors start on the same vertical line.',
+      },
+    },
+  },
+  async play({ canvasElement }) {
+    await waitFor(
+      () => {
+        const wrappers = Array.from(
+          canvasElement.querySelectorAll<HTMLElement>('.open-field-with-type-picker')
+        );
+        expect(wrappers).toHaveLength(2);
+        const pickerRects = wrappers.map((w) =>
+          w.querySelector('.open-field-type-picker')!.getBoundingClientRect()
+        );
+        const editorRects = wrappers.map((w) =>
+          w.querySelector('.open-field-editor-slot')!.getBoundingClientRect()
+        );
+        for (let i = 0; i < wrappers.length; i++) {
+          expect(wrappers[i].getAttribute('data-open-layout')).toBe('inline');
+          expect(pickerRects[i].right).toBeLessThanOrEqual(editorRects[i].left + 1);
+          expect(Math.abs(pickerRects[i].top - editorRects[i].top)).toBeLessThanOrEqual(2);
+        }
+        // Uniform width across all selectors so both editors start at one vertical line
+        expect(Math.abs(pickerRects[0].width - pickerRects[1].width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(editorRects[0].left - editorRects[1].left)).toBeLessThanOrEqual(1);
+      },
+      { timeout: 10000 }
+    );
+  },
+};
+
+const OpenFieldListAndKeyValueForm = () => {
+  const [val, setVal] = useState<any>({
+    label: { type: 'string', value: 'Primary order' },
+    tags: {
+      type: 'list',
+      value: [
+        { type: 'string', value: 'priority' },
+        { type: 'string', value: 'billing' },
+      ],
+    },
+    metadata: {
+      type: 'hash',
+      value: {
+        env: 'production',
+        region: 'eu-central',
+      },
+    },
+  });
+  return (
+    <FormEngine
+      compact
+      expandMode='multi'
+      initialExpandedOptions={['label', 'tags', 'metadata']}
+      name='openFieldListHashDemo'
+      options={{
+        label: {
+          type: 'any',
+          ui_type: 'any',
+          display_name: 'Label',
+          short_desc: 'Plain text value.',
+          preselected: true,
+        },
+        tags: {
+          type: 'auto',
+          ui_type: 'auto',
+          display_name: 'Tags',
+          short_desc: 'List editor beside its selector.',
+          preselected: true,
+        },
+        metadata: {
+          type: 'any',
+          ui_type: 'any',
+          display_name: 'Metadata',
+          short_desc: 'Key-value editor beside its selector.',
+          preselected: true,
+        },
+      }}
+      value={val}
+      onChange={(_n, v) => setVal(v)}
+    />
+  );
+};
+
+export const OpenFieldListAndKeyValue: Story = {
+  render: () => <OpenFieldListAndKeyValueForm />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A wide compact form holding Text, List, and Key-value pairs (hash) open-type fields: every selector stands at the left level with the first line, all three selectors share the width of the longest type name, and all three editors align on one left edge.',
+      },
+    },
+  },
+  async play({ canvasElement }) {
+    await waitFor(
+      () => {
+        const wrappers = Array.from(
+          canvasElement.querySelectorAll<HTMLElement>('.open-field-with-type-picker')
+        );
+        expect(wrappers).toHaveLength(3);
+        const pickerRects = wrappers.map((w) =>
+          w.querySelector('.open-field-type-picker')!.getBoundingClientRect()
+        );
+        const editorRects = wrappers.map((w) =>
+          w.querySelector('.open-field-editor-slot')!.getBoundingClientRect()
+        );
+        for (let i = 0; i < wrappers.length; i++) {
+          expect(wrappers[i].getAttribute('data-open-layout')).toBe('inline');
+          expect(pickerRects[i].right).toBeLessThanOrEqual(editorRects[i].left + 1);
+          expect(Math.abs(pickerRects[i].top - editorRects[i].top)).toBeLessThanOrEqual(2);
+          expect(Math.abs(pickerRects[i].width - pickerRects[0].width)).toBeLessThanOrEqual(1);
+          expect(Math.abs(editorRects[i].left - editorRects[0].left)).toBeLessThanOrEqual(1);
+        }
+      },
+      { timeout: 10000 }
+    );
+  },
+};
+
+export const OpenFieldInA420PxDrawer: Story = {
+  render: () => (
+    <div style={{ display: 'flex', justifyContent: 'flex-end', width: '100%' }}>
+      <div style={{ width: 420, padding: 16, boxSizing: 'border-box' }}>
+        <OpenFieldReadForm />
+      </div>
+    </div>
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A compact form with open-type fields inside a 420px drawer on a wide screen: because the container box is narrower than 480px, the type selectors stack above their editors rather than squeezing the fields.',
+      },
+    },
+  },
+  async play({ canvasElement }) {
+    await waitFor(
+      () => {
+        const wrappers = Array.from(
+          canvasElement.querySelectorAll<HTMLElement>('.open-field-with-type-picker')
+        );
+        expect(wrappers).toHaveLength(2);
+        for (const wrapper of wrappers) {
+          expect(wrapper.getAttribute('data-open-layout')).toBe('stacked');
+        }
+      },
+      { timeout: 10000 }
+    );
+  },
+};

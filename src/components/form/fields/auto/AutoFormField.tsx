@@ -55,6 +55,7 @@ import RadioGroupFormField from '../radio-group/RadioGroup';
 import { RichTextFormField } from '../rich-text/RichText';
 import { SchemaDefinitionEditor } from '../schema-definition';
 import { useHostEditorValue } from './hostEditorValue';
+import { OpenTypeFieldLayout } from './OpenTypeFieldLayout';
 import { IDataSchemaDefinition } from '../schema-definition/types';
 import { ISelectFormFieldItem, SelectFormField } from '../select/Select';
 import type { TSelectFieldCollectionGroups } from '../select/SelectCollection';
@@ -1545,64 +1546,32 @@ function AutoField<T = any>({
         fluid
         style={showPicker ? { ...(rest.style as React.CSSProperties), gap: 5 } : rest.style}
       >
-        {showPicker && (
-          pickerTrailing ?
-            <div
-              className='open-field-picker-row'
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 5,
-                width: '100%',
-                minWidth: 0,
-              }}
-            >
-              <SelectFormField
-                className='open-field-type-picker'
-                fixed
-                minimal={rest.minimal}
-                size={rest.size}
-                items={types as ISelectFormFieldItem[]}
-                /* A count on a fixed list of types says nothing the open list
-                   does not; the IDE's picker shows none either. */
-                hideItemCount
-                value={pickerValue}
-                valueLabel={getImmediateValueTypeLabel(pickerValue)}
-                onChange={(value) => {
-                  handleTypeChange(name, value as IQorusType);
-                }}
-              />
-              {pickerTrailing}
-            </div>
-          : <SelectFormField
-              className='open-field-type-picker'
+        <OpenTypeFieldLayout
+          showPicker={showPicker}
+          items={types as ISelectFormFieldItem[]}
+          value={pickerValue}
+          valueLabel={getImmediateValueTypeLabel(pickerValue)}
+          size={rest.size}
+          minimal={rest.minimal}
+          disabled={rest.disabled}
+          pickerTrailing={pickerTrailing}
+          onChange={(nextType) => {
+            handleTypeChange(name, nextType as IQorusType);
+          }}
+        >
+          {renderField(currentInternalType)}
+          {renderAllowedValues(currentInternalType)}
+          {canBeNull && (
+            <ReqoreButton
+              intent={isSetToNull ? 'warning' : undefined}
+              icon={isSetToNull ? 'CloseLine' : undefined}
+              onClick={handleNullToggle}
               fixed
-              minimal={rest.minimal}
-              size={rest.size}
-              items={types as ISelectFormFieldItem[]}
-              /* A count on a fixed list of types says nothing the open list
-                 does not; the IDE's picker shows none either. */
-              hideItemCount
-              value={pickerValue}
-              valueLabel={getImmediateValueTypeLabel(pickerValue)}
-              onChange={(value) => {
-                handleTypeChange(name, value as IQorusType);
-              }}
-            />
-        )}
-        {renderField(currentInternalType)}
-        {renderAllowedValues(currentInternalType)}
-        {canBeNull && (
-          <ReqoreButton
-            intent={isSetToNull ? 'warning' : undefined}
-            icon={isSetToNull ? 'CloseLine' : undefined}
-            onClick={handleNullToggle}
-            fixed
-          >
-            {isSetToNull ? fieldWords.unsetNull : fieldWords.setAsNull}
-          </ReqoreButton>
-        )}
+            >
+              {isSetToNull ? fieldWords.unsetNull : fieldWords.setAsNull}
+            </ReqoreButton>
+          )}
+        </OpenTypeFieldLayout>
       </ReqoreControlGroup>
     </ReqoreErrorBoundary>
   );
