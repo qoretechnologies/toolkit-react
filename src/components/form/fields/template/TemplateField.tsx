@@ -1118,17 +1118,17 @@ const TemplateFieldImpl = memo(
     }, [isEmptyValue, opensOnTemplates, allowTemplates, effectiveIsFunction]);
 
     // When the parent's inline type selector switches an open field to a
-    // concrete type (clearing its value), leave legacy template mode just as
-    // "Set custom value" used to.
+    // concrete type (either clearing or losslessly converting the value), leave
+    // legacy template mode just as "Set custom value" used to.
     const prevTypeRef = useRef(type);
     useEffect(() => {
       const changed = prevTypeRef.current !== type;
       prevTypeRef.current = type;
-      if (changed && isTemplate && !typeIsAnyLike && isEmptyValue) {
+      if (changed && isTemplate && !typeIsAnyLike && (isEmptyValue || !isValueTemplate(value))) {
         setIsTemplate(false);
         setTemplateValue(null);
       }
-    }, [type, isTemplate, typeIsAnyLike, isEmptyValue]);
+    }, [type, isTemplate, typeIsAnyLike, isEmptyValue, value]);
 
     useEffect(() => {
       if (allowCustomValues && isTemplate && value && !isValueTemplate(value)) {

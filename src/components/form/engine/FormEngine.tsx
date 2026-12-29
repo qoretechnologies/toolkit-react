@@ -101,6 +101,7 @@ import { queryUnlessCancelled } from '../../../utils/queryUnlessCancelled';
 import { Description } from '../../Description';
 import { FocusedEditing } from '../../FocusedEditing';
 import {
+  convertValueForTypeChange,
   editorTypeOf,
   getImmediateValueTypeLabel,
   getImmediateValueTypes,
@@ -4557,7 +4558,15 @@ const FormEngineImpl = ({
                       value={openPickerValue}
                       valueLabel={getImmediateValueTypeLabel(openPickerValue)}
                       onChange={(nextType) =>
-                        handleValueChange(optionName, undefined, nextType as TQorusType)
+                        handleValueChange(
+                          optionName,
+                          convertValueForTypeChange(
+                            expressionAwareValue,
+                            nextType as string,
+                            openPickerValue
+                          ),
+                          nextType as TQorusType
+                        )
                       }
                     />
                   </div>

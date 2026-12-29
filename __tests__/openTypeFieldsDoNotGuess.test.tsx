@@ -15,6 +15,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { FormEngine } from '../src/components/form/engine/FormEngine';
 import {
   AutoFormField,
+  convertValueForTypeChange,
   getImmediateValueTypeLabel,
   getImmediateValueTypes,
   resolveAutoFieldTypes,
@@ -803,4 +804,216 @@ describe('open-type selector presentation and deduplication', () => {
       });
     }
   );
+});
+
+describe('keeping the value across type changes when it fits without loss', () => {
+  it('converts between text and whole number (int) both ways, and clears values that do not fit', () => {
+    expect(convertValueForTypeChange('42', 'int', 'string')).toBe(42);
+    expect(convertValueForTypeChange('-7', 'int', 'string')).toBe(-7);
+    expect(convertValueForTypeChange('0', 'int', 'string')).toBe(0);
+    expect(convertValueForTypeChange(42, 'string', 'int')).toBe('42');
+    expect(convertValueForTypeChange(-7, 'string', 'int')).toBe('-7');
+    expect(convertValueForTypeChange(0, 'string', 'int')).toBe('0');
+
+    // Does not fit without loss -> cleared
+    expect(convertValueForTypeChange('4.2', 'int', 'string')).toBeUndefined();
+    expect(convertValueForTypeChange('42px', 'int', 'string')).toBeUndefined();
+    expect(convertValueForTypeChange('hello', 'int', 'string')).toBeUndefined();
+    expect(convertValueForTypeChange('9007199254740993', 'int', 'string')).toBeUndefined();
+    expect(convertValueForTypeChange(4.2, 'int', 'float')).toBeUndefined();
+    expect(convertValueForTypeChange(true, 'int', 'bool')).toBeUndefined();
+  });
+
+  it('converts between text and decimal (float) both ways, and between int and float when lossless', () => {
+    expect(convertValueForTypeChange('4.2', 'float', 'string')).toBe(4.2);
+    expect(convertValueForTypeChange('42', 'float', 'string')).toBe(42);
+    expect(convertValueForTypeChange('-0.5', 'float', 'string')).toBe(-0.5);
+    expect(convertValueForTypeChange(4.2, 'string', 'float')).toBe('4.2');
+    expect(convertValueForTypeChange(42, 'float', 'int')).toBe(42);
+    expect(convertValueForTypeChange(42, 'int', 'float')).toBe(42);
+
+    // Does not fit without loss -> cleared
+    expect(convertValueForTypeChange('4.2abc', 'float', 'string')).toBeUndefined();
+    expect(convertValueForTypeChange('hello', 'float', 'string')).toBeUndefined();
+    expect(convertValueForTypeChange('', 'float', 'string')).toBeUndefined();
+    expect(convertValueForTypeChange(false, 'float', 'bool')).toBeUndefined();
+  });
+
+  it('converts between text "true"/"false" and yes/no (bool) both ways, and clears non-boolean text', () => {
+    expect(convertValueForTypeChange('true', 'bool', 'string')).toBe(true);
+    expect(convertValueForTypeChange('false', 'bool', 'string')).toBe(false);
+    expect(convertValueForTypeChange(' TRUE ', 'bool', 'string')).toBe(true);
+    expect(convertValueForTypeChange(true, 'string', 'bool')).toBe('true');
+    expect(convertValueForTypeChange(false, 'string', 'bool')).toBe('false');
+
+    // Does not fit without loss -> cleared
+    expect(convertValueForTypeChange('yes', 'bool', 'string')).toBeUndefined();
+    expect(convertValueForTypeChange('1', 'bool', 'string')).toBeUndefined();
+    expect(convertValueForTypeChange('hello', 'bool', 'string')).toBeUndefined();
+    expect(convertValueForTypeChange(1, 'bool', 'int')).toBeUndefined();
+  });
+
+  it('converts between ISO date text and date both ways, and clears non-ISO or invalid dates', () => {
+    expect(convertValueForTypeChange('2026-12-29', 'date', 'string')).toBe('2026-12-29');
+    expect(convertValueForTypeChange('2026-12-29T10:30:00Z', 'date', 'string')).toBe(
+      '2026-12-29T10:30:00Z'
+    );
+    expect(convertValueForTypeChange('2026-12-29T10:30:00+01:00', 'date', 'string')).toBe(
+      '2026-12-29T10:30:00+01:00'
+    );
+    expect(convertValueForTypeChange('2026-12-29T10:30:00Z', 'string', 'date')).toBe(
+      '2026-12-29T10:30:00Z'
+    );
+    const instant = new Date('2026-12-29T10:30:00.000Z');
+    expect(convertValueForTypeChange(instant, 'date', 'any')).toBe('2026-12-29T10:30:00.000Z');
+    expect(convertValueForTypeChange(instant, 'string', 'date')).toBe('2026-12-29T10:30:00.000Z');
+
+    // Non-ISO or impossible dates -> cleared
+    expect(convertValueForTypeChange('42', 'date', 'string')).toBeUndefined();
+    expect(convertValueForTypeChange('hello', 'date', 'string')).toBeUndefined();
+    expect(convertValueForTypeChange('12/29/2026', 'date', 'string')).toBeUndefined();
+    expect(convertValueForTypeChange('2026-02-30', 'date', 'string')).toBeUndefined();
+    expect(convertValueForTypeChange('2026-13-01', 'date', 'string')).toBeUndefined();
+  });
+
+  it('clears composite values when switching to text, and clears text when switching to composite or binary types', () => {
+    expect(convertValueForTypeChange({ a: 1 }, 'string', 'hash')).toBeUndefined();
+    expect(convertValueForTypeChange(['a', 'b'], 'string', 'list')).toBeUndefined();
+    expect(convertValueForTypeChange({ r: 10, g: 20, b: 30 }, 'string', 'rgbcolor')).toBeUndefined();
+
+    expect(convertValueForTypeChange('hello', 'list', 'string')).toBeUndefined();
+    expect(convertValueForTypeChange('hello', 'hash', 'string')).toBeUndefined();
+    expect(convertValueForTypeChange('hello', 'rgbcolor', 'string')).toBeUndefined();
+    expect(convertValueForTypeChange('hello', 'binary', 'string')).toBeUndefined();
+    expect(convertValueForTypeChange({ r: 10, g: 20, b: 30 }, 'hash', 'rgbcolor')).toBeUndefined();
+  });
+
+  it('keeps "42" when switching an open FormEngine field to Whole number and back to Text, and clears "hello"', async () => {
+    const changes: Record<string, { type?: string; value?: unknown }>[] = [];
+
+    const StatefulOpenForm = () => {
+      const [val, setVal] = useState<Record<string, { type?: string; value?: unknown }>>({
+        amount: { type: 'string', value: '42' },
+        note: { type: 'string', value: 'hello' },
+      });
+      return (
+        <FormEngine
+          name='preserve-value-type-change-test'
+          options={{
+            amount: { type: 'any', display_name: 'Amount', required: true },
+            note: { type: 'any', display_name: 'Note', required: true },
+          }}
+          value={val as never}
+          onChange={(_name, next) => {
+            const nextMap = (next ?? {}) as Record<string, { type?: string; value?: unknown }>;
+            changes.push(nextMap);
+            setVal(nextMap);
+          }}
+        />
+      );
+    };
+
+    const { container } = render(wrap(<StatefulOpenForm />));
+
+    const pickerFor = (displayName: string) =>
+      waitFor(() => {
+        const pickers = Array.from(container.querySelectorAll<HTMLElement>('.open-field-type-picker'));
+        const found = pickers.find((picker) =>
+          picker
+            .closest('.reqore-panel')
+            ?.textContent?.toLowerCase()
+            .includes(displayName.toLowerCase())
+        );
+        expect(found).toBeTruthy();
+        return found!;
+      });
+
+    const pickOption = async (label: string) => {
+      const option = await waitFor(() => {
+        const matches = screen
+          .queryAllByText(label)
+          .filter((el) => !el.closest('.open-field-type-picker'));
+        expect(matches.length).toBeGreaterThan(0);
+        return matches[0];
+      });
+      fireEvent.click(option);
+    };
+
+    // "42" -> Whole number keeps 42 as int
+    fireEvent.click(await pickerFor('Amount'));
+    await pickOption('Whole number');
+    await waitFor(() => {
+      expect(changes.at(-1)?.amount).toEqual({ type: 'int', value: 42 });
+    });
+
+    // 42 -> Text keeps "42" as string
+    fireEvent.click(await pickerFor('Amount'));
+    await pickOption('Text');
+    await waitFor(() => {
+      expect(changes.at(-1)?.amount).toEqual({ type: 'string', value: '42' });
+    });
+
+    // "hello" -> Whole number clears incompatible text
+    fireEvent.click(await pickerFor('Note'));
+    await pickOption('Whole number');
+    await waitFor(() => {
+      expect(changes.at(-1)?.note).toEqual({ type: 'int', value: undefined });
+    });
+  });
+
+  it('keeps "4.2" when switching a standalone AutoFormField to Number and back to Text', async () => {
+    const reports: [string, unknown, string | undefined][] = [];
+
+    const StatefulAuto = () => {
+      const [val, setVal] = useState<unknown>('4.2');
+      const [internalType, setInternalType] = useState<string>('string');
+      return (
+        <AutoFormField
+          name='ratio'
+          defaultType='any'
+          defaultInternalType={internalType}
+          value={val}
+          onChange={(n, v, t) => {
+            reports.push([n, v, t]);
+            setVal(v);
+            if (t) setInternalType(t);
+          }}
+        />
+      );
+    };
+
+    const { container } = render(wrap(<StatefulAuto />));
+
+    const getPicker = () =>
+      waitFor(() => {
+        const el = container.querySelector<HTMLElement>('.open-field-type-picker');
+        expect(el).toBeTruthy();
+        return el!;
+      });
+
+    const pickOption = async (label: string) => {
+      const option = await waitFor(() => {
+        const matches = screen
+          .queryAllByText(label)
+          .filter((el) => !el.closest('.open-field-type-picker'));
+        expect(matches.length).toBeGreaterThan(0);
+        return matches[0];
+      });
+      fireEvent.click(option);
+    };
+
+    // "4.2" -> Number keeps 4.2 as float
+    fireEvent.click(await getPicker());
+    await pickOption('Number');
+    await waitFor(() => {
+      expect(reports.at(-1)).toEqual(['ratio', 4.2, 'float']);
+    });
+
+    // 4.2 -> Text keeps "4.2" as string
+    fireEvent.click(await getPicker());
+    await pickOption('Text');
+    await waitFor(() => {
+      expect(reports.at(-1)).toEqual(['ratio', '4.2', 'string']);
+    });
+  });
 });

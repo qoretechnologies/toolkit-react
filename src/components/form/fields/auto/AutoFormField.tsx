@@ -240,6 +240,159 @@ export const DefaultNoSoftTypes = getImmediateValueTypes();
 export const editorTypeOf = <T extends string | undefined | null>(type: T): T =>
   (typeof type === 'string' && /^soft[a-z]/.test(type) ? type.slice(4) : type) as T;
 
+/** Whole number as typed: optional sign and digits. */
+const LOSSLESS_WHOLE_NUMBER = /^[-+]?\d+$/;
+/** Decimal number as typed: optional sign, digits with optional point, optional exponent. */
+const LOSSLESS_DECIMAL_NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+/** Strict ISO 8601 date (`YYYY-MM-DD`) or datetime (`YYYY-MM-DDTHH:mm[:ss[.sss]][Z|±HH:MM]`). */
+const LOSSLESS_ISO_DATE =
+  /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+
+const isValidIsoDateString = (text: string): boolean => {
+  const match = LOSSLESS_ISO_DATE.exec(text);
+  if (!match) {
+    return false;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day
+  ) {
+    return false;
+  }
+  if (match[4] !== undefined) {
+    const hour = Number(match[4]);
+    const minute = Number(match[5]);
+    const second = match[6] !== undefined ? Number(match[6]) : 0;
+    if (hour > 23 || minute > 59 || second > 59) {
+      return false;
+    }
+  }
+  return !Number.isNaN(Date.parse(text.replace(' ', 'T')));
+};
+
+/**
+ * Converts a held value to `nextType` when it fits without loss; otherwise
+ * returns `undefined` so the new editor starts empty instead of silently
+ * truncating or coercing incompatible data.
+ *
+ * Examples:
+ * - `"42"` -> `int`: `42`; `"4.2"` -> `int`: `undefined`
+ * - `"4.2"` / `42` -> `float`: `4.2` / `42`
+ * - `"true"` / `"false"` -> `bool`: `true` / `false`
+ * - ISO date string -> `date`: kept; `"42"` / `"hello"` -> `date`: `undefined`
+ * - Any single scalar (`string`, `number`, `boolean`, `Date`) -> `string`: text
+ * - Composite values (`hash`, `list`, `rgbcolor`) -> `string`: `undefined`
+ */
+export const convertValueForTypeChange = (
+  value: unknown,
+  nextType: string | undefined,
+  currentType?: string
+): unknown => {
+  if (value === undefined || value === null || !nextType) {
+    return undefined;
+  }
+  const target = editorTypeOf(nextType);
+  const current = editorTypeOf(currentType);
+
+  switch (target) {
+    case 'int': {
+      if (typeof value === 'number') {
+        return Number.isSafeInteger(value) ? (Object.is(value, -0) ? 0 : value) : undefined;
+      }
+      if (typeof value === 'string') {
+        const trimmed = value.trim();
+        if (!LOSSLESS_WHOLE_NUMBER.test(trimmed)) {
+          return undefined;
+        }
+        const parsed = Number(trimmed);
+        return Number.isSafeInteger(parsed) ? (Object.is(parsed, -0) ? 0 : parsed) : undefined;
+      }
+      return undefined;
+    }
+    case 'float':
+    case 'number': {
+      if (typeof value === 'number') {
+        return Number.isFinite(value) ? (Object.is(value, -0) ? 0 : value) : undefined;
+      }
+      if (typeof value === 'string') {
+        const trimmed = value.trim();
+        if (!LOSSLESS_DECIMAL_NUMBER.test(trimmed)) {
+          return undefined;
+        }
+        const parsed = Number(trimmed);
+        return Number.isFinite(parsed) ? (Object.is(parsed, -0) ? 0 : parsed) : undefined;
+      }
+      return undefined;
+    }
+    case 'bool': {
+      if (typeof value === 'boolean') {
+        return value;
+      }
+      if (typeof value === 'string') {
+        const lower = value.trim().toLowerCase();
+        if (lower === 'true') return true;
+        if (lower === 'false') return false;
+      }
+      return undefined;
+    }
+    case 'date': {
+      if (value instanceof Date) {
+        return !Number.isNaN(value.getTime()) ? value.toISOString() : undefined;
+      }
+      if (typeof value === 'string') {
+        const trimmed = value.trim();
+        return isValidIsoDateString(trimmed) ? trimmed : undefined;
+      }
+      return undefined;
+    }
+    case 'string':
+    case 'long-string': {
+      if (typeof value === 'string') {
+        return value === '' ? undefined : value;
+      }
+      if (typeof value === 'number') {
+        return Number.isFinite(value) ? String(Object.is(value, -0) ? 0 : value) : undefined;
+      }
+      if (typeof value === 'boolean') {
+        return value ? 'true' : 'false';
+      }
+      if (value instanceof Date) {
+        return !Number.isNaN(value.getTime()) ? value.toISOString() : undefined;
+      }
+      return undefined;
+    }
+    case 'list':
+      return Array.isArray(value) ? value : undefined;
+    case 'hash':
+      return typeof value === 'object' &&
+        !Array.isArray(value) &&
+        !(value instanceof Date) &&
+        current !== 'rgbcolor' ?
+          value
+        : undefined;
+    case 'rgbcolor':
+      return typeof value === 'object' &&
+        !Array.isArray(value) &&
+        'r' in value &&
+        'g' in value &&
+        'b' in value ?
+          value
+        : undefined;
+    case 'binary':
+      return current === 'binary' && typeof value === 'string' && value !== '' ? value : undefined;
+    default:
+      return current && current === target ? value : undefined;
+  }
+};
+
 /**
  * The type a field is declared as (`type`) and the type its value is edited as (`internalType`), as it
  * mounts: the declared `defaultType`, or the value's own type where none is declared; an untyped field
@@ -548,8 +701,9 @@ function AutoField<T = any>({
   );
 
   const handleTypeChange: (name: string, type?: IQorusType) => void = (name, type) => {
+    const converted = convertValueForTypeChange(value, type, currentInternalType);
     setInternalType(type);
-    onChange?.(name, undefined, type, false);
+    onChange?.(name, converted, type, false);
   };
 
   const handleNullToggle = () => {
