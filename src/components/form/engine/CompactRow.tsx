@@ -148,6 +148,7 @@ const COMPACT_COMPLEX_TYPES = new Set([
   'array-auto',
   'file',
   'file-string',
+  'file-as-string',
   'richtext',
   'long-string',
   'any',
@@ -785,13 +786,13 @@ export const CompactRow = memo(
 
       /* A value that is a web address is a link to it, in an editable row and a read-only one: it opens in a
          new tab, and a click or a key on it follows it and does not open the row. Only the value as typed: a
-         value drawn as a label
-         or masked is not its address. */
+         value drawn as a label or masked is not its address. Drawn in the row's own value color (`cKey`), never
+         `cInfo` (a host's `intents.info` is a surface fill and may be a dark neutral grey on dark surfaces). */
       const link = formatted === field?.value ? webLinkOf(formatted) : undefined;
       return withExpressionMarker(
         <span style={textStyle}>
           {link ?
-            <WebLink address={link} color={cInfo} />
+            <WebLink address={link} color={cKey} />
           : formatted}
         </span>
       );

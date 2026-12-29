@@ -20,6 +20,8 @@ import { Accept, DropzoneOptions, useDropzone } from 'react-dropzone';
 // Direct import — circular dep is safe because modules are loaded before any component renders
 import { FormEngine } from '../../engine/FormEngine';
 import { useReqraftLabels } from '../../../../helpers/reqraftLabels';
+import { useCoarsePointer } from '../../../../hooks/useCoarsePointer';
+import { useReadableOpacity } from '../../../../hooks/useReadableOpacity';
 
 export interface IFileFormFieldValue {
   name?: string;
@@ -62,6 +64,8 @@ export const ReqraftFileFormField = memo(
     ...rest
   }: IReqraftFileFormFieldProps) => {
     const fieldWords = useReqraftLabels().fields;
+    const isTouch = useCoarsePointer();
+    const hintOpacity = useReadableOpacity(0.6);
     const contentStyle: React.CSSProperties = useMemo(
       (): React.CSSProperties => ({
         display: 'flex',
@@ -104,12 +108,12 @@ export const ReqraftFileFormField = memo(
         }
 
         return (
-          <ReqoreP intent='muted' size='small'>
+          <ReqoreP size='small' effect={{ opacity: hintOpacity }}>
             {extensions.join(', ')}
           </ReqoreP>
         );
       },
-      [extensions]
+      [extensions, hintOpacity]
     );
 
     useEffect(() => {
@@ -186,7 +190,8 @@ export const ReqraftFileFormField = memo(
           <input {...getInputProps()} />
           <ReqoreControlGroup vertical horizontalAlign='center'>
             <ReqoreH4 size='small'>
-              <ReqoreIcon icon='FileAddLine' size='small' /> {fieldWords.clickOrDropFiles}
+              <ReqoreIcon icon='FileAddLine' size='small' />{' '}
+              {isTouch ? fieldWords.chooseFiles : fieldWords.clickOrDropFiles}
             </ReqoreH4>
             {renderExtensions()}
           </ReqoreControlGroup>
@@ -202,6 +207,7 @@ export const ReqraftFileFormField = memo(
       contentStyle,
       multiple,
       fieldWords,
+      isTouch,
     ]);
 
     if (!argSchema && !argSchemaLoading) {

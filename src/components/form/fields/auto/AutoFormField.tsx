@@ -46,6 +46,7 @@ import ColorFormField from '../color/Color';
 import CronFormField from '../cron/Cron';
 import { DateFormField } from '../date/Date';
 import { IFileFormFieldValue, ReqraftFileFormField } from '../file/File';
+import { ReqraftFileAsStringFormField } from '../file/FileAsString';
 import { withCodeFont } from '../codeFont';
 import LongStringFormField from '../long-string/LongString';
 import MarkdownFormField from '../markdown/Markdown';
@@ -1168,8 +1169,7 @@ function AutoField<T = any>({
             />
           );
         }
-        case 'file':
-        case 'file-as-string': {
+        case 'file': {
           return (
             <ReqraftFileFormField
               onChange={(val) => handleChange(name, val)}
@@ -1177,6 +1177,21 @@ function AutoField<T = any>({
               value={value as IFileFormFieldValue}
               argSchema={finalArgSchema as any}
               {...rest}
+            />
+          );
+        }
+        case 'file-as-string': {
+          return (
+            <ReqraftFileAsStringFormField
+              onChange={(val) => handleChange(name, val)}
+              options={rest.type_options}
+              value={typeof value === 'string' ? value : undefined}
+              sensitive={(rest as { sensitive?: boolean }).sensitive}
+              disabled={rest.disabled}
+              readonly={rest.readonly}
+              readOnly={rest.readOnly}
+              size={rest.size}
+              aria-label={rest['aria-label']}
             />
           );
         }

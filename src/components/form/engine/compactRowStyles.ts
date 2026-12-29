@@ -737,6 +737,7 @@ export const StyledRowValue = styled.div<{ $color: string; $empty?: boolean }>`
   /* A value that is a web address: a link, underlined, broken anywhere so a long one wraps inside the row, with a
      focus ring of its own color when reached with the keyboard. */
   .options-readfirst-link {
+    color: inherit;
     text-decoration: underline;
     text-underline-offset: 2px;
     overflow-wrap: anywhere;

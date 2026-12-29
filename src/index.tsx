@@ -20,6 +20,7 @@ export type {
   IReqraftTemplateGroups,
   ITemplatesPayload,
 } from './helpers/templates';
+export { stripSensitiveOptions } from './helpers/options';
 export {
   validateField,
   validateFieldWithResult,

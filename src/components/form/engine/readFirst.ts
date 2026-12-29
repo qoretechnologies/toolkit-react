@@ -15,6 +15,7 @@ import { IExpressionValue } from '../expressions/types';
 import yaml from 'js-yaml';
 import type { TFormValueLabel } from './valueLabel';
 import { formatTimeoutValue, richtextToString } from '../../../helpers/common';
+import { inlineFileAsStringByteSize, isInlineFileAsString } from '../fields/file/fileAsStringCodec';
 import { firstDeclaredType } from '../../../helpers/optionUiTypes';
 import { findAllowedValueOption } from '../../../helpers/allowedValues';
 import { isOptionValueEmpty } from '../../../helpers/validations';
@@ -744,6 +745,13 @@ export const formatOptionValue = (
 
   if (type === 'file') {
     return formatFileValue(value) ?? reqraftLabels().formEngine.set;
+  }
+
+  if (type === 'file-as-string' && typeof value === 'string') {
+    if (isInlineFileAsString(value)) {
+      return `${reqraftLabels().fields.uploadedFile} (${formatBytes(inlineFileAsStringByteSize(value))})`;
+    }
+    return value;
   }
 
   if (type === 'richtext') {

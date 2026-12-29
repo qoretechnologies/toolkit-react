@@ -189,3 +189,54 @@ export const getRefusalMessage = <T extends ISchemaMessage>(messages?: T[]): T |
   messages?.find((message) => message.intent === 'danger') ||
   messages?.find((message) => message.intent === 'warning') ||
   messages?.[0];
+
+/**
+ * Returns a copy of `options` with every option whose schema marks `sensitive: true`
+ * removed (recursing into nested `arg_schema` hashes). Draft persistence uses this so
+ * private keys, passwords and secrets are never written into saved drafts.
+ */
+export const stripSensitiveOptions = <T extends Record<string, any> | undefined>(
+  options: T,
+  schema?: IQorusFormSchema
+): T => {
+  if (!options || typeof options !== 'object' || !schema) {
+    return options;
+  }
+
+  let changed = false;
+  const cleaned: Record<string, any> = {};
+
+  for (const [key, entry] of Object.entries(options)) {
+    const fieldSchema = schema[key] as
+      | (TQorusFormFieldSchema & { sensitive?: boolean; arg_schema?: IQorusFormSchema })
+      | undefined;
+
+    if (fieldSchema?.sensitive) {
+      changed = true;
+      continue;
+    }
+
+    if (fieldSchema?.arg_schema && typeof fieldSchema.arg_schema === 'object' && entry && typeof entry === 'object') {
+      const hasEnvelope = 'value' in entry && typeof entry.value === 'object' && entry.value !== null && !Array.isArray(entry.value);
+      if (hasEnvelope) {
+        const inner = stripSensitiveOptions(entry.value, fieldSchema.arg_schema);
+        if (inner !== entry.value) {
+          changed = true;
+          cleaned[key] = { ...entry, value: inner };
+          continue;
+        }
+      } else if (!Array.isArray(entry)) {
+        const inner = stripSensitiveOptions(entry, fieldSchema.arg_schema);
+        if (inner !== entry) {
+          changed = true;
+          cleaned[key] = inner;
+          continue;
+        }
+      }
+    }
+
+    cleaned[key] = entry;
+  }
+
+  return (changed ? cleaned : options) as T;
+};
