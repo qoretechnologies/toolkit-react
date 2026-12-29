@@ -711,7 +711,8 @@ export const Expression = ({
 
     return Array.from({ length: argCount }, (_, index) => ({
       label: words.moveArgument,
-      icon: 'ArrowLeftRightLine',
+      // the sign of the handle beside the argument: both move it
+      icon: 'Draggable',
       items: [
         ...moves.map(([key, label, icon, target]) => {
           const to = target(index);
