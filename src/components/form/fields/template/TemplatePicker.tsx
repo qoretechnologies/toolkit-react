@@ -49,6 +49,7 @@ import {
   useMarkdownRenderer,
 } from '../../../Description/markdownRendererContext';
 import { markdownToProse } from '../../../../helpers/markdownText';
+import { TEMPLATE_ICON } from '../../../../helpers/templates';
 
 /*
  * The one picker a field's templates are chosen in: a rich-text field's, a DPQL
@@ -118,7 +119,7 @@ const kindIcon = (node: ITemplateNode, isGroup: boolean): IReqoreIconName =>
   : node.kind === 'field' ? 'Database2Line'
   // one of the field's own choices, drawn as its chip is
   : node.kind === 'choice' ? 'ListCheck'
-  : 'ExchangeDollarLine';
+  : TEMPLATE_ICON;
 
 // a group whose members have come and are none is no group: it opens on nothing
 const isGroup = (node: ITemplateNode) =>

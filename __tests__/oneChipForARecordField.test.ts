@@ -30,7 +30,7 @@ describe('a record field written in DPQL', () => {
 
     expect(field).toMatchObject({
       label: 'record: orders[*].id',
-      icon: 'ExchangeDollarLine',
+      icon: 'BracesLine',
     });
     // an output's chip is the plain one: blue means only that a filter is on
     expect(field).not.toHaveProperty('intent');

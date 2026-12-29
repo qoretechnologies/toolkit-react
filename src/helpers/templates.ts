@@ -83,6 +83,9 @@ export type TReferenceChipProps = Pick<
   'size' | 'effect' | 'wrap' | 'paddingSize' | 'asBadge' | 'compact'
 >;
 
+/** The one sign of a template: the button that picks one, the menu entry, and the chip a chosen one is drawn as. */
+export const TEMPLATE_ICON = 'BracesLine' as const;
+
 /**
  * A reference chip as every view draws it - the read summary (`TemplateText`), the read-only chip, the rich
  * text editor and the expression editor: one chip, so a reference is the same size wherever it is shown, at

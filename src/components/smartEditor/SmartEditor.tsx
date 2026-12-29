@@ -55,6 +55,7 @@ import { openLoneGroup, withServerCompletions } from '../../helpers/templateTree
 import type { ILspCompletionItem } from '../../utils/lspClient.types';
 import { commitTypedReferences, drawRechipped } from './typedReferences';
 import { useEditingAids } from './useEditingAids';
+import { TEMPLATE_ICON } from '../../helpers/templates';
 
 // One-Dark-ish palette keyed off the LSP semantic-token legend; absent
 // types fall through to Slate's default text color.
@@ -344,7 +345,7 @@ const TemplateButton = ({
   return (
     <ReqoreButton
       className='smart-editor-template-button'
-      icon='MoneyDollarCircleLine'
+      icon={TEMPLATE_ICON}
       fixed
       size={size ?? 'normal'}
       aria-label={editorWords.insertTemplate}

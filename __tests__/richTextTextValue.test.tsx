@@ -57,7 +57,7 @@ describe("RichTextFormField valueFormat='text'", () => {
     expect(paragraph.children[1]).toMatchObject({ type: 'tag', value: '$local:name' });
     expect(editor.props?.getTagProps(paragraph.children[1])).toMatchObject({
       label: 'Customer Name',
-      icon: 'ExchangeDollarLine',
+      icon: 'BracesLine',
     });
   });
 

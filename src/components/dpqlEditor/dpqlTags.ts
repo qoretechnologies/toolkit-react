@@ -14,6 +14,7 @@ import {
   REFERENCE_CHIP_PROPS,
   templateTooltip,
   TTemplateMeta,
+  TEMPLATE_ICON,
 } from '../../helpers/templates';
 import { recordTemplateOfReference } from '../../helpers/recordFieldReference';
 import { templateChipLabel } from '../../helpers/templateText';
@@ -108,7 +109,7 @@ export function makeDpqlTagRenderer(
     const named = options.templates && describeTemplateReference(options.templates, template);
     return {
       ...REFERENCE_CHIP_PROPS,
-      icon: 'ExchangeDollarLine',
+      icon: TEMPLATE_ICON,
       /* the catalogue's name for it; else a template keeps the label its element was given (`<key>: <path>`), and a
          field, whose element is labeled with its name, says the template's */
       ...(named?.item ? { label: named.label }
@@ -162,7 +163,7 @@ export function makeDpqlTagRenderer(
           templateChip(template, { tooltip })
         : {
             ...REFERENCE_CHIP_PROPS,
-            icon: 'ExchangeDollarLine',
+            icon: TEMPLATE_ICON,
             label: fieldName,
             tooltip,
             ...getTemplateTagStyle(undefined),

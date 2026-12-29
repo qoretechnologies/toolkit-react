@@ -47,6 +47,7 @@ import {
   describeTemplateReference,
   isValueTemplate,
   templateType,
+  TEMPLATE_ICON,
 } from '../../../../helpers/templates';
 import { classifyTypedText, mightBeDpqlExpression } from '../../../../helpers/dpqlDetection';
 import { templateItemsToShow } from '../../../../helpers/templateItems';
@@ -596,7 +597,7 @@ export const TemplateDropdownSelector = memo(
     const leftIconProps = useMemo(
       (): IReqoreButtonProps['leftIconProps'] => ({
         image: template?.metadata?.image,
-        icon: 'ExchangeDollarLine',
+        icon: TEMPLATE_ICON,
       }),
       [template]
     );
@@ -1855,7 +1856,7 @@ const TemplateFieldImpl = memo(
               [
                 {
                   label: templateLabel ?? fieldWords.useTemplate,
-                  icon: 'MoneyDollarCircleLine' as const,
+                  icon: TEMPLATE_ICON,
                   /* With no template on offer here - a context whose catalogue has none, or none of this
                      type - the way in leads to an empty list: it is shown, not taken, and says why
                      (a context can offer no templates or fields at all). */
@@ -2094,7 +2095,7 @@ const TemplateFieldImpl = memo(
                 {showTemplatesButton && !(showFunctionsDropdown && allowTextExpressions) ?
                   <ReqoreButton
                     transparent
-                    icon='MoneyDollarCircleLine'
+                    icon={TEMPLATE_ICON}
                     className='template-toggle'
                     // none on offer: shown, not taken, and saying why (as the menu's item does)
                     tooltip={
@@ -2781,7 +2782,7 @@ const TemplateFieldImpl = memo(
       if (isTemplate) {
         // SEAM (reqraft): the IDE renders a bare `<ReqoreTag label={templateValue}/>`
         // here; reqraft upgrades the read-only template to a proper picker chip —
-        // the $-dollar icon + resolved display name + app image, colored by the
+        // the { } icon + resolved display name + app image, colored by the
         // IDE's intent scheme. Shared with the compact read-first row.
         return <ReadOnlyTemplateTag value={templateValue} templates={templates} />;
       }
@@ -2831,7 +2832,7 @@ const TemplateFieldImpl = memo(
         {!isTemplate && allowCustomValues && dateTakesTemplates ?
           <TemplateBrowser
             className='date-template-picker'
-            icon='MoneyDollarCircleLine'
+            icon={TEMPLATE_ICON}
             fixed
             compact
             size={rest.size}

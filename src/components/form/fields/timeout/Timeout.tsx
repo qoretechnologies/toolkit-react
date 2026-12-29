@@ -70,7 +70,8 @@ export const TimeoutFormField = memo(
       () =>
         offeredTimeoutUnits(offered.includes(unit) ? offered : [...offered, unit]).map(({ value }) => ({
           value,
-          label: words.timeoutUnits[value] ?? value,
+          // the name the picker lists it by; as `label`, which the picker does not read, it listed the bare key ("ms")
+          display_name: words.timeoutUnits[value] ?? value,
         })),
       [offered, unit, words]
     );
@@ -78,6 +79,7 @@ export const TimeoutFormField = memo(
     return (
       <ReqoreControlGroup stack fluid size={size}>
         <NumberFormField
+          icon='TimeLine'
           {...(rest as any)}
           fluid
           type='int'

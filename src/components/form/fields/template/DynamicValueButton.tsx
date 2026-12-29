@@ -10,6 +10,7 @@ import { IReqoreDropdownProps } from '@qoretechnologies/reqore/dist/components/D
 import React, { memo } from 'react';
 import { IValueTabsLabels, useReqraftLabels } from '../../../../helpers/reqraftLabels';
 import { TemplateBrowser } from './TemplateBrowser';
+import { TEMPLATE_ICON } from '../../../../helpers/templates';
 
 /**
  * What a field's insert button offers, decided once for every field type: a value from where the field is (its
@@ -98,7 +99,7 @@ export const DynamicValueButton = memo(
       return (
         <ReqoreButton
           className='dynamic-value-button'
-          icon='BracesLine'
+          icon={TEMPLATE_ICON}
           tooltip={said.insertAValueTooltip}
           aria-label={said.insertAValue}
           aria-haspopup='dialog'
@@ -120,7 +121,7 @@ export const DynamicValueButton = memo(
         wholeRecords={wholeRecords}
         focusFilter
         handler='click'
-        icon='BracesLine'
+        icon={TEMPLATE_ICON}
         showCaret={false}
         tooltip={said.insertAValueTooltip}
         aria-label={said.insertAValue}

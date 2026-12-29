@@ -180,7 +180,7 @@ export const DEFAULT_FIELD_LABELS: IFieldLabels = {
     weekday: 'Weekday',
   },
   clearCron: 'Clear',
-  timeoutUnits: { ms: 'ms', seconds: 'seconds', minutes: 'minutes', hours: 'hours' },
+  timeoutUnits: { ms: 'milliseconds', seconds: 'seconds', minutes: 'minutes', hours: 'hours' },
   timeoutUnitSymbols: { ms: 'ms', seconds: 's', minutes: 'min', hours: 'h' },
   timeoutAmount: (count, unit) =>
     unit === 'ms' ? `${count} ms`

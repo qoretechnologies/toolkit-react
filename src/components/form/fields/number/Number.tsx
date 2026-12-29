@@ -182,7 +182,6 @@ export const NumberFormField = ({
         {...(rest as any)}
         component={ReqoreInput}
         fluid
-        icon='MoneyDollarCircleLine'
         templates={templates}
         value={text}
         onItemSelect={handleItemSelect}
@@ -201,7 +200,6 @@ export const NumberFormField = ({
   return (
     <ReqoreInput
       fluid
-      icon='MoneyDollarCircleLine'
       value={text}
       onChange={handleInputChange}
       // typed freely, on a numeric keyboard (see above)

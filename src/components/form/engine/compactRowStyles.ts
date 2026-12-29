@@ -1413,6 +1413,16 @@ export const StyledGroupBody = styled.div<{
         &&.readfirst-nested-list > ${FIRST_PLACE} * {
           border-top: 0;
         }
+        /* No section means no header above the first row either: an open row's tint starts at the list's
+           own top, so it takes the corners there that the last row takes at the bottom. An open field
+           alone in its form was square at the top and round at the bottom. */
+        &&.readfirst-nested-list > :first-child${NOT_PLACE},
+        &&.readfirst-nested-list > :first-child${NOT_PLACE} > :first-child${NOT_PLACE},
+        &&.readfirst-nested-list > ${FIRST_PLACE} *,
+        &&.readfirst-nested-list > ${FIRST_PLACE} * > :first-child {
+          border-top-left-radius: 9px;
+          border-top-right-radius: 9px;
+        }
         &&.readfirst-read-list .readfirst-row,
         &&.readfirst-read-list .options-readfirst-group-label,
         &&.readfirst-read-list .options-readfirst-group-subtitle {

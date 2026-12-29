@@ -54,6 +54,7 @@ import {
   REFERENCE_CHIP_PROPS,
   templateTooltip,
   TTemplateMeta,
+  TEMPLATE_ICON,
 } from '../../../../helpers/templates';
 import { useTemplateBrowseListProps } from './useTemplateTags';
 import { CompletionMenu } from '../../../smartEditor/CompletionMenu';
@@ -814,7 +815,7 @@ const RichTextEditorField = memo(({
           const unlisted =
             standing.unlisted ? unlistedReferenceChipProps(referenceNames, standing) : undefined;
           return {
-            icon: 'ExchangeDollarLine',
+            icon: TEMPLATE_ICON,
             leftIconProps: { image: metadata?.image },
             label: standing.label ?? templateChipLabel(naming, tagValue),
             tooltip:
@@ -846,7 +847,7 @@ const RichTextEditorField = memo(({
         // named as every view names it: where it is, then its name ("Receive order › Event type")
         const listed = describeTemplateReference(naming, tagValue).item;
         return {
-          icon: 'ExchangeDollarLine',
+          icon: TEMPLATE_ICON,
           leftIconProps: {
             image: tag.metadata?.image,
           },
