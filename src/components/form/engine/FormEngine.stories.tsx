@@ -13413,17 +13413,38 @@ const VIEW_ITEM: Record<string, string> = {
   value: '.dynamic-value-plain',
 };
 const valueButtonOf = (row: HTMLElement) => row.querySelector<HTMLElement>('.dynamic-value-button');
+/** Waits until nothing in the row has changed for three frames in a row, each with the timers it set done. */
+const rowAtRest = async (row: HTMLElement) => {
+  let changed = false;
+  const observer = new MutationObserver(() => {
+    changed = true;
+  });
+  observer.observe(row, { attributes: true, characterData: true, childList: true, subtree: true });
+  for (let quiet = 0; quiet < 3; quiet = changed ? 0 : quiet + 1) {
+    changed = false;
+    await new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)));
+  }
+  observer.disconnect();
+};
+/** Opens the button's menu, and waits for the focus to reach its search box. An Escape pressed before that is one in
+ *  the row's text: it closes the row with the menu. The list of an input written as text leaves the focus in the text,
+ *  and so does a touch screen. */
 const openValueMenu = async (row: HTMLElement) => {
+  // pressed as a person does, once the row is drawn: a text editor still placing its caret can miss that the focus left
+  await rowAtRest(row);
   await userEvent.click(valueButtonOf(row) as HTMLElement);
   await waitFor(() => expect(document.querySelector('.reqore-popover-content')).toBeTruthy());
+  const search = document.querySelector('.reqore-popover-content .template-picker-search');
+  if (!search || document.activeElement?.closest('.value-tab-text') || matchMedia('(pointer: coarse)').matches) return;
+  await waitFor(() => expect(document.activeElement?.closest('.reqore-popover-content'), 'the search has the focus').toBeTruthy(), {
+    timeout: 10000,
+  });
 };
-/** Puts the button's menu away with Escape, which also cancels the row's edit (as it does anywhere in a row): the row
- *  is opened again, as a reader who only looked at the menu would have it. */
+/** Puts the button's menu away with Escape: the menu closes and the row stays open. */
 const closeValueMenu = async (row: HTMLElement) => {
-  const field = row.getAttribute('data-field') as string;
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(document.querySelector('.reqore-popover-content')).toBeNull());
-  await editOption(field);
+  expect(row.isConnected, 'the row is still open').toBe(true);
 };
 /** What an option's button offers: its values (`values`) and the items of its menu. */
 const optionOffer = async (row: HTMLElement) => {
