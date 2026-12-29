@@ -75,7 +75,6 @@ import { useEmittedValues } from '../emittedValues';
 import { RichTextFormField } from '../rich-text/RichText';
 import { TemplateBrowser } from './TemplateBrowser';
 import { richtextToString } from '../../../../helpers/common';
-import { isSingleLineStringType } from '../../../../helpers/singleLineString';
 import { isUntypedOptionType } from '../../../../helpers/optionUiTypes';
 import { qorusTypeTakesRecords } from '../../../../helpers/qorusTypeCatalogue';
 import { isConditionOption } from '../../../../helpers/expressions';
@@ -179,6 +178,10 @@ export interface ITemplateFieldProps extends Partial<
   valueLabelSchema?: TQorusFormFieldSchema;
   expandFirstRequired?: boolean;
   onSubFormAttentionChange?: (attention: IFormAttention) => void;
+  /** Suppresses a nested AutoFormField's type picker when FormEngine renders it. */
+  hideTypePicker?: boolean;
+  /** Keeps text editing multiline for open-type options whose current value is `string`. */
+  multilineText?: boolean;
   value?: any;
   name?: string;
   uniqueName?: string;
@@ -719,13 +722,27 @@ const TemplateFieldImpl = memo(
     valueLabelSchema,
     expandFirstRequired,
     onSubFormAttentionChange,
+    hideTypePicker,
+    multilineText,
     ...rest
   }: ITemplateFieldProps & { rowMenu?: IRowMenuRegistration }) => {
     /* The caller's field component takes these; nothing else TemplateField draws does (see the
        props). Memoised so a field component that is memoised keeps its props stable. */
     const fieldComponentProps = useMemo(
-      () => ({ valueLabelSchema, expandFirstRequired, onSubFormAttentionChange }),
-      [valueLabelSchema, expandFirstRequired, onSubFormAttentionChange]
+      () => ({
+        valueLabelSchema,
+        expandFirstRequired,
+        onSubFormAttentionChange,
+        hideTypePicker,
+        multilineText,
+      }),
+      [
+        valueLabelSchema,
+        expandFirstRequired,
+        onSubFormAttentionChange,
+        hideTypePicker,
+        multilineText,
+      ]
     );
     const fieldLabels = useReqraftLabels();
     const templatesListProps = useTemplatesListProps();
@@ -1100,6 +1117,19 @@ const TemplateFieldImpl = memo(
       }
     }, [isEmptyValue, opensOnTemplates, allowTemplates, effectiveIsFunction]);
 
+    // When the parent's inline type selector switches an open field to a
+    // concrete type (either clearing or losslessly converting the value), leave
+    // legacy template mode just as "Set custom value" used to.
+    const prevTypeRef = useRef(type);
+    useEffect(() => {
+      const changed = prevTypeRef.current !== type;
+      prevTypeRef.current = type;
+      if (changed && isTemplate && !typeIsAnyLike && (isEmptyValue || !isValueTemplate(value))) {
+        setIsTemplate(false);
+        setTemplateValue(null);
+      }
+    }, [type, isTemplate, typeIsAnyLike, isEmptyValue, value]);
+
     useEffect(() => {
       if (allowCustomValues && isTemplate && value && !isValueTemplate(value)) {
         setIsTemplate(false);
@@ -1131,7 +1161,7 @@ const TemplateFieldImpl = memo(
         // ($data:{…}, $config:item) must still flip into template mode, or an
         // arg whose value hydrates after mount is stuck rendering raw text.
         if (
-          type === 'auto' &&
+          isUntypedOptionType(type) &&
           getTypeFromValue(value) === 'string' &&
           !isCompleteTemplateToken(value)
         ) {
@@ -2266,6 +2296,11 @@ const TemplateFieldImpl = memo(
     ]);
 
 
+    const isMultilineValueText =
+      type === 'long-string' ||
+      isUntypedOptionType(type) ||
+      (!!multilineText && type === 'string');
+
     // ─── Value · [Template ·] Expression · Visual (or Value · Template) ─────────────────────────────
     if (tabsKind && !rest.disabled) {
       const words: IValueTabsLabels = {
@@ -2412,7 +2447,7 @@ const TemplateFieldImpl = memo(
                    input was; templates are picked from the list the field opens, and an expression
                    is written on the Expression tab. */
                 inputMode={TEXTABLE_INPUT_MODES[type as string]}
-                singleLine={isSingleLineStringType('string')}
+                singleLine={!isMultilineValueText}
                 value={
                   typeof templateValue === 'string' ? templateValue : (
                     (expressionTemplate ?? valueTextOf(value, type as string))
@@ -2798,6 +2833,25 @@ const TemplateFieldImpl = memo(
       );
     }
 
+    const controls = renderControls();
+    const hasFixedAllowedValues =
+      (size(rest.allowed_values) > 0 && !rest.allowed_values_creatable) ||
+      (size(rest.element_allowed_values) > 0 && !rest.element_allowed_values_creatable);
+    // When standalone AutoFormField renders its own open-type selector row, place
+    // the ⋮ control on that selector row so the input below spans the full width
+    // and both end at the same right edge.
+    const controlsInAutoPickerRow =
+      !!controls &&
+      !isTemplate &&
+      allowCustomValues &&
+      Component === Auto &&
+      !hideTypePicker &&
+      !rest.arg_schema &&
+      !dateTakesTemplates &&
+      !((value === null || value === 'null') && rest.canBeNull) &&
+      !hasFixedAllowedValues &&
+      typeIsAnyLike;
+
     return (
       <ReqoreControlGroup
         fluid={rest.fluid}
@@ -2818,6 +2872,7 @@ const TemplateFieldImpl = memo(
             {...callerComponentProps}
             componentOverrides={componentOverrides}
             {...componentTypeProp}
+            {...(controlsInAutoPickerRow ? { pickerTrailing: controls } : {})}
             aria-label={fieldAriaLabel}
             className={`${className} template-selector`}
             templates={componentTemplates}
@@ -2855,7 +2910,7 @@ const TemplateFieldImpl = memo(
             // a secret is masked in template mode too: what is typed around a reference may be the secret itself
             sensitive={(rest as { sensitive?: boolean }).sensitive}
             valueFormat='text'
-            singleLine={isSingleLineStringType('string')}
+            singleLine={!isMultilineValueText}
             /* null shows as null, not as an empty field: the two are different values, and an
                untyped field holding null looked exactly like one holding nothing */
             value={
@@ -2909,7 +2964,7 @@ const TemplateFieldImpl = memo(
           />
         : null}
 
-        {renderControls()}
+        {controlsInAutoPickerRow ? null : controls}
       </ReqoreControlGroup>
     );
   }

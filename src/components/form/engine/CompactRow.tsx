@@ -28,6 +28,7 @@ import uniq from 'lodash/uniq';
 import React, { memo } from 'react';
 import { useContextSelector } from 'use-context-selector';
 import { hasAllDependenciesFullfilled, parseDependency } from '../../../helpers/validations';
+import { UNTYPED_OPTION_TYPES } from '../../../helpers/optionUiTypes';
 import { findTemplate, isValueTemplate } from '../../../helpers/templates';
 import {
   fixOperatorValue,
@@ -150,8 +151,7 @@ const COMPACT_COMPLEX_TYPES = new Set([
   'file-string',
   'richtext',
   'long-string',
-  'any',
-  'auto',
+  ...UNTYPED_OPTION_TYPES,
   'schema',
   'schema-definition',
   'data-provider',

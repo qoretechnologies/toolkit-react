@@ -86,6 +86,7 @@ import {
 } from '../../../helpers/options';
 import {
   IValidationResult,
+  getTypeFromValue,
   hasAllDependenciesFullfilled,
   parseDependency,
   validateField,
@@ -99,6 +100,13 @@ import { isQueryCancelled } from '../../../utils/fetch';
 import { queryUnlessCancelled } from '../../../utils/queryUnlessCancelled';
 import { Description } from '../../Description';
 import { FocusedEditing } from '../../FocusedEditing';
+import {
+  convertValueForTypeChange,
+  editorTypeOf,
+  getImmediateValueTypeLabel,
+  getImmediateValueTypes,
+} from '../fields/auto/AutoFormField';
+import { OpenTypeFieldLayout } from '../fields/auto/OpenTypeFieldLayout';
 import { SelectFormField } from '../fields/select/Select';
 import { FieldMessageDetails } from './FieldMessageDetails';
 import { FieldMessageOffers, IFieldMessageOffer } from './FieldMessageOffers';
@@ -1538,18 +1546,25 @@ export interface IFormEngineProps extends Omit<IReqoreCollectionProps, 'onChange
    */
   templateAwareUiTypes?: string[];
   /**
-   * Extra `ui_type` names that mean "a value of any type", for the purpose of
-   * offering the per-type choices in the row's menu.
+   * Extra `ui_type` names that mean "a value of any type", so `FormEngine`
+   * treats them as open-type fields and shows the inline type selector (reading
+   * "Text" until a concrete type is chosen, never exposing the host editor name).
    *
-   * A field that pins no concrete type offers "enter a value of type X" for
-   * each type the form knows. That was gated on the schema saying
-   * `ui_type: 'any'` alone, which misses two cases: an option that declares its
-   * untypedness as `type: 'auto'` and carries no `ui_type` at all (the server
-   * spells an assertion's Expected Value exactly that way), and an option whose
-   * `ui_type` is a HOST's own untyped editor. Merged with reqraft's built-ins
-   * (`any`, `auto`), the same way `templateAwareUiTypes` is.
+   * Merged with reqraft's built-ins (`any`, `auto`, `all`), the same way
+   * `templateAwareUiTypes` is. If a host editor already chooses the type itself,
+   * either omit its `ui_type` from `anyLikeUiTypes` or list it in
+   * `selfTypedUiTypes` to suppress the inline selector.
    */
   anyLikeUiTypes?: string[];
+  /**
+   * Host `ui_type` names whose own editor already lets the author choose the
+   * value type.
+   *
+   * When an option matches this list, `FormEngine` hides its inline open-type
+   * selector (and suppresses `AutoFormField`'s picker and the duplicate type
+   * menu) so the field does not render two type controls.
+   */
+  selfTypedUiTypes?: string[];
 
   /**
    * Bag of values forwarded from an outer FormEngine scope, used as a
@@ -1770,6 +1785,7 @@ const FormEngineImpl = ({
   rendererOnlyUiTypes,
   templateAwareUiTypes,
   anyLikeUiTypes,
+  selfTypedUiTypes,
   inheritedFromParent,
   autoFocusFirstRequired,
   expandFirstRequired,
@@ -4197,6 +4213,51 @@ const FormEngineImpl = ({
         schemaUiType ||
         (optionSchema?.type as TQorusType) ||
         'any';
+      const isOpenOption = offersTypeChoices(optionSchema, anyLikeUiTypes);
+      /* A non-string value stored under an open type (`any`, `auto`, `all`) opens in
+         the editor for its runtime JS type (hash, list, int, bool, ...) without
+         rewriting its stored envelope unless the author edits it. Strings always stay
+         text — never guessed as YAML. */
+      const editorResolvedType: TQorusType =
+        isUntypedOptionType(resolvedType) &&
+        !optionHoldsExpression(other) &&
+        expressionAwareValue !== undefined &&
+        expressionAwareValue !== null &&
+        typeof expressionAwareValue !== 'string' ?
+          (getTypeFromValue(expressionAwareValue) as TQorusType)
+        : resolvedType;
+      const optionFieldDisabled =
+        options?.[optionName]?.disabled ||
+        (options?.[optionName] as { readonly?: boolean } | undefined)?.readonly ||
+        readOnly ||
+        !hasAllDependenciesFullfilled(
+          options?.[optionName]?.depends_on,
+          availableOptions,
+          options || {}
+        );
+      const isAnyLikePickerType = (candidate: unknown): boolean =>
+        isUntypedOptionType(candidate) ||
+        (typeof candidate === 'string' && !!anyLikeUiTypes?.includes(candidate));
+      const isSelfTypedUiType =
+        (typeof schemaUiType === 'string' && !!selfTypedUiTypes?.includes(schemaUiType)) ||
+        (typeof resolvedType === 'string' && !!selfTypedUiTypes?.includes(resolvedType));
+      const showOpenTypePicker =
+        isOpenOption &&
+        !isSelfTypedUiType &&
+        !optionHoldsExpression(other) &&
+        !size(optionSchema?.allowed_values);
+      // A field open through `anyLikeUiTypes` keeps its host editor mounted as
+      // `editorResolvedType`, so the selector must check whether a concrete
+      // `storedRowType` was chosen and otherwise fall back to `string` ("Text")
+      // — never letting an internal host `ui_type` name reach the selector.
+      const openPickerCandidate =
+        isAnyLikePickerType(editorResolvedType) &&
+        storedRowType &&
+        !isAnyLikePickerType(storedRowType) ?
+          storedRowType
+        : editorResolvedType;
+      const openPickerValue =
+        isAnyLikePickerType(openPickerCandidate) ? 'string' : editorTypeOf(openPickerCandidate);
       const effectiveForceDropdown =
         forceDropdown ??
         (templateFieldProps as { forceDropdown?: boolean } | undefined)?.forceDropdown;
@@ -4307,164 +4368,193 @@ const FormEngineImpl = ({
               <ReqoreVerticalSpacer height={5} />
             </>
           : null}
-          <TemplateField
-            valueLabelSchema={formatValue ? optionSchema : undefined}
-            fluid
-            {...(options?.[optionName] as any)}
-            // resolve the field's `inherit_props` against
-            // the CURRENT sibling values (with a fallback to
-            // `inheritedFromParent` — the bag threaded in from an outer
-            // FormEngine when this scope is an `arg_schema` sub-form),
-            // threading each entry as a top-level prop. Each
-            // `<prop-name>: <sibling-field-name>` mapping copies the
-            // sibling's value onto the rendered field's renderer — e.g. a
-            // `code-editor` with `inherit_props: { language: 'language' }`
-            // picks up the live `language` value as a `language` prop without
-            // a schema refetch. Spread AFTER `{...options?.[optionName]}` so
-            // the runtime value wins over any schema-defined default of the
-            // same key. Mirrored in qorus-ide's `systemOptions.tsx`; see the
-            // CLAUDE.md rule there.
-            {...resolveInheritProps(
-              options?.[optionName]?.inherit_props,
-              availableOptions,
-              inheritedFromParent
-            )}
-            // scope forwarding: merge accumulated
-            // inheritance (`inheritedFromParent`) with THIS field's freshly
-            // resolved inherit_props, and pass down as a single bag so any
-            // nested `arg_schema` sub-form (mounted by AutoFormField for
-            // `hash` / `free-hash` / list-of-hash fields) sees every value
-            // the ancestor chain forwarded. This is the plumbing that lets a
-            // service-method row's `body` sub-field pick up the parent
-            // service form's `language` — the parent field declares
-            // `inherit_props: { language: 'language' }`, the list renderer
-            // forwards it into each row, and the row's body resolves against
-            // the accumulated bag.
-            //
-            // Read from the memoised map rather than built here: this is a
-            // PROP, and one built inline is a new object on every render of
-            // the form, which re-renders every field that receives it. The
-            // `??` chain answers for a field the schema does not describe —
-            // `inheritedScopeFor` returns the SAME references, so an
-            // undescribed field is as stable as a described one.
-            inheritedFromParent={
-              inheritedScopes.get(optionName) ?? inheritedFromParent ?? NO_INHERITED_SCOPE
-            }
-            // Propagate compact so an arg_schema field renders a COMPACT sub-form
-            // (consistent with the parent) rather than the classic FormEngine.
-            compact={compact}
-            // SEAM: forwarded through TemplateField's rest-spread to AutoFormField,
-            // which renders consumer-injected editors by field type/ui_type.
-            componentOverrides={componentOverrides}
-            templateAwareUiTypes={templateAwareUiTypes}
-            // `disallow_template` overrules `supports_templates`: the server sets both on a field that picks one
-            // object (a connection), and offering templates - and the Value · Expression · Visual tabs that come
-            // with them - on a pick-one field asked how to write a value that is only ever chosen
-            allowTemplates={
-              !!(
-                allowTemplates &&
-                options?.[optionName]?.supports_templates &&
-                !(options?.[optionName] as { disallow_template?: boolean } | undefined)?.disallow_template
-              )
-            }
-            allowFunctions={!!options?.[optionName]?.supports_expressions}
-            // reqraft: form-level expression fields get the Visual/Text shell
-            // (DPQL text mode); opt out per-form via `templateFieldProps`.
-            allowTextExpressions
-            // a form's options enter their value on tabs: Value · Expression · Visual, or Value · Template
-            // where only templates are taken; opt out per-form via `templateFieldProps`
-            valueTabs
-            // A fixed allowed-value field still needs its selector even when
-            // arbitrary custom values are forbidden. TemplateField uses this
-            // flag to decide whether to mount AutoFormField at all; treating
-            // `supports_custom_values: false` as "no input" left dependent
-            // delivery fields (Discord server/channel, for example) as empty
-            // control groups. The allowed-values renderer itself enforces the
-            // fixed catalogue and never exposes free-form entry.
-            allowCustomValues={
-              isFixedCompactAllowedValueOption(optionSchema) ||
-              (options?.[optionName]?.supports_custom_values !== false && resolvedType !== 'any')
-            }
-            // A field may declare a template list OF ITS OWN, and when it does
-            // that list is the one to offer. The engine-wide `stringTemplates`
-            // are the form's shared vocabulary - config items, system properties
-            // - and every field draws on the same set. A per-field list answers a
-            // question only that field asks: a test assertion's `$.` references
-            // are the values ITS case captured, and no other field in the form
-            // should be offering them.
-            //
-            // Passing the engine's list unconditionally overwrote the schema's,
-            // so a field that declared templates had none by the time it
-            // rendered. On a typed field that only cost the picker; on an
-            // ANY-LIKE one it changed the question, because `TemplateField`
-            // opens on the template selector only when there is something to
-            // pick and otherwise falls back to the type picker. An untyped field
-            // therefore asked the author to choose `string`/`int`/`hash` before
-            // it would let them name a value they had already captured.
-            templates={
-              (optionSchema as TFieldWithOwnTemplates | undefined)?.templates ?? templates.value
-            }
-            {...getTypeAndCanBeNull(
-              // The RENDERER type picks the editor — the storage type lives on
-              // the value envelope. Passing storage here rendered a `richtext`
-              // field as a plain string input.
-              resolvedType,
-              options?.[optionName]?.allowed_values,
-              other.op
-            )}
-            ui_type={resolvedType}
-            name={optionName}
-            uniqueName={`${uniqueName ? `${uniqueName}.` : `${name ? `${name}.` : ''}`}${optionName}`}
-            onChange={
-              // Identity-stable on purpose: the typed fields debounce on
-              // `[localValue, onChange]` — an inline lambda resets the pending emit
-              // every render and the typed value can starve.
-              handleValueChange
-            }
-            key={optionName}
-            arg_schema={options?.[optionName]?.arg_schema}
-            value={expressionAwareValue}
-            isFunction={optionHoldsExpression(other)}
-            isDefaultFunction={options?.[optionName]?.default_view === 'expression'}
-            sensitive={options?.[optionName]?.sensitive}
-            default_value={getDefaultValue(options?.[optionName])}
-            isDefaultTemplate={options?.[optionName]?.default_view === 'template'}
-            allowed_values={options?.[optionName]?.allowed_values}
-            allowed_values_creatable={options?.[optionName]?.allowed_values_creatable}
-            allowed_values_groups={
-              (options?.[optionName] as IOptionsSchemaArg | undefined)?.allowed_values_groups
-            }
-            templateLabel={(options?.[optionName] as IOptionsSchemaArg | undefined)?.template_label}
-            typed_value_label={
-              (options?.[optionName] as IOptionsSchemaArg | undefined)?.typed_value_label
-            }
-            templateTooltip={
-              (options?.[optionName] as IOptionsSchemaArg | undefined)?.template_tooltip
-            }
-            disabled={
-              options?.[optionName]?.disabled ||
-              // a system-owned field states that as `readonly`; only the older
-              // compat projection also sent `disabled`, so honouring only
-              // `disabled` rendered an editable control for a value the user
-              // cannot change (see CompactRow's `fieldReadonly`)
-              (options?.[optionName] as { readonly?: boolean } | undefined)?.readonly ||
-              readOnly ||
-              !hasAllDependenciesFullfilled(
-                options?.[optionName]?.depends_on,
-                availableOptions,
-                options || {}
-              )
-            }
-            readOnly={readOnly}
-            size={editorSize || rest.size}
-            menuItems={
-              offersTypeChoices(options?.[optionName], anyLikeUiTypes) ?
-                getCustomMenuTemplateItems(optionName)
-              : undefined
-            }
-            {...templateFieldProps}
-            forceDropdown={effectiveForceDropdown}
-          />
+          {(() => {
+            const templateFieldNode = (
+              <TemplateField
+                valueLabelSchema={formatValue ? optionSchema : undefined}
+                hideTypePicker={showOpenTypePicker || isSelfTypedUiType}
+                multilineText={isOpenOption}
+                fluid
+                {...(options?.[optionName] as any)}
+                // resolve the field's `inherit_props` against
+                // the CURRENT sibling values (with a fallback to
+                // `inheritedFromParent` — the bag threaded in from an outer
+                // FormEngine when this scope is an `arg_schema` sub-form),
+                // threading each entry as a top-level prop. Each
+                // `<prop-name>: <sibling-field-name>` mapping copies the
+                // sibling's value onto the rendered field's renderer — e.g. a
+                // `code-editor` with `inherit_props: { language: 'language' }`
+                // picks up the live `language` value as a `language` prop without
+                // a schema refetch. Spread AFTER `{...options?.[optionName]}` so
+                // the runtime value wins over any schema-defined default of the
+                // same key. Mirrored in qorus-ide's `systemOptions.tsx`; see the
+                // CLAUDE.md rule there.
+                {...resolveInheritProps(
+                  options?.[optionName]?.inherit_props,
+                  availableOptions,
+                  inheritedFromParent
+                )}
+                // scope forwarding: merge accumulated
+                // inheritance (`inheritedFromParent`) with THIS field's freshly
+                // resolved inherit_props, and pass down as a single bag so any
+                // nested `arg_schema` sub-form (mounted by AutoFormField for
+                // `hash` / `free-hash` / list-of-hash fields) sees every value
+                // the ancestor chain forwarded. This is the plumbing that lets a
+                // service-method row's `body` sub-field pick up the parent
+                // service form's `language` — the parent field declares
+                // `inherit_props: { language: 'language' }`, the list renderer
+                // forwards it into each row, and the row's body resolves against
+                // the accumulated bag.
+                //
+                // Read from the memoised map rather than built here: this is a
+                // PROP, and one built inline is a new object on every render of
+                // the form, which re-renders every field that receives it. The
+                // `??` chain answers for a field the schema does not describe —
+                // `inheritedScopeFor` returns the SAME references, so an
+                // undescribed field is as stable as a described one.
+                inheritedFromParent={
+                  inheritedScopes.get(optionName) ?? inheritedFromParent ?? NO_INHERITED_SCOPE
+                }
+                // Propagate compact so an arg_schema field renders a COMPACT sub-form
+                // (consistent with the parent) rather than the classic FormEngine.
+                compact={compact}
+                // SEAM: forwarded through TemplateField's rest-spread to AutoFormField,
+                // which renders consumer-injected editors by field type/ui_type.
+                componentOverrides={componentOverrides}
+                templateAwareUiTypes={templateAwareUiTypes}
+                // `disallow_template` overrules `supports_templates`: the server sets both on a field that picks one
+                // object (a connection), and offering templates - and the Value · Expression · Visual tabs that come
+                // with them - on a pick-one field asked how to write a value that is only ever chosen
+                allowTemplates={
+                  !!(
+                    allowTemplates &&
+                    options?.[optionName]?.supports_templates &&
+                    !(options?.[optionName] as { disallow_template?: boolean } | undefined)?.disallow_template
+                  )
+                }
+                allowFunctions={!!options?.[optionName]?.supports_expressions}
+                // reqraft: form-level expression fields get the Visual/Text shell
+                // (DPQL text mode); opt out per-form via `templateFieldProps`.
+                allowTextExpressions
+                // a form's options enter their value on tabs: Value · Expression · Visual, or Value · Template
+                // where only templates are taken; opt out per-form via `templateFieldProps`
+                valueTabs
+                // A fixed allowed-value field still needs its selector even when
+                // arbitrary custom values are forbidden. TemplateField uses this
+                // flag to decide whether to mount AutoFormField at all; treating
+                // `supports_custom_values: false` as "no input" left dependent
+                // delivery fields (Discord server/channel, for example) as empty
+                // control groups. The allowed-values renderer itself enforces the
+                // fixed catalogue and never exposes free-form entry.
+                allowCustomValues={
+                  isFixedCompactAllowedValueOption(optionSchema) ||
+                  options?.[optionName]?.supports_custom_values !== false
+                }
+                // A field may declare a template list OF ITS OWN, and when it does
+                // that list is the one to offer. The engine-wide `stringTemplates`
+                // are the form's shared vocabulary - config items, system properties
+                // - and every field draws on the same set. A per-field list answers a
+                // question only that field asks: a test assertion's `$.` references
+                // are the values ITS case captured, and no other field in the form
+                // should be offering them.
+                //
+                // Passing the engine's list unconditionally overwrote the schema's,
+                // so a field that declared templates had none by the time it
+                // rendered. On a typed field that only cost the picker; on an
+                // ANY-LIKE one it changed the question, because `TemplateField`
+                // opens on the template selector only when there is something to
+                // pick and otherwise falls back to the type picker. An untyped field
+                // therefore asked the author to choose `string`/`int`/`hash` before
+                // it would let them name a value they had already captured.
+                templates={
+                  (optionSchema as TFieldWithOwnTemplates | undefined)?.templates ?? templates.value
+                }
+                {...getTypeAndCanBeNull(
+                  // The RENDERER type picks the editor — the storage type lives on
+                  // the value envelope. Passing storage here rendered a `richtext`
+                  // field as a plain string input.
+                  editorResolvedType,
+                  options?.[optionName]?.allowed_values,
+                  other.op
+                )}
+                ui_type={editorResolvedType}
+                name={optionName}
+                uniqueName={`${uniqueName ? `${uniqueName}.` : `${name ? `${name}.` : ''}`}${optionName}`}
+                onChange={
+                  // Identity-stable on purpose: the typed fields debounce on
+                  // `[localValue, onChange]` — an inline lambda resets the pending emit
+                  // every render and the typed value can starve.
+                  handleValueChange
+                }
+                key={optionName}
+                arg_schema={options?.[optionName]?.arg_schema}
+                value={expressionAwareValue}
+                isFunction={optionHoldsExpression(other)}
+                isDefaultFunction={options?.[optionName]?.default_view === 'expression'}
+                sensitive={options?.[optionName]?.sensitive}
+                default_value={getDefaultValue(options?.[optionName])}
+                isDefaultTemplate={options?.[optionName]?.default_view === 'template'}
+                allowed_values={options?.[optionName]?.allowed_values}
+                allowed_values_creatable={options?.[optionName]?.allowed_values_creatable}
+                allowed_values_groups={
+                  (options?.[optionName] as IOptionsSchemaArg | undefined)?.allowed_values_groups
+                }
+                templateLabel={(options?.[optionName] as IOptionsSchemaArg | undefined)?.template_label}
+                typed_value_label={
+                  (options?.[optionName] as IOptionsSchemaArg | undefined)?.typed_value_label
+                }
+                templateTooltip={
+                  (options?.[optionName] as IOptionsSchemaArg | undefined)?.template_tooltip
+                }
+                disabled={optionFieldDisabled}
+                readOnly={readOnly}
+                size={editorSize || rest.size}
+                // Where the inline open-type selector is shown, omit the duplicate
+                // "Set custom value" section from the ⋮ menu (if nothing else sits
+                // in ⋮, TemplateField hides the menu button completely).
+                menuItems={
+                  (
+                    offersTypeChoices(options?.[optionName], anyLikeUiTypes) &&
+                    !showOpenTypePicker &&
+                    !isSelfTypedUiType
+                  ) ?
+                    getCustomMenuTemplateItems(optionName)
+                  : undefined
+                }
+                {...templateFieldProps}
+                forceDropdown={effectiveForceDropdown}
+              />
+            );
+            // Keep a single stable wrapper around `TemplateField` for every option
+            // (`OpenTypeFieldLayout` uses `display: contents` when no inline type
+            // selector is shown so layout is unchanged). A host that re-types an
+            // option late (for example `string` → `auto` or `auto` → `string`) or
+            // toggling value ↔ expression then never changes the React tree shape
+            // or unmounts `TemplateField`, preserving local state such as Undo.
+            return (
+              <OpenTypeFieldLayout
+                showPicker={showOpenTypePicker}
+                items={getImmediateValueTypes()}
+                value={openPickerValue}
+                valueLabel={getImmediateValueTypeLabel(openPickerValue)}
+                size={editorSize || rest.size}
+                disabled={optionFieldDisabled}
+                onChange={(nextType) =>
+                  handleValueChange(
+                    optionName,
+                    convertValueForTypeChange(
+                      expressionAwareValue,
+                      nextType,
+                      openPickerValue
+                    ),
+                    nextType as TQorusType
+                  )
+                }
+              >
+                {templateFieldNode}
+              </OpenTypeFieldLayout>
+            );
+          })()}
           <OptionFieldMessages
             schema={options || {}}
             allOptions={availableOptions}
@@ -4527,6 +4617,8 @@ const FormEngineImpl = ({
       handleRemoveOperator,
       getCustomMenuTemplateItems,
       getTypeForOption,
+      anyLikeUiTypes,
+      selfTypedUiTypes,
       inheritedScopes,
       inheritedFromParent,
       revealRequired,

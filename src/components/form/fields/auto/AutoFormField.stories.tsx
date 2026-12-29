@@ -15,6 +15,7 @@ import jsyaml from 'js-yaml';
 import { useEffect, useState } from 'react';
 
 import { StoryMeta } from '../../../../types';
+import { PHONE_VIEWPORT } from '../../../../stories/tracking';
 import { buildTemplates } from '../../../../helpers/templates';
 import { defaultQorusTypes } from '../../../../hooks/useQorusTypes';
 import { FormEngine } from '../../engine/FormEngine';
@@ -54,17 +55,17 @@ const waitForText = async (text: string | RegExp) => {
   await waitFor(() => expect(body.queryAllByText(text)[0]).toBeTruthy(), { timeout: 10000 });
 };
 
-/** The readable names of the types an untyped field's picker offers. */
+/** The readable names of the types an untyped field's picker offers, common ones first. */
 const IMMEDIATE_TYPE_NAMES = [
+  'Text',
+  'Whole number',
+  'Number',
   'True or false',
   'Date',
-  'Text',
-  'Binary data',
-  'Number',
   'List',
-  'Key/value {}',
-  'Whole number',
-  'RGB color',
+  'Key-value pairs (hash)',
+  'Color',
+  'Binary data',
 ];
 
 /**
@@ -144,14 +145,14 @@ const expectOffered = async (popover: HTMLElement, labels: string[]) => {
 
 // --- reqraft behavioral stories (kept from the field-migration batch) -------
 
-/** Untyped, no value — the field opens on an editor to type into, never on a type question. */
+/** Untyped, no value — the field opens on a multiline text editor showing Text, never on a blocking type prompt. */
 export const Empty: Story = {
   args: {},
   parameters: {
     docs: {
       description: {
         story:
-          'Renders AutoFormField with no value or defaultType. The field opens on a text editor to type into; it does not show a type picker or ask for a data type.',
+          'Renders AutoFormField with no value or defaultType. The field opens on a multiline text editor with its type selector reading Text; it never blocks typing with a data-type prompt.',
       },
     },
   },
@@ -314,7 +315,7 @@ export const NoSoftTypes: Story = {
     docs: {
       description: {
         story:
-          'Renders an untyped AutoFormField holding a text value. The type picker, chosen as Text, offers the 9 base types by readable name (True or false, Date, Text, Binary, Number, List, Key/value {}, Whole number, RGB color) and no soft type, and shows no item count.',
+          'Renders an untyped AutoFormField holding a text value. The type picker, chosen as Text, offers the 9 base types by readable name with the common ones first (Text, Whole number, Number, True or false, Date, List, Key-value pairs (hash), Color, Binary data) and no soft type, and shows no item count.',
       },
     },
   },
@@ -373,16 +374,16 @@ export const ViaFormEngine: Story = {
 };
 
 /**
- * The ⋮ on that same field holds one group — "Set custom value" and the data
- * types under it — and opens it, rather than asking for a click to reach the
- * only thing on offer.
+ * An open-type field in FormEngine shows the inline type selector with all
+ * readable type names (one click, matching the catalog names) and omits the
+ * duplicate ⋮ "Set custom value" menu when nothing else is in ⋮.
  */
-export const ViaFormEngineMenuOpensItsOnlyGroup: Story = {
+export const ViaFormEngineInlineTypeSelector: Story = {
   parameters: {
     docs: {
       description: {
         story:
-          'The untyped field\'s ⋮ holds nothing but the "Set custom value" section, so that section is already open: the data types are one click from the menu, not two. Every type is one line, the same height; where its description says more than its name it is the entry\'s tooltip. Where a menu holds more than one group the sections stay shut, because there the click is the choice.',
+          'An untyped field in FormEngine offers its data types directly from the inline type selector (using the same readable names as the catalog, such as "Key-value pairs (hash)") and omits the duplicate ⋮ menu when it has no other items.',
       },
     },
   },
@@ -410,41 +411,26 @@ export const ViaFormEngineMenuOpensItsOnlyGroup: Story = {
       await canvas.findByText('My Auto Field', undefined, { timeout: 10000 })
     ).toBeInTheDocument();
 
-    const menu = await waitFor(
+    // No duplicate ⋮ "Set custom value" button when the inline type selector is shown.
+    await expect(canvasElement.querySelector('.template-more')).toBeNull();
+
+    const picker = await waitFor(
       () => {
-        const el = canvasElement.querySelector('.template-more');
+        const el = canvasElement.querySelector<HTMLElement>('.open-field-type-picker');
         expect(el).toBeTruthy();
-        return el as HTMLElement;
+        return el!;
       },
       { timeout: 10000 }
     );
-    await userEvent.click(menu);
+    await userEvent.click(picker);
 
-    // The section still names its rows...
-    await waitFor(
-      () => expect(document.body.textContent).toContain('Set custom value'),
-      { timeout: 10000 }
-    );
-    // ...and the rows are there to click, with no header click in between: each type by the name the server's
-    // catalogue gives it (key-value pairs: "Key-value pairs (hash)").
     const setOfFields = defaultQorusTypes.find((type) => type.name === 'hash')!.display_name!;
     await waitFor(() => expect(document.body.textContent).toContain(setOfFields), {
       timeout: 10000,
     });
-    // every type is one line, of one height: no entry draws a description under its name
-    const entries = await waitFor(() => {
-      const section = [...document.querySelectorAll<HTMLElement>('.reqore-menu-section')].find((element) =>
-        element.textContent?.includes('Set custom value')
-      );
-      const buttons = [...(section?.querySelectorAll<HTMLElement>('.reqore-button') ?? [])].filter(
-        (button) => !button.textContent?.includes('Set custom value')
-      );
-      expect(buttons.length, 'the data types').toBeGreaterThan(3);
-      return buttons;
+    await waitFor(() => expect(document.body.textContent).toContain('Binary data'), {
+      timeout: 10000,
     });
-    await expect(entries.filter((entry) => entry.querySelector('.reqore-button-description'))).toHaveLength(0);
-    const heights = new Set(entries.map((entry) => Math.round(entry.getBoundingClientRect().height)));
-    await expect([...heights], 'one height for every type').toHaveLength(1);
   },
 };
 
@@ -569,13 +555,14 @@ const expectRemoveBesideAdd = async (root: HTMLElement) => {
 
 export const Hash: Story = {
   args: {
+    defaultType: 'hash',
     value: jsyaml.dump({ key: 'value' }),
   },
   parameters: {
     docs: {
       description: {
         story:
-          'Renders AutoFormField with a YAML-serialized hash value — the type is inferred as hash and the object editor is shown holding the parsed data. Its Remove sits beside "Add new item", on one line, and its tooltip, shown here, says it removes all the values.',
+          'Renders AutoFormField for a hash holding a YAML-serialized object — the object editor is shown holding the parsed data. Its Remove sits beside "Add new item", on one line, and its tooltip, shown here, says it removes all the values.',
       },
     },
   },
@@ -1062,5 +1049,448 @@ export const DpqlFieldOffersItsTemplates: Story = {
     await userEvent.click(await pickerRow('Context data'));
     await waitFor(() => expect(pickerLabels()).toContain('Interface Name'));
     expect(pickerLabels()).toContain('Current Timestamp');
+  },
+};
+
+// --- Open-type fields: no guessing, multiline text, explicit list/number ----
+
+const OpenFieldReadForm = () => {
+  const [val, setVal] = useState<any>({
+    message: { type: 'string', value: '[a, b]' },
+    code: { type: 'string', value: '0123' },
+  });
+  return (
+    <FormEngine
+      compact
+      expandMode='multi'
+      initialExpandedOptions={['message', 'code']}
+      name='openFieldReadDemo'
+      options={{
+        message: {
+          type: 'all' as any,
+          ui_type: 'all' as any,
+          display_name: 'Message',
+          short_desc: 'Accepts text or another type; new text is read as Text.',
+          preselected: true,
+        },
+        code: {
+          type: 'auto',
+          ui_type: 'auto',
+          display_name: 'Reference Code',
+          short_desc: 'Leading zeros stay text unless Whole number is chosen.',
+          preselected: true,
+        },
+      }}
+      value={val}
+      onChange={(_n, v) => setVal(v)}
+    />
+  );
+};
+
+export const OpenFieldShowsHowItIsRead: Story = {
+  render: () => <OpenFieldReadForm />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Two open-type fields holding "[a, b]" and "0123": each field shows "Text" in its type selector so the person sees how the input is read, and neither value is guessed as a list or a number.',
+      },
+    },
+  },
+  async play({ canvasElement }) {
+    const pickers = await waitFor(
+      () => {
+        const els = canvasElement.querySelectorAll('.open-field-type-picker');
+        expect(els.length).toBe(2);
+        return els;
+      },
+      { timeout: 10000 }
+    );
+    expect(pickers[0].textContent).toContain('Text');
+    expect(pickers[1].textContent).toContain('Text');
+    await expect(within(canvasElement).findByDisplayValue('[a, b]')).resolves.toBeTruthy();
+    await expect(within(canvasElement).findByDisplayValue('0123')).resolves.toBeTruthy();
+  },
+};
+
+export const OpenFieldShowsHowItIsReadOnAPhone: Story = {
+  render: () => <OpenFieldReadForm />,
+  parameters: {
+    qlip: { viewport: PHONE_VIEWPORT },
+    docs: {
+      description: {
+        story:
+          'The same open-type fields on a 390px phone screen: the type selector showing "Text" stacks cleanly above each value editor.',
+      },
+    },
+  },
+  play: OpenFieldShowsHowItIsRead.play,
+};
+
+const MULTILINE_MESSAGE = [
+  'Sort this: $data:{ev.multi}',
+  '- Check each incoming order line',
+  '- Keep leading zeros like 0123 intact',
+  '# Notes for the summary',
+  'Return one concise paragraph per item.',
+].join('\n');
+
+const OpenFieldMultilineForm = () => {
+  const [val, setVal] = useState<any>({
+    content: { type: 'all', value: MULTILINE_MESSAGE },
+  });
+  return (
+    <FormEngine
+      compact
+      initialExpandedOptions={['content']}
+      name='openFieldMultilineDemo'
+      options={{
+        content: {
+          type: 'all' as any,
+          ui_type: 'all' as any,
+          display_name: 'Message Content',
+          short_desc: 'Long prompt with several lines.',
+          preselected: true,
+        },
+      }}
+      value={val}
+      onChange={(_n, v) => setVal(v)}
+    />
+  );
+};
+
+export const OpenFieldMultilineText: Story = {
+  render: () => <OpenFieldMultilineForm />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'An open-type field holding a multi-line message with colons, dashes and headings. The field reads as Text in a multiline editor that preserves every line break.',
+      },
+    },
+  },
+  async play({ canvasElement }) {
+    const textarea = (await waitFor(
+      () => {
+        const el = canvasElement.querySelector('[data-field="content"] textarea');
+        expect(el).toBeTruthy();
+        return el;
+      },
+      { timeout: 10000 }
+    )) as HTMLTextAreaElement;
+    expect(textarea.value).toBe(MULTILINE_MESSAGE);
+    const picker = canvasElement.querySelector('[data-field="content"] .open-field-type-picker');
+    expect(picker?.textContent).toContain('Text');
+  },
+};
+
+export const OpenFieldMultilineTextOnAPhone: Story = {
+  render: () => <OpenFieldMultilineForm />,
+  parameters: {
+    qlip: { viewport: PHONE_VIEWPORT },
+    docs: {
+      description: {
+        story:
+          'The same multi-line open-type field on a 390px phone screen, preserving all line breaks without horizontal overflow.',
+      },
+    },
+  },
+  play: OpenFieldMultilineText.play,
+};
+
+const OpenFieldExplicitListAndNumberForm = () => {
+  const [val, setVal] = useState<any>({
+    tags: {
+      type: 'list',
+      value: [
+        { type: 'string', value: 'priority' },
+        { type: 'string', value: 'billing' },
+      ],
+    },
+    retries: { type: 'int', value: 42 },
+  });
+  return (
+    <FormEngine
+      compact
+      expandMode='multi'
+      initialExpandedOptions={['tags', 'retries']}
+      name='openFieldTypedDemo'
+      options={{
+        tags: {
+          type: 'auto',
+          ui_type: 'auto',
+          display_name: 'Tags',
+          short_desc: 'Switched to List on purpose via the type selector.',
+          preselected: true,
+        },
+        retries: {
+          type: 'any',
+          ui_type: 'any',
+          display_name: 'Retry Count',
+          short_desc: 'Switched to Whole number on purpose via the type selector.',
+          preselected: true,
+        },
+      }}
+      value={val}
+      onChange={(_n, v) => setVal(v)}
+    />
+  );
+};
+
+export const OpenFieldExplicitListAndNumber: Story = {
+  render: () => <OpenFieldExplicitListAndNumberForm />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Two open-type fields where the person intentionally picked List for one and Whole number for the other using the type selector: each shows its chosen type and renders the matching editor.',
+      },
+    },
+  },
+  async play({ canvasElement }) {
+    await waitFor(
+      () => {
+        const listPicker = canvasElement.querySelector('[data-field="tags"] .open-field-type-picker');
+        const numPicker = canvasElement.querySelector(
+          '[data-field="retries"] .open-field-type-picker'
+        );
+        expect(listPicker?.textContent).toContain('List');
+        expect(numPicker?.textContent).toContain('Whole number');
+      },
+      { timeout: 10000 }
+    );
+    await expect(within(canvasElement).findByDisplayValue('42')).resolves.toBeTruthy();
+  },
+};
+
+export const OpenFieldExplicitListAndNumberOnAPhone: Story = {
+  render: () => <OpenFieldExplicitListAndNumberForm />,
+  parameters: {
+    qlip: { viewport: PHONE_VIEWPORT },
+    docs: {
+      description: {
+        story:
+          'The same open-type fields chosen as List and Whole number on a 390px phone screen.',
+      },
+    },
+  },
+  play: OpenFieldExplicitListAndNumber.play,
+};
+
+const OpenFieldBoundaryBox = ({ width }: { width: number }) => {
+  const [textVal, setTextVal] = useState<any>('Order summary');
+  const [numVal, setNumVal] = useState<any>(42);
+  return (
+    <div
+      className='open-field-boundary-box'
+      style={{
+        width,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 12,
+      }}
+    >
+      <AutoFormField
+        name='summary'
+        defaultType='any'
+        defaultInternalType='string'
+        value={textVal}
+        onChange={(_n, v) => setTextVal(v)}
+      />
+      <AutoFormField
+        name='count'
+        defaultType='any'
+        defaultInternalType='int'
+        value={numVal}
+        onChange={(_n, v) => setNumVal(v)}
+      />
+    </div>
+  );
+};
+
+export const OpenFieldAt470PxBox: Story = {
+  render: () => <OpenFieldBoundaryBox width={470} />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Two open-type fields inside a 470px box (below the 480px container threshold): each type selector stacks above its editor so narrow boxes never squeeze the field.',
+      },
+    },
+  },
+  async play({ canvasElement }) {
+    await waitFor(
+      () => {
+        const wrappers = Array.from(
+          canvasElement.querySelectorAll<HTMLElement>('.open-field-with-type-picker')
+        );
+        expect(wrappers).toHaveLength(2);
+        for (const wrapper of wrappers) {
+          expect(wrapper.getAttribute('data-open-layout')).toBe('stacked');
+          const picker = wrapper.querySelector('.open-field-type-picker')!.getBoundingClientRect();
+          const editor = wrapper.querySelector('.open-field-editor-slot')!.getBoundingClientRect();
+          expect(picker.bottom).toBeLessThanOrEqual(editor.top + 1);
+        }
+      },
+      { timeout: 10000 }
+    );
+  },
+};
+
+export const OpenFieldAt490PxBox: Story = {
+  render: () => <OpenFieldBoundaryBox width={490} />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The same two open-type fields inside a 490px box (above the 480px container threshold): each type selector sits beside its editor on one row, uniformly sized to the longest type name so both editors start on the same vertical line.',
+      },
+    },
+  },
+  async play({ canvasElement }) {
+    await waitFor(
+      () => {
+        const wrappers = Array.from(
+          canvasElement.querySelectorAll<HTMLElement>('.open-field-with-type-picker')
+        );
+        expect(wrappers).toHaveLength(2);
+        const pickerRects = wrappers.map((w) =>
+          w.querySelector('.open-field-type-picker')!.getBoundingClientRect()
+        );
+        const editorRects = wrappers.map((w) =>
+          w.querySelector('.open-field-editor-slot')!.getBoundingClientRect()
+        );
+        for (let i = 0; i < wrappers.length; i++) {
+          expect(wrappers[i].getAttribute('data-open-layout')).toBe('inline');
+          expect(pickerRects[i].right).toBeLessThanOrEqual(editorRects[i].left + 1);
+          expect(Math.abs(pickerRects[i].top - editorRects[i].top)).toBeLessThanOrEqual(2);
+        }
+        // Uniform width across all selectors so both editors start at one vertical line
+        expect(Math.abs(pickerRects[0].width - pickerRects[1].width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(editorRects[0].left - editorRects[1].left)).toBeLessThanOrEqual(1);
+      },
+      { timeout: 10000 }
+    );
+  },
+};
+
+const OpenFieldListAndKeyValueForm = () => {
+  const [val, setVal] = useState<any>({
+    label: { type: 'string', value: 'Primary order' },
+    tags: {
+      type: 'list',
+      value: [
+        { type: 'string', value: 'priority' },
+        { type: 'string', value: 'billing' },
+      ],
+    },
+    metadata: {
+      type: 'hash',
+      value: {
+        env: 'production',
+        region: 'eu-central',
+      },
+    },
+  });
+  return (
+    <FormEngine
+      compact
+      expandMode='multi'
+      initialExpandedOptions={['label', 'tags', 'metadata']}
+      name='openFieldListHashDemo'
+      options={{
+        label: {
+          type: 'any',
+          ui_type: 'any',
+          display_name: 'Label',
+          short_desc: 'Plain text value.',
+          preselected: true,
+        },
+        tags: {
+          type: 'auto',
+          ui_type: 'auto',
+          display_name: 'Tags',
+          short_desc: 'List editor beside its selector.',
+          preselected: true,
+        },
+        metadata: {
+          type: 'any',
+          ui_type: 'any',
+          display_name: 'Metadata',
+          short_desc: 'Key-value editor beside its selector.',
+          preselected: true,
+        },
+      }}
+      value={val}
+      onChange={(_n, v) => setVal(v)}
+    />
+  );
+};
+
+export const OpenFieldListAndKeyValue: Story = {
+  render: () => <OpenFieldListAndKeyValueForm />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A wide compact form holding Text, List, and Key-value pairs (hash) open-type fields: every selector stands at the left level with the first line, all three selectors share the width of the longest type name, and all three editors align on one left edge.',
+      },
+    },
+  },
+  async play({ canvasElement }) {
+    await waitFor(
+      () => {
+        const wrappers = Array.from(
+          canvasElement.querySelectorAll<HTMLElement>('.open-field-with-type-picker')
+        );
+        expect(wrappers).toHaveLength(3);
+        const pickerRects = wrappers.map((w) =>
+          w.querySelector('.open-field-type-picker')!.getBoundingClientRect()
+        );
+        const editorRects = wrappers.map((w) =>
+          w.querySelector('.open-field-editor-slot')!.getBoundingClientRect()
+        );
+        for (let i = 0; i < wrappers.length; i++) {
+          expect(wrappers[i].getAttribute('data-open-layout')).toBe('inline');
+          expect(pickerRects[i].right).toBeLessThanOrEqual(editorRects[i].left + 1);
+          expect(Math.abs(pickerRects[i].top - editorRects[i].top)).toBeLessThanOrEqual(2);
+          expect(Math.abs(pickerRects[i].width - pickerRects[0].width)).toBeLessThanOrEqual(1);
+          expect(Math.abs(editorRects[i].left - editorRects[0].left)).toBeLessThanOrEqual(1);
+        }
+      },
+      { timeout: 10000 }
+    );
+  },
+};
+
+export const OpenFieldInA420PxDrawer: Story = {
+  render: () => (
+    <div style={{ display: 'flex', justifyContent: 'flex-end', width: '100%' }}>
+      <div style={{ width: 420, padding: 16, boxSizing: 'border-box' }}>
+        <OpenFieldReadForm />
+      </div>
+    </div>
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A compact form with open-type fields inside a 420px drawer on a wide screen: because the container box is narrower than 480px, the type selectors stack above their editors rather than squeezing the fields.',
+      },
+    },
+  },
+  async play({ canvasElement }) {
+    await waitFor(
+      () => {
+        const wrappers = Array.from(
+          canvasElement.querySelectorAll<HTMLElement>('.open-field-with-type-picker')
+        );
+        expect(wrappers).toHaveLength(2);
+        for (const wrapper of wrappers) {
+          expect(wrapper.getAttribute('data-open-layout')).toBe('stacked');
+        }
+      },
+      { timeout: 10000 }
+    );
   },
 };

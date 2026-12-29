@@ -17,6 +17,7 @@ vi.mock('../src/components/dpqlEditor/useDpqlProbe', () => ({
   useDpqlProbe: () => probe,
 }));
 
+import { FormEngine } from '../src/components/form/engine/FormEngine';
 import { TemplateField } from '../src/components/form/fields/template/TemplateField';
 import { FetchContext } from '../src/contexts/FetchContext';
 import { emptyFetchContext } from './support/fetchContext';
@@ -399,5 +400,82 @@ describe('a value that is a richtext document', () => {
 
     await waitFor(() => expect(offer()).toBeNull());
     expect(probe).not.toHaveBeenCalled();
+  });
+
+  it('keeps Undo in place after a late host re-type from string to auto, and pressing Undo restores what was there', async () => {
+    probe.mockResolvedValue(expressionResult('>'));
+
+    let triggerRetype!: () => void;
+    let latestValue: Record<string, { type?: string; value?: unknown; is_expression?: boolean }> =
+      {};
+
+    const LateRetypeForm = () => {
+      const [value, setValue] = useState<
+        Record<string, { type?: string; value?: unknown; is_expression?: boolean }>
+      >({});
+      const [retyped, setRetyped] = useState(false);
+      triggerRetype = () => setRetyped(true);
+
+      return (
+        <FormEngine
+          compact
+          expandRequiredFields
+          name='dpqlLateRetypeUndoTest'
+          options={{
+            expected: {
+              type: retyped ? 'auto' : 'string',
+              ui_type: retyped ? 'auto' : 'string',
+              display_name: 'Value',
+              required: true,
+              preselected: true,
+              supports_expressions: true,
+              expressions: {},
+            } as never,
+          }}
+          value={value as never}
+          onChange={(_n, next) => {
+            latestValue = (next ?? {}) as typeof latestValue;
+            setValue(latestValue);
+          }}
+        />
+      );
+    };
+
+    const { container } = render(
+      <ReqoreUIProvider>
+        <FetchContext.Provider value={fetchContext}>
+          <LateRetypeForm />
+        </FetchContext.Provider>
+      </ReqoreUIProvider>
+    );
+
+    const input = await waitFor(() => {
+      const el = container.querySelector<HTMLTextAreaElement | HTMLInputElement>('textarea, input');
+      expect(el).toBeTruthy();
+      return el!;
+    });
+
+    await userEvent.type(input, '@a > 5');
+    await userEvent.click((await findOffer()) as HTMLElement);
+    await waitFor(() => expect(latestValue.expected?.is_expression).toBe(true));
+    await waitFor(() => expect(container.querySelector('.dpql-detected-undo')).toBeTruthy());
+
+    // Host re-types the field from string -> auto after the offer has been accepted.
+    act(() => {
+      triggerRetype();
+    });
+
+    // Undo stays in place and pressing it restores the original typed text.
+    const undo = await waitFor(() => {
+      const el = container.querySelector<HTMLElement>('.dpql-detected-undo');
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    await userEvent.click(undo);
+
+    await waitFor(() => {
+      expect(latestValue.expected?.value).toBe('@a > 5');
+      expect(latestValue.expected?.is_expression).toBeFalsy();
+    });
   });
 });

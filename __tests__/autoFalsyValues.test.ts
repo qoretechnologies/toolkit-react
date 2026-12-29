@@ -14,7 +14,7 @@ import { validateField, validateFieldWithResult } from '../src/helpers/validatio
  * Only `undefined` — nothing entered — is actually empty.
  */
 describe('an auto/any field holding a falsy value', () => {
-  (['auto', 'any'] as const).forEach((type) => {
+  (['auto', 'any', 'all'] as const).forEach((type) => {
     describe(type, () => {
       it('accepts an explicit null', () => {
         expect(validateField(type, null)).toBe(true);
@@ -38,8 +38,8 @@ describe('an auto/any field holding a falsy value', () => {
         expect(result.reasons.join(' ')).toContain('empty');
       });
 
-      it('still reports an unparseable value', () => {
-        expect(validateField(type, '{ unclosed')).toBe(false);
+      it('accepts arbitrary text without parsing it as YAML', () => {
+        expect(validateField(type, '{ unclosed')).toBe(true);
       });
 
       // the YAML text spellings an author actually types

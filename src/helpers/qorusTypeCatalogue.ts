@@ -90,7 +90,7 @@ export const setServerQorusTypes = (types: IQorusTypeObject[] | undefined): void
 export const _resetServerQorusTypesForTests = (): void => setServerQorusTypes(undefined);
 
 /** Qore's other names for a type the catalogue lists under its own. */
-const QORE_TYPE_ALIASES: Record<string, string> = { boolean: 'bool', integer: 'int' };
+const QORE_TYPE_ALIASES: Record<string, string> = { boolean: 'bool', integer: 'int', all: 'any' };
 
 /**
  * A type's name as the catalogue lists it: Qore's other name for a type (`integer`, `boolean`) is the type it names

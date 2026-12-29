@@ -40,6 +40,7 @@ export const OPTION_SCALAR_UI_TYPES = [
   'rgbcolor',
   'any',
   'auto',
+  'all',
   // semantic string formats (string-backed types that carry a UI-renderable identity; see the qore
   // DataProvider QoreStringFormatDataType)
   'email',
@@ -161,18 +162,16 @@ export const isKnownQorusUiType = (type: unknown): type is TKnownQorusUiType =>
   typeof type === 'string' && knownQorusUiTypeSet.has(type);
 
 /** The spellings that mean "no concrete type" wherever they appear. */
-export const UNTYPED_OPTION_TYPES = ['any', 'auto'] as const;
+export const UNTYPED_OPTION_TYPES = ['any', 'auto', 'all'] as const;
 
 export type TUntypedOptionType = (typeof UNTYPED_OPTION_TYPES)[number];
 
 const untypedOptionTypeSet = new Set<string>(UNTYPED_OPTION_TYPES);
 
 /**
- * `auto` and `any` declare no type: they say the AUTHOR chooses one, and the
- * chosen type is recorded beside the value, not in the schema. A reader that
- * takes the schema's word therefore learns nothing about what the value has to
- * look like — `validateField` handles these two by auto-detecting from the
- * value, which accepts whatever is there.
+ * `auto`, `any` and `all` declare no fixed concrete type: the author may enter
+ * text (the default, never guessed as YAML) or explicitly choose another type,
+ * and the chosen type is recorded beside the value rather than in the schema.
  *
  * This list lives here, with the rest of the type vocabulary, rather than in
  * `engine/typeChoices` where it started: a helper cannot import from a

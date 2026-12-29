@@ -26,7 +26,6 @@ import { isSingleLineStringType } from '../../../../helpers/singleLineString';
 import {
   getTypeFromValue,
   getValueOrDefaultValue,
-  maybeParseYaml,
 } from '../../../../helpers/validations';
 import { useWhyDidYouUpdate } from '../../../../hooks/useWhyDidYouUpdate';
 import { isQueryCancelled, query } from '../../../../utils/fetch';
@@ -51,11 +50,12 @@ import LongStringFormField from '../long-string/LongString';
 import MarkdownFormField from '../markdown/Markdown';
 import { MultiSelectFormField } from '../multi-select/MultiSelectFormField';
 import NumberFormField, { numberKindOf } from '../number/Number';
-import { ReqraftObjectFormField } from '../object/Object';
+import { objectDataOf, ReqraftObjectFormField } from '../object/Object';
 import RadioGroupFormField from '../radio-group/RadioGroup';
 import { RichTextFormField } from '../rich-text/RichText';
 import { SchemaDefinitionEditor } from '../schema-definition';
 import { useHostEditorValue } from './hostEditorValue';
+import { OpenTypeFieldLayout } from './OpenTypeFieldLayout';
 import { IDataSchemaDefinition } from '../schema-definition/types';
 import { ISelectFormFieldItem, SelectFormField } from '../select/Select';
 import type { TSelectFieldCollectionGroups } from '../select/SelectCollection';
@@ -63,6 +63,7 @@ import { StringFormField } from '../string/String';
 import { UrlFormField } from '../url/Url';
 import { FormFieldsSkeleton } from '../../engine/FormFieldsSkeleton';
 import { isUntypedOptionType } from '../../../../helpers/optionUiTypes';
+import { getQorusTypes, qorusTypeEntry } from '../../../../helpers/qorusTypeCatalogue';
 import { reqraftLabels, useReqraftLabels } from '../../../../helpers/reqraftLabels';
 
 /** UI superset of `TQorusType` — the IDE's `Field/systemOptions` `IQorusType`. */
@@ -172,6 +173,12 @@ export interface IAutoFieldProps
   componentOverrides?: Record<string, React.FC<any>>;
   /** Original schema supplied to the host value formatter. */
   valueLabelSchema?: TQorusFormFieldSchema;
+  /** Suppresses AutoFormField's own type picker when a parent (such as FormEngine) renders it. */
+  hideTypePicker?: boolean;
+  /** Trailing controls rendered on the same top row as the open-type selector so the field below keeps full width. */
+  pickerTrailing?: React.ReactNode;
+  /** Keeps text editing multiline even when the stored value's concrete type is `string` (open-type options). */
+  multilineText?: boolean;
 
   [key: string]: any;
 }
@@ -192,17 +199,31 @@ export const getImmediateValueTypes = (): { name: IQorusType; display_name: stri
   return IMMEDIATE_VALUE_TYPES.map((name) => ({ name, display_name: names[name] ?? name }));
 };
 
-/** The types a value typed into the field can be, in the order the picker lists them. */
+/**
+ * Readable label for a type shown on the open-type selector button, including
+ * concrete stored types outside the 9 immediate choices (such as `number` →
+ * "Number" and `richtext` → "Rich text") so the trigger never displays a raw code.
+ */
+export const getImmediateValueTypeLabel = (typeName: string | undefined): string | undefined => {
+  if (!typeName) {
+    return undefined;
+  }
+  const normalized = editorTypeOf(typeName);
+  const names = reqraftLabels().fields.valueTypes;
+  return names[normalized] ?? qorusTypeEntry(getQorusTypes(), normalized)?.display_name ?? undefined;
+};
+
+/** The types a value typed into the field can be, common ones first, in the order the picker lists them. */
 const IMMEDIATE_VALUE_TYPES: IQorusType[] = [
+  'string',
+  'int',
+  'float',
   'bool',
   'date',
-  'string',
-  'binary',
-  'float',
   'list',
   'hash',
-  'int',
   'rgbcolor',
+  'binary',
 ];
 
 /** @deprecated Use `getImmediateValueTypes()`; every picker now offers this list. */
@@ -220,6 +241,159 @@ export const DefaultNoSoftTypes = getImmediateValueTypes();
 export const editorTypeOf = <T extends string | undefined | null>(type: T): T =>
   (typeof type === 'string' && /^soft[a-z]/.test(type) ? type.slice(4) : type) as T;
 
+/** Whole number as typed: optional sign and digits. */
+const LOSSLESS_WHOLE_NUMBER = /^[-+]?\d+$/;
+/** Decimal number as typed: optional sign, digits with optional point, optional exponent. */
+const LOSSLESS_DECIMAL_NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+/** Strict ISO 8601 date (`YYYY-MM-DD`) or datetime (`YYYY-MM-DDTHH:mm[:ss[.sss]][Z|±HH:MM]`). */
+const LOSSLESS_ISO_DATE =
+  /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+
+const isValidIsoDateString = (text: string): boolean => {
+  const match = LOSSLESS_ISO_DATE.exec(text);
+  if (!match) {
+    return false;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day
+  ) {
+    return false;
+  }
+  if (match[4] !== undefined) {
+    const hour = Number(match[4]);
+    const minute = Number(match[5]);
+    const second = match[6] !== undefined ? Number(match[6]) : 0;
+    if (hour > 23 || minute > 59 || second > 59) {
+      return false;
+    }
+  }
+  return !Number.isNaN(Date.parse(text.replace(' ', 'T')));
+};
+
+/**
+ * Converts a held value to `nextType` when it fits without loss; otherwise
+ * returns `undefined` so the new editor starts empty instead of silently
+ * truncating or coercing incompatible data.
+ *
+ * Examples:
+ * - `"42"` -> `int`: `42`; `"4.2"` -> `int`: `undefined`
+ * - `"4.2"` / `42` -> `float`: `4.2` / `42`
+ * - `"true"` / `"false"` -> `bool`: `true` / `false`
+ * - ISO date string -> `date`: kept; `"42"` / `"hello"` -> `date`: `undefined`
+ * - Any single scalar (`string`, `number`, `boolean`, `Date`) -> `string`: text
+ * - Composite values (`hash`, `list`, `rgbcolor`) -> `string`: `undefined`
+ */
+export const convertValueForTypeChange = (
+  value: unknown,
+  nextType: string | undefined,
+  currentType?: string
+): unknown => {
+  if (value === undefined || value === null || !nextType) {
+    return undefined;
+  }
+  const target = editorTypeOf(nextType);
+  const current = editorTypeOf(currentType);
+
+  switch (target) {
+    case 'int': {
+      if (typeof value === 'number') {
+        return Number.isSafeInteger(value) ? (Object.is(value, -0) ? 0 : value) : undefined;
+      }
+      if (typeof value === 'string') {
+        const trimmed = value.trim();
+        if (!LOSSLESS_WHOLE_NUMBER.test(trimmed)) {
+          return undefined;
+        }
+        const parsed = Number(trimmed);
+        return Number.isSafeInteger(parsed) ? (Object.is(parsed, -0) ? 0 : parsed) : undefined;
+      }
+      return undefined;
+    }
+    case 'float':
+    case 'number': {
+      if (typeof value === 'number') {
+        return Number.isFinite(value) ? (Object.is(value, -0) ? 0 : value) : undefined;
+      }
+      if (typeof value === 'string') {
+        const trimmed = value.trim();
+        if (!LOSSLESS_DECIMAL_NUMBER.test(trimmed)) {
+          return undefined;
+        }
+        const parsed = Number(trimmed);
+        return Number.isFinite(parsed) ? (Object.is(parsed, -0) ? 0 : parsed) : undefined;
+      }
+      return undefined;
+    }
+    case 'bool': {
+      if (typeof value === 'boolean') {
+        return value;
+      }
+      if (typeof value === 'string') {
+        const lower = value.trim().toLowerCase();
+        if (lower === 'true') return true;
+        if (lower === 'false') return false;
+      }
+      return undefined;
+    }
+    case 'date': {
+      if (value instanceof Date) {
+        return !Number.isNaN(value.getTime()) ? value.toISOString() : undefined;
+      }
+      if (typeof value === 'string') {
+        const trimmed = value.trim();
+        return isValidIsoDateString(trimmed) ? trimmed : undefined;
+      }
+      return undefined;
+    }
+    case 'string':
+    case 'long-string': {
+      if (typeof value === 'string') {
+        return value === '' ? undefined : value;
+      }
+      if (typeof value === 'number') {
+        return Number.isFinite(value) ? String(Object.is(value, -0) ? 0 : value) : undefined;
+      }
+      if (typeof value === 'boolean') {
+        return value ? 'true' : 'false';
+      }
+      if (value instanceof Date) {
+        return !Number.isNaN(value.getTime()) ? value.toISOString() : undefined;
+      }
+      return undefined;
+    }
+    case 'list':
+      return Array.isArray(value) ? value : undefined;
+    case 'hash':
+      return typeof value === 'object' &&
+        !Array.isArray(value) &&
+        !(value instanceof Date) &&
+        current !== 'rgbcolor' ?
+          value
+        : undefined;
+    case 'rgbcolor':
+      return typeof value === 'object' &&
+        !Array.isArray(value) &&
+        'r' in value &&
+        'g' in value &&
+        'b' in value ?
+          value
+        : undefined;
+    case 'binary':
+      return current === 'binary' && typeof value === 'string' && value !== '' ? value : undefined;
+    default:
+      return current && current === target ? value : undefined;
+  }
+};
+
 /**
  * The type a field is declared as (`type`) and the type its value is edited as (`internalType`), as it
  * mounts: the declared `defaultType`, or the value's own type where none is declared; an untyped field
@@ -235,16 +409,27 @@ export const resolveAutoFieldTypes = (
   defaultInternalType: IQorusType | undefined,
   value: unknown
 ): { type: IQorusType; internalType: IQorusType } => {
+  const hasRuntimeValue = value !== undefined && value !== null && value !== '';
   const type: IQorusType =
     (defaultType && (defaultType.replace(/"/g, '').trim() as IQorusType)) ||
-    (getTypeFromValue(maybeParseYaml(value)) as IQorusType);
+    (getTypeFromValue(value) as IQorusType);
   const internalType: IQorusType =
-    value && isUntypedOptionType(type) && !defaultInternalType ?
-      (getTypeFromValue(maybeParseYaml(value)) as IQorusType)
+    hasRuntimeValue && isUntypedOptionType(type) && !defaultInternalType ?
+      (getTypeFromValue(value) as IQorusType)
     : defaultInternalType || type;
 
   return { type, internalType };
 };
+
+/** The stored type on a `{ type, value }` list-element envelope, if present. */
+const getListElementType = (element: unknown): string | undefined =>
+  element &&
+  typeof element === 'object' &&
+  !Array.isArray(element) &&
+  'type' in element &&
+  typeof (element as { type?: unknown }).type === 'string' ?
+    (element as { type: string }).type
+  : undefined;
 
 function AutoField<T = any>({
   name,
@@ -290,13 +475,16 @@ function AutoField<T = any>({
   // Same reason again: only the nested sub-form consumes it.
   onSubFormAttentionChange,
   valueLabelSchema,
+  hideTypePicker,
+  pickerTrailing,
+  multilineText,
   ...rest
 }: IAutoFieldProps & T) {
   const formatValue = useFormValueLabel();
   const fieldWords = useReqraftLabels().fields;
   // drawn as declared from the first render; see `resolveAutoFieldTypes`
   const [mountTypes] = useState(() =>
-    resolveAutoFieldTypes(defaultType, defaultInternalType, value)
+    resolveAutoFieldTypes(defaultType ?? type, defaultInternalType, value)
   );
   const [currentType, setType] = useState<IQorusType>(mountTypes.type);
   const [storedInternalType, setInternalType] = useState<IQorusType>(mountTypes.internalType);
@@ -414,10 +602,10 @@ function AutoField<T = any>({
       const typeValue: IQorusType = requestFieldData(rest['type-depends-on'], 'value');
       // Check if the field has the value set yet
       if (typeValue && typeValue !== currentType) {
-        // If this is auto / any field
-        // set the internal type
+        // If this is an open-type field, derive from the runtime value without guessing YAML
         if (isUntypedOptionType(typeValue)) {
-          setInternalType(value ? (getTypeFromValue(maybeParseYaml(value)) as IQorusType) : 'any');
+          const hasRuntimeValue = value !== undefined && value !== null && value !== '';
+          setInternalType(hasRuntimeValue ? (getTypeFromValue(value) as IQorusType) : typeValue);
         } else {
           setInternalType(typeValue);
         }
@@ -425,15 +613,38 @@ function AutoField<T = any>({
         setType(typeValue);
         if (!currentType) {
           handleChange(name, value === undefined ? undefined : value, typeValue);
-        } else if (typeValue !== 'any') {
-          const typeFromValue =
-            value || value === null ? getTypeFromValue(maybeParseYaml(value)) : 'any';
+        } else if (!isUntypedOptionType(typeValue)) {
+          const targetBase = editorTypeOf(typeValue);
+          const valueMatchesDeclared = (() => {
+            if (value === null) {
+              return true;
+            }
+            if (value === undefined || value === '') {
+              return false;
+            }
+            const runtimeType = getTypeFromValue(value);
+            if (runtimeType === typeValue || runtimeType === targetBase) {
+              return true;
+            }
+            // When the sibling field explicitly declares `hash` or `list`, a value stored as
+            // YAML text is kept as long as it parses into the declared structure.
+            if (
+              typeof value === 'string' &&
+              (targetBase === 'hash' || targetBase === 'free-hash')
+            ) {
+              const parsed = objectDataOf(value, 'object');
+              return !!parsed && typeof parsed === 'object' && !Array.isArray(parsed);
+            }
+            if (
+              typeof value === 'string' &&
+              (targetBase === 'list' || targetBase === 'free-list')
+            ) {
+              return Array.isArray(objectDataOf(value, 'array'));
+            }
+            return false;
+          })();
 
-          handleChange(
-            name,
-            value === null ? null : typeValue === typeFromValue ? value : undefined,
-            typeValue
-          );
+          handleChange(name, valueMatchesDeclared ? value : undefined, typeValue);
         }
       }
     }
@@ -457,9 +668,20 @@ function AutoField<T = any>({
     return false;
   };
 
+  const isOpenField =
+    isUntypedOptionType(defaultType) ||
+    isUntypedOptionType(currentType) ||
+    isUntypedOptionType(type);
+
   const handleChange: (name: string, val: any, type?: IQorusType) => void = useCallback(
     (name, val, type) => {
-      const returnType: IQorusType = type || currentType;
+      const returnType: IQorusType =
+        type ||
+        (isUntypedOptionType(currentType) ?
+          val === null ? currentType
+          : !isUntypedOptionType(storedInternalType) ? storedInternalType
+          : 'string'
+        : currentType);
       /* A value edited here - typed, picked from the allowed values, set to null - is a value, not an
          expression. This argument used to carry whether the type can be null, which every reader takes for
          the expression flag: a value picked from a '*string' field's list reached the form as an expression,
@@ -468,7 +690,7 @@ function AutoField<T = any>({
         onChange(name, val, returnType, false);
       }
     },
-    [currentInternalType, currentType, onChange]
+    [storedInternalType, currentType, onChange]
   );
 
   const handleListObjectChange = useCallback(
@@ -480,9 +702,9 @@ function AutoField<T = any>({
   );
 
   const handleTypeChange: (name: string, type?: IQorusType) => void = (name, type) => {
-    // Run the onchange
-    onChange?.(name, null, 'auto');
+    const converted = convertValueForTypeChange(value, type, currentInternalType);
     setInternalType(type);
+    onChange?.(name, converted, type, false);
   };
 
   const handleNullToggle = () => {
@@ -770,6 +992,7 @@ function AutoField<T = any>({
            (`optionUiTypes`) and the single-line list, but had no case here, so a
            field of one drew "Unknown type!" in every form. */
         case 'string':
+          return renderTextEditor(isOpenField || multilineText ? 'long-string' : 'string');
         case 'long-string':
         case 'email':
         case 'uri':
@@ -930,11 +1153,52 @@ function AutoField<T = any>({
             element_type ||
             (rest.element_allowed_values && !rest.element_allowed_values_creatable)
           ) {
-            const formatToServerValue = (value) => {
-              return (value || []).map((item) => {
+            const effectiveElementType = ui_element_type || element_type;
+            const isOpenElementList = isUntypedOptionType(effectiveElementType);
+            const incomingItems = Array.isArray(value) ? value : [];
+            const incomingElementTypes = isOpenElementList ?
+              incomingItems.map((item: unknown) => {
+                const explicit = getListElementType(item);
+                if (explicit) {
+                  return explicit;
+                }
+                const unwrapped = getListElementValue(item);
+                return unwrapped !== undefined && unwrapped !== null && unwrapped !== '' ?
+                  getTypeFromValue(unwrapped)
+                : undefined;
+              })
+            : undefined;
+
+            const formatToServerValue = (items: any[], itemTypes?: (string | undefined)[]) => {
+              return (items || []).map((item, idx) => {
                 // If this value is actually in allowed values, just return it
                 if (rest.element_allowed_values?.find((ev) => isEqual(ev.value, item))) {
                   return item;
+                }
+
+                if (isOpenElementList) {
+                  const explicitType = itemTypes?.[idx];
+                  const incomingUnwrapped = getListElementValue(incomingItems[idx]);
+                  const incomingExplicit = getListElementType(incomingItems[idx]);
+                  // Preserve an untouched item's stored type (including legacy `any`/`all`).
+                  if (
+                    incomingExplicit &&
+                    isEqual(item, incomingUnwrapped) &&
+                    (!explicitType || explicitType === incomingExplicit)
+                  ) {
+                    return { value: item, type: incomingExplicit };
+                  }
+                  const concreteType =
+                    explicitType && !isUntypedOptionType(explicitType) ?
+                      explicitType
+                    : item !== undefined && item !== null && item !== '' ?
+                      getTypeFromValue(item)
+                    : explicitType || effectiveElementType;
+
+                  return {
+                    value: item,
+                    type: concreteType,
+                  };
                 }
 
                 return {
@@ -1001,8 +1265,6 @@ function AutoField<T = any>({
               );
             }
 
-            const effectiveElementType = ui_element_type || element_type;
-
             return (
               <ArrayAuto
                 {...rest}
@@ -1010,6 +1272,7 @@ function AutoField<T = any>({
                 arg_schema={finalArgSchema}
                 name={name}
                 value={formatFromServerValue(value)}
+                itemTypes={incomingElementTypes}
                 allowed_values={rest.element_allowed_values}
                 allowed_values_creatable={rest.element_allowed_values_creatable}
                 type={effectiveElementType}
@@ -1030,12 +1293,12 @@ function AutoField<T = any>({
                 // TemplateField's `rest` into each row's AutoFormField, which
                 // hands it to the row's nested FormEngine (case 'hash' above).
                 inheritedFromParent={inheritedFromParent}
-                onChange={(name, value) => {
+                onChange={(name, value, nextItemTypes) => {
                   if (!size(value)) {
                     return handleChange(name, undefined);
                   }
 
-                  handleChange(name, formatToServerValue(value));
+                  handleChange(name, formatToServerValue(value, nextItemTypes));
                 }}
               />
             );
@@ -1190,17 +1453,15 @@ function AutoField<T = any>({
             />
           );
         }
-        /* An UNTYPED field is typed into, never asked for a type.
-
-           It used to show a type picker and "Please select data type" — a
-           question about storage ("is this a Text or a Number?") that an author
-           writing a value often cannot answer, asked before they could write
-           anything. What is typed is stored untyped, exactly as template mode
-           stores it; a value of an explicit type is set from the field's ⋮ menu
-           (see `FormEngine`'s `getCustomMenuTemplateItems`). */
+        /* An open-type field (`any`, `auto`, `all`) opens directly on a multiline
+           text editor, never on a blocking "Please select data type" prompt. What is
+           typed is stored as plain text (`string`) unless the author explicitly
+           switches the type picker to another type (such as Whole number, List, or
+           Key-value pairs (hash)). */
         case 'any':
         case 'auto':
-          return renderTextEditor('string');
+        case 'all':
+          return renderTextEditor('long-string');
         default: {
           /* A type with no editor here - a string format type such as an email address, a user type, a
              type a newer server adds - is edited as its base type (`base_type`), as the type catalogue
@@ -1222,24 +1483,20 @@ function AutoField<T = any>({
     );
   };
 
-  /* No picker while the type is unresolved: the field is typed into instead
-     (see the `auto` / `any` editor above). A field declaring several allowed
-     types still picks between THOSE — that is a choice the schema offers, not a
-     question about storage. */
-  const typeIsUnresolved =
-    !currentInternalType || isUntypedOptionType(currentInternalType);
+  /* Show the type selector for open fields (and multi-type `allowedTypes`),
+     unless a parent form already renders it (`hideTypePicker`) or the field has
+     fixed allowed values. An open field defaults to reading as Text (`string`)
+     so the author can see how typed input is interpreted and switch on purpose
+     to Whole number, Number, List, Key-value pairs (hash), etc. */
+  const hasFixedAllowedValues =
+    (size(rest.allowed_values) > 0 && !rest.allowed_values_creatable) ||
+    (size(rest.element_allowed_values) > 0 && !rest.element_allowed_values_creatable);
   const showPicker =
-    size(allowedTypes) > 1 ||
-    (!typeIsUnresolved &&
-    (!size(rest.allowed_values) ||
-      (size(rest?.allowed_values) > 0 && !rest.allowed_values_creatable) ||
-      !size(rest.element_allowed_values) ||
-      (size(rest?.element_allowed_values) > 0 && !rest.element_allowed_values_creatable)) &&
-      !isSetToNull &&
-      (defaultType === 'auto' ||
-        defaultType === 'any' ||
-        currentType === 'auto' ||
-        currentType === 'any'));
+    !hideTypePicker &&
+    !isSetToNull &&
+    (size(allowedTypes) > 1 ||
+      (!hasFixedAllowedValues &&
+        (isUntypedOptionType(defaultType) || isUntypedOptionType(currentType))));
 
   // A caller's own list is offered as the editors it names, so a soft type in
   // it is offered once, as its base type.
@@ -1259,6 +1516,11 @@ function AutoField<T = any>({
       )
     : getImmediateValueTypes();
 
+  const pickerValue =
+    isUntypedOptionType(currentInternalType) && types.some((t) => t.name === 'string') ?
+      'string'
+    : currentInternalType;
+
   if (error) {
     return <ReqoreMessage intent='danger'>{error}</ReqoreMessage>;
   }
@@ -1277,35 +1539,39 @@ function AutoField<T = any>({
   // Render type picker if the type is auto or any
   return (
     <ReqoreErrorBoundary>
-      <ReqoreControlGroup {...rest} className={`auto-field-group`} vertical fluid>
-        {showPicker && (
-          <SelectFormField
-            fixed
-            flat
-            minimal={rest.minimal}
-            size={rest.size}
-            items={types as ISelectFormFieldItem[]}
-            /* A count on a fixed list of types says nothing the open list
-               does not; the IDE's picker shows none either. */
-            hideItemCount
-            value={currentInternalType}
-            onChange={(value) => {
-              handleTypeChange(name, value as IQorusType);
-            }}
-          />
-        )}
-        {renderField(currentInternalType)}
-        {renderAllowedValues(currentInternalType)}
-        {canBeNull && (
-          <ReqoreButton
-            intent={isSetToNull ? 'warning' : undefined}
-            icon={isSetToNull ? 'CloseLine' : undefined}
-            onClick={handleNullToggle}
-            fixed
-          >
-            {isSetToNull ? fieldWords.unsetNull : fieldWords.setAsNull}
-          </ReqoreButton>
-        )}
+      <ReqoreControlGroup
+        {...rest}
+        className={`auto-field-group`}
+        vertical
+        fluid
+        style={showPicker ? { ...(rest.style as React.CSSProperties), gap: 5 } : rest.style}
+      >
+        <OpenTypeFieldLayout
+          showPicker={showPicker}
+          items={types as ISelectFormFieldItem[]}
+          value={pickerValue}
+          valueLabel={getImmediateValueTypeLabel(pickerValue)}
+          size={rest.size}
+          minimal={rest.minimal}
+          disabled={rest.disabled}
+          pickerTrailing={pickerTrailing}
+          onChange={(nextType) => {
+            handleTypeChange(name, nextType as IQorusType);
+          }}
+        >
+          {renderField(currentInternalType)}
+          {renderAllowedValues(currentInternalType)}
+          {canBeNull && (
+            <ReqoreButton
+              intent={isSetToNull ? 'warning' : undefined}
+              icon={isSetToNull ? 'CloseLine' : undefined}
+              onClick={handleNullToggle}
+              fixed
+            >
+              {isSetToNull ? fieldWords.unsetNull : fieldWords.setAsNull}
+            </ReqoreButton>
+          )}
+        </OpenTypeFieldLayout>
       </ReqoreControlGroup>
     </ReqoreErrorBoundary>
   );

@@ -24,6 +24,7 @@ import { useDebounce } from 'react-use';
 import { useEmittedValues } from '../emittedValues';
 import { usePendingEdit } from '../pendingEdit';
 import { isOptionValueEmpty, validateFieldWithResult } from '../../../../helpers/validations';
+import { isUntypedOptionType } from '../../../../helpers/optionUiTypes';
 import { useWhyDidYouUpdate } from '../../../../hooks/useWhyDidYouUpdate';
 // Direct imports — the cycle (ArrayAuto → TemplateField/auto → ArrayAuto) is
 // safe the same way Field → AutoFormField → Field is.
@@ -53,8 +54,10 @@ const isEmptyItem = (value: unknown): boolean =>
 
 export interface IArrayAutoProps {
   name?: string;
-  onChange?: (name: string, value: any[]) => void;
+  onChange?: (name: string, value: any[], itemTypes?: (string | undefined)[]) => void;
   value?: any[];
+  /** Per-element stored types for open-element lists (`element_type: 'any' | 'auto' | 'all'`). */
+  itemTypes?: (string | undefined)[];
   default_value?: any;
   display_name?: string;
   type?: string;
@@ -82,6 +85,7 @@ export const ArrayAuto = ({
   name,
   onChange,
   value = [],
+  itemTypes,
   default_value,
   display_name,
   besideAdd,
@@ -93,6 +97,10 @@ export const ArrayAuto = ({
   const destructive = useDestructiveButtonProps();
   const confirmAction = useReqoreProperty('confirmAction');
   const [localValue, setLocalValue] = useState(value);
+  const [localItemTypes, setLocalItemTypes] = useState<(string | undefined)[]>(
+    () => itemTypes ?? []
+  );
+  const openElements = isUntypedOptionType(rest.type);
   // The row this component just created, so its sub-form can open the field it
   // cannot be saved without. Only a row added HERE gets it: the rows already in
   // the value were added by an earlier session (or arrived from the server), and
@@ -129,12 +137,14 @@ export const ArrayAuto = ({
 
   /* What is edited and not yet reported: the pause below dies with the field, and Done closes the field
      inside it. See `usePendingEdit`. */
-  const pending = usePendingEdit<typeof localValue>((next) => {
-    if (!isEqual(next, emitted.settled(value))) {
-      emitted.record(next);
-      onChange?.(name, next);
+  const pending = usePendingEdit<{ values: typeof localValue; types: (string | undefined)[] }>(
+    ({ values, types }) => {
+      if (!isEqual(values, emitted.settled(value)) || (openElements && !isEqual(types, itemTypes ?? []))) {
+        emitted.record(values);
+        onChange?.(name, values, openElements ? types : undefined);
+      }
     }
-  });
+  );
 
   useEffect(() => {
     if (emitted.isEcho(value)) {
@@ -143,39 +153,54 @@ export const ArrayAuto = ({
     // the parent has a value of its own: what was edited before it is no edit to send any more
     pending.release();
     setLocalValue(value);
-  }, [JSON.stringify(value)]);
+    if (openElements) {
+      setLocalItemTypes(itemTypes ?? []);
+    }
+  }, [JSON.stringify(value), JSON.stringify(itemTypes)]);
 
   useEffect(() => {
-    if (!isEqual(localValue, emitted.settled(value))) {
-      pending.hold(localValue);
+    if (
+      !isEqual(localValue, emitted.settled(value)) ||
+      (openElements && !isEqual(localItemTypes, itemTypes ?? []))
+    ) {
+      pending.hold({ values: localValue, types: localItemTypes });
     } else {
       pending.release();
     }
-  }, [JSON.stringify(localValue)]);
+  }, [JSON.stringify(localValue), JSON.stringify(localItemTypes)]);
 
   useDebounce(
     () => {
       pending.release();
       // only a change is reported: an untouched list, the one it was opened with, says nothing
-      if (isEqual(localValue, emitted.settled(value))) {
+      if (
+        isEqual(localValue, emitted.settled(value)) &&
+        (!openElements || isEqual(localItemTypes, itemTypes ?? []))
+      ) {
         return;
       }
       emitted.record(localValue);
-      onChange?.(name, localValue);
+      onChange?.(name, localValue, openElements ? localItemTypes : undefined);
     },
     rest.debounceMs ?? 300,
-    [JSON.stringify(localValue)]
+    [JSON.stringify(localValue), JSON.stringify(localItemTypes)]
   );
 
   /* Every edit of the list. With no pause asked for (`debounceMs` 0) it is reported at once, in the handler that
      made it, so a form submitted by the next click sees it and nothing is held back. */
-  const editList = (next: any[]) => {
+  const editList = (next: any[], nextTypes: (string | undefined)[] = localItemTypes) => {
     setLocalValue(next);
+    if (openElements) {
+      setLocalItemTypes(nextTypes);
+    }
     if (rest.debounceMs === 0) {
       pending.release();
-      if (!isEqual(next, emitted.settled(value))) {
+      if (
+        !isEqual(next, emitted.settled(value)) ||
+        (openElements && !isEqual(nextTypes, itemTypes ?? []))
+      ) {
         emitted.record(next);
-        onChange?.(name, next);
+        onChange?.(name, next, openElements ? nextTypes : undefined);
       }
     }
   };
@@ -183,11 +208,14 @@ export const ArrayAuto = ({
   const addValue: () => void = () => {
     setJustAddedIndex(localValue.length);
     setFreshItems((prev) => [...prev, localValue.length]);
-    editList([...localValue, defaultValueByType[rest.type]]);
+    editList([...localValue, defaultValueByType[rest.type]], [...localItemTypes, undefined]);
   };
 
   const handleRemoveClick: (id: number) => void = (id) => {
-    editList(localValue.filter((_, idx) => idx !== id));
+    editList(
+      localValue.filter((_, idx) => idx !== id),
+      localItemTypes.filter((_, idx) => idx !== id)
+    );
     // the items after it move up one place
     setFreshItems((prev) => prev.filter((idx) => idx !== id).map((idx) => (idx > id ? idx - 1 : idx)));
   };
@@ -199,10 +227,23 @@ export const ArrayAuto = ({
     }
   };
 
-  const handleChange: (idx: string, itemValue: any) => void = (idx, itemValue) => {
+  const handleChange: (idx: string, itemValue: any, itemType?: string) => void = (
+    idx,
+    itemValue,
+    itemType
+  ) => {
     const newValues = [...localValue];
+    const index = Number(idx);
+    newValues[index] = itemValue;
 
-    newValues[idx] = itemValue;
+    if (openElements) {
+      const nextTypes = [...localItemTypes];
+      if (itemType !== undefined) {
+        nextTypes[index] = itemType;
+      }
+      editList(newValues, nextTypes);
+      return;
+    }
 
     editList(newValues);
   };
@@ -212,7 +253,10 @@ export const ArrayAuto = ({
       return null;
     }
 
-    const validationResult = validateFieldWithResult(rest.type, value);
+    const validationResult = validateFieldWithResult(
+      (openElements && localItemTypes[idx]) || rest.type,
+      value
+    );
 
     if (!validationResult.isValid) {
       return (
@@ -315,6 +359,7 @@ export const ArrayAuto = ({
             allowFunctions
             allowTemplates
             defaultType={rest.type}
+            defaultInternalType={openElements ? localItemTypes[Number(idx)] : undefined}
             name={`${name}-${idx}`}
             // AFTER `{...rest}` on purpose: this is the one prop that differs
             // per row, and spreading rest over it would give every row the same
@@ -324,7 +369,7 @@ export const ArrayAuto = ({
             // Per row for the same reason: each item reports its own sub-form.
             onSubFormAttentionChange={reportItemAttention(Number(idx))}
             value={val}
-            onChange={(_name, value) => handleChange(idx, value)}
+            onChange={(_name, value, itemType) => handleChange(idx, value, itemType)}
           />
           {showValidationMessage(val, Number(idx))}
         </ReqorePanel>
