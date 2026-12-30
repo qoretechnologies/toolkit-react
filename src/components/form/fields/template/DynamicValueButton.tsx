@@ -10,6 +10,7 @@ import { IReqoreDropdownProps } from '@qoretechnologies/reqore/dist/components/D
 import React, { memo } from 'react';
 import { IValueTabsLabels, useReqraftLabels } from '../../../../helpers/reqraftLabels';
 import { TemplateBrowser } from './TemplateBrowser';
+import { REPLACE_VALUE_ICON, TEMPLATE_ICON } from '../../../../helpers/templates';
 
 /**
  * What a field's insert button offers, decided once for every field type: a value from where the field is (its
@@ -68,6 +69,11 @@ export interface IDynamicValueButtonProps {
    * with an editor of its own (a date, a file) or one that holds an expression.
    */
   onOpen?: () => void;
+  /**
+   * The field holds an expression, and a value picked here takes its place: the button says so with a sign and a name
+   * of its own. An expression's editor has a template button (`{ }`) beside its text, which writes at the caret.
+   */
+  replaces?: boolean;
 }
 
 /**
@@ -90,17 +96,28 @@ export const DynamicValueButton = memo(
     disabled,
     listCustomTheme,
     onOpen,
+    replaces,
   }: IDynamicValueButtonProps) => {
     const said = { ...useReqraftLabels().valueTabs, ...words };
     if (!offer.show) return null;
     const hasMenu = offer.expressions || offer.plainValue;
+    const look =
+      replaces ?
+        {
+          icon: REPLACE_VALUE_ICON,
+          tooltip: said.replaceExpressionWithAValue,
+          'aria-label': said.replaceExpressionWithAValue,
+        }
+      : {
+          icon: TEMPLATE_ICON,
+          tooltip: said.insertAValueTooltip,
+          'aria-label': said.insertAValue,
+        };
     if (onOpen) {
       return (
         <ReqoreButton
           className='dynamic-value-button'
-          icon='BracesLine'
-          tooltip={said.insertAValueTooltip}
-          aria-label={said.insertAValue}
+          {...look}
           aria-haspopup='dialog'
           fixed
           compact
@@ -120,10 +137,8 @@ export const DynamicValueButton = memo(
         wholeRecords={wholeRecords}
         focusFilter
         handler='click'
-        icon='BracesLine'
+        {...look}
         showCaret={false}
-        tooltip={said.insertAValueTooltip}
-        aria-label={said.insertAValue}
         aria-haspopup='dialog'
         fixed
         compact

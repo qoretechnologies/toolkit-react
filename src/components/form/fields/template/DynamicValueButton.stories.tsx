@@ -33,6 +33,8 @@ interface IStoryArgs {
   onUsePlainValue: () => void;
   /** Where given, the button opens the field's own list instead of one of its own. */
   onOpen?: () => void;
+  /** The field holds an expression, whose place a picked value takes. */
+  replaces?: boolean;
 }
 
 /** A text control, and at its end the small insert button: the one way to anything else. */
@@ -113,12 +115,12 @@ export const ValuesAndExpressions: Story = {
 };
 
 export const ExpressionsOnly: Story = {
-  args: { hasValues: false, holdsOther: true },
+  args: { hasValues: false, holdsOther: true, replaces: true },
   parameters: {
     docs: {
       description: {
         story:
-          'Renders the button of a field that has no values to offer and holds an expression: its menu is "Write an expression", "Build it visually" and "Type a plain value", with no picker.',
+          'Renders the button of a field that has no values to offer and holds an expression, two arrows for "Replace with a value": its menu is "Write an expression", "Build it visually" and "Type a plain value", with no picker.',
       },
     },
   },

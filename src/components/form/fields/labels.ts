@@ -18,6 +18,8 @@ export interface IFieldLabels {
   pleaseSelect: string;
   /** The mark of the item a field holds, in the list of its choices. */
   chosen: string;
+  /** The sign on a closed choice field where some of its choices have a problem: their names, and how many more. */
+  choicesNeedAttention: (names: string[], more: number) => string;
   /** The heading of the dialog that lists a field's choices. */
   selectFromItems: string;
   /** The heading of a field's choices drawn as radios / checkboxes, where the field has no name. */
@@ -115,6 +117,8 @@ export const DEFAULT_FIELD_LABELS: IFieldLabels = {
   noDataAvailable: 'No data available',
   pleaseSelect: 'Please select',
   chosen: 'Chosen',
+  choicesNeedAttention: (names, more) =>
+    `Needs attention: ${names.join(', ')}${more ? ` and ${more} more` : ''}`,
   selectFromItems: 'Select from items',
   selectOne: 'Select one:',
   selectOneOrMore: 'Select one or more:',
@@ -180,7 +184,7 @@ export const DEFAULT_FIELD_LABELS: IFieldLabels = {
     weekday: 'Weekday',
   },
   clearCron: 'Clear',
-  timeoutUnits: { ms: 'ms', seconds: 'seconds', minutes: 'minutes', hours: 'hours' },
+  timeoutUnits: { ms: 'milliseconds', seconds: 'seconds', minutes: 'minutes', hours: 'hours' },
   timeoutUnitSymbols: { ms: 'ms', seconds: 's', minutes: 'min', hours: 'h' },
   timeoutAmount: (count, unit) =>
     unit === 'ms' ? `${count} ms`

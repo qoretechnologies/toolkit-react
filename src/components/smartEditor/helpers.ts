@@ -8,6 +8,7 @@
 
 import { IReqoreIconName } from '@qoretechnologies/reqore/dist/types/icons';
 import { ISlateConverter, ISlateElement, ISlateText, TSlateNode } from './types';
+import { TEMPLATE_ICON } from '../../helpers/templates';
 
 /**
  * Default plain-text → Slate conversion. Splits on `\n`; each line becomes
@@ -161,7 +162,7 @@ export function mapCompletionKindToIcon(kind?: number): IReqoreIconName {
     case 5:
       return 'Database2Line'; // Field
     case 6:
-      return 'ExchangeDollarLine'; // Variable
+      return TEMPLATE_ICON; // Variable
     case 14:
       return 'Key2Line'; // Keyword
     case 15:

@@ -29,6 +29,7 @@ import {
   IVariantValue,
   TVariantStatus,
 } from './variantModel';
+import { TEMPLATE_ICON } from '../../../../helpers/templates';
 
 export function useVariantColors() {
   const theme = useReqoreTheme();
@@ -145,14 +146,14 @@ export const ValueView = ({
     case 'hash':
       return (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: c.muted }}>
-          <ReqoreIcon icon='BracesLine' size='12px' style={{ color: c.faint }} />
+          <ReqoreIcon icon={TEMPLATE_ICON} size='12px' style={{ color: c.faint }} />
           <span>{value.display}</span>
         </span>
       );
 
     case 'template':
       return tone === 'vivid' ?
-          <ReqoreTag size='small' intent='info' icon='ExchangeDollarLine' label={value.display} />
+          <ReqoreTag size='small' intent='info' icon={TEMPLATE_ICON} label={value.display} />
         : <span
             style={{
               display: 'inline-flex',
@@ -168,7 +169,7 @@ export const ValueView = ({
               ...ellipsis,
             }}
           >
-            <ReqoreIcon icon='ExchangeDollarLine' size='11px' style={{ color: c.custom1, flexShrink: 0 }} />
+            <ReqoreIcon icon={TEMPLATE_ICON} size='11px' style={{ color: c.custom1, flexShrink: 0 }} />
             <span style={ellipsis}>{value.display}</span>
           </span>;
 

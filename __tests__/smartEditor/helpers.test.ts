@@ -189,7 +189,7 @@ describe('smartEditor helpers', () => {
       [2, 'CodeLine'],
       [3, 'FunctionLine'],
       [5, 'Database2Line'],
-      [6, 'ExchangeDollarLine'],
+      [6, 'BracesLine'],
       [14, 'Key2Line'],
       [15, 'CodeBoxLine'],
     ] as const)('maps kind %s → icon %s', (kind, icon) => {

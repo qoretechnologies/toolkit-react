@@ -116,7 +116,7 @@ export const WithInexactValue: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByDisplayValue('90500')).toBeInTheDocument();
-    await expect(canvas.getByText('ms')).toBeInTheDocument();
+    await expect(canvas.getByText('milliseconds')).toBeInTheDocument();
   },
 };
 
@@ -265,7 +265,7 @@ export const OffersOnlyLargerUnits: Story = {
     const body = within(canvasElement.ownerDocument.body);
     await waitFor(() => expect(body.getByText('minutes')).toBeInTheDocument(), { timeout: 5000 });
     await expect(body.getByText('hours')).toBeInTheDocument();
-    await expect(body.queryByText('ms')).toBeNull();
+    await expect(body.queryByText('milliseconds')).toBeNull();
     await expect(body.queryByPlaceholderText(/search/i)).toBeNull();
   },
 };
@@ -282,17 +282,17 @@ export const SmallerValueKeepsItsUnit: Story = {
     docs: {
       description: {
         story:
-          'Renders the Timeout field offering seconds and up with a value of 500 milliseconds, which no offered unit divides evenly: it is shown as 500 ms, as it is, rather than rounded to a whole second, and the open picker lists ms beside the offered units as the one in use.',
+          'Renders the Timeout field offering seconds and up with a value of 500 milliseconds, which no offered unit divides evenly: it is shown as 500 milliseconds, as it is, rather than rounded to a whole second, and the open picker lists milliseconds beside the offered units as the one in use.',
       },
     },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByDisplayValue('500')).toBeInTheDocument();
-    await fireEvent.click(canvas.getByText('ms'));
+    await fireEvent.click(canvas.getByText('milliseconds'));
     const body = within(canvasElement.ownerDocument.body);
     // the unit in use is listed with the offered ones, so the open picker can mark it
     await waitFor(() => expect(body.getByText('seconds')).toBeInTheDocument(), { timeout: 5000 });
-    await expect(body.getAllByText('ms').length).toBeGreaterThan(1);
+    await expect(body.getAllByText('milliseconds').length).toBeGreaterThan(1);
   },
 };

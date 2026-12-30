@@ -7,6 +7,7 @@ import {
   REFERENCE_CHIP_PROPS,
   templateTooltip,
   TTemplateMeta,
+  TEMPLATE_ICON,
 } from '../../../../helpers/templates';
 import { useDescriptionTooltips } from '../../../../helpers/descriptionTooltip';
 import { useTypeSentenceForm } from '../../typeSentenceForm';
@@ -32,7 +33,7 @@ export interface IReadOnlyTemplateTagProps {
 
 /**
  * The read-only representation of a selected template — a picker-shaped chip:
- * the `$`-dollar icon, the resolved display name (and what the value IS in the
+ * the `{ }` icon, the resolved display name (and what the value IS in the
  * tooltip, not the reference that names it, drawn by the host's markdown
  * renderer as the template list draws it, and opened by a tap on a touch
  * screen), the
@@ -57,7 +58,7 @@ export const ReadOnlyTemplateTag = memo(
       // label takes the font of the text it sits in, so a reference is the same size in every view.
       <ReqoreTagGroup size='tiny'>
         <ReqoreTag
-          icon='ExchangeDollarLine'
+          icon={TEMPLATE_ICON}
           leftIconProps={{ image: metadata?.image }}
           label={label}
           className={unlisted?.className}

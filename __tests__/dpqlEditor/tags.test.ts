@@ -46,7 +46,7 @@ describe('makeDpqlTagRenderer template references', () => {
     // what it is; a blue chip's color says nothing of its own (green and purple do: `TEMPLATE_INTENT_MEANINGS`)
     expect(props.tooltip).toMatchObject({ content: 'The choices the model returned' });
     expect(TEMPLATE_INTENT_MEANINGS.success).toBe('From the event that starts the Qog.');
-    expect(props.icon).toBe('ExchangeDollarLine');
+    expect(props.icon).toBe('BracesLine');
   });
 
   it('leaves a reference the catalogue does not know to its own label', () => {
@@ -62,6 +62,6 @@ describe('makeDpqlTagRenderer template references', () => {
     );
 
     // the reference chip every view draws, and nothing that names it
-    expect(props).toEqual({ ...REFERENCE_CHIP_PROPS, icon: 'ExchangeDollarLine' });
+    expect(props).toEqual({ ...REFERENCE_CHIP_PROPS, icon: 'BracesLine' });
   });
 });

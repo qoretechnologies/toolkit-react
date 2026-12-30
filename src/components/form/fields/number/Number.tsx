@@ -181,8 +181,9 @@ export const NumberFormField = ({
       <TemplateBrowser
         {...(rest as any)}
         component={ReqoreInput}
+        // a number is typed: the dropdown's own arrow would read as a list to pick from
+        showCaret={false}
         fluid
-        icon='MoneyDollarCircleLine'
         templates={templates}
         value={text}
         onItemSelect={handleItemSelect}
@@ -201,7 +202,6 @@ export const NumberFormField = ({
   return (
     <ReqoreInput
       fluid
-      icon='MoneyDollarCircleLine'
       value={text}
       onChange={handleInputChange}
       // typed freely, on a numeric keyboard (see above)

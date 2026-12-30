@@ -15,6 +15,7 @@ import {
   styleTemplateItems,
   useCompletionListTheme,
 } from '../../../smartEditor/completionStyle';
+import { TEMPLATE_ICON } from '../../../../helpers/templates';
 
 /**
  * How the list a field's templates are browsed in is drawn, wherever it opens - an editor's (its `tagsListProps`)
@@ -72,7 +73,7 @@ export const useTemplateTags = (
 
     if (size(templates?.items) && allowTemplates) {
       tags.templates = {
-        icon: 'MoneyDollarBoxLine',
+        icon: TEMPLATE_ICON,
         label: browserWords.templates,
         flat: false,
         description: browserWords.universalValues,

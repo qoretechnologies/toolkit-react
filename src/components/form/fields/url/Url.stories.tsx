@@ -97,12 +97,12 @@ export const KeepsSeparatorInsideAddress: Story = {
 };
 
 export const NamedProtocolPicker: Story = {
-  args: { selectorProps: { placeholder: 'Choose a scheme', hideItemCount: true } },
+  args: { selectorProps: { placeholder: 'Choose a scheme' } },
   parameters: {
     docs: {
       description: {
         story:
-          'The protocol picker names the choice and hides its count. Picking a scheme and typing an address produces the complete URL.',
+          'The protocol picker names the choice. Picking a scheme and typing an address produces the complete URL.',
       },
     },
   },

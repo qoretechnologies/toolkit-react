@@ -711,7 +711,8 @@ export const Expression = ({
 
     return Array.from({ length: argCount }, (_, index) => ({
       label: words.moveArgument,
-      icon: 'ArrowLeftRightLine',
+      // the sign of the handle beside the argument: both move it
+      icon: 'Draggable',
       items: [
         ...moves.map(([key, label, icon, target]) => {
           const to = target(index);
@@ -1087,7 +1088,6 @@ export const Expression = ({
           // shrinks with a narrow panel, its name shortened, rather than holding the panel open
           fixed={false}
           style={{ minWidth: 0, maxWidth: '100%' }}
-          flat
           // The operation catalogue is long and every entry carries a description,
           // so it belongs in the searchable collection modal rather than an inline
           // dropdown. `SelectFormField` defaults `forceDropdown` to `true`, which
@@ -1141,7 +1141,6 @@ export const Expression = ({
             // modal rather than the `forceDropdown` default's inline dropdown.
             forceDropdown: false,
             items: defaultItems,
-            hideItemCount: true,
             onChange: handleWrapExpressionClick,
             showDescription: 'tooltip',
             tooltip: words.wrapTooltip,

@@ -818,6 +818,76 @@ export const CalmOneFieldIsPlain: Story = {
   },
 };
 
+/** The corners of a row, from the top left clockwise. */
+const cornersOf = (element: HTMLElement) => {
+  const style = getComputedStyle(element);
+  return [
+    style.borderTopLeftRadius,
+    style.borderTopRightRadius,
+    style.borderBottomRightRadius,
+    style.borderBottomLeftRadius,
+  ];
+};
+
+export const CalmOneOpenFieldIsRoundAllAround: Story = {
+  args: {
+    options: {
+      display_name: { ...(options as Record<string, object>).display_name, type: 'string' },
+    } as unknown as IFormEngineProps['options'],
+    groups: undefined,
+    value: { display_name: { type: 'string', value: 'Supplier Payment Release' } },
+  },
+  parameters: {
+    docs: {
+      description: {
+        story: `A calm form of one field, open for editing: its lighter band stands alone, so it is round on all four corners.`,
+      },
+    },
+  },
+  play: async () => {
+    await waitFor(() => expect(row('display_name')).toBeTruthy(), { timeout: 10000 });
+    expectPlainForm();
+    await userEvent.click(row('display_name')!.querySelector<HTMLElement>('.options-readfirst-valuetext')!);
+    const open = await waitFor(() => {
+      const element = document.querySelector<HTMLElement>('.readfirst-row-editing');
+      expect(element).toBeTruthy();
+      return element!;
+    });
+    expect(cornersOf(open)).toEqual(['9px', '9px', '9px', '9px']);
+  },
+};
+
+export const CalmTheFirstOfTwoFieldsOpenIsRoundAtTheTop: Story = {
+  args: {
+    options: {
+      display_name: options.display_name,
+      desc: options.desc,
+    } as unknown as IFormEngineProps['options'],
+    groups: undefined,
+    compactPlainUpTo: 4,
+    value: { display_name: { type: 'string', value: 'Supplier Payment Release' } },
+  },
+  parameters: {
+    // Interaction-only: the play is the guard; `CalmOneOpenFieldIsRoundAllAround` pictures the round corners.
+    qlip: { skip: true },
+    docs: {
+      description: {
+        story: `A calm form of two fields with the first one open: its band is round at the top, where the list starts, and square at the bottom, where the next row follows.`,
+      },
+    },
+  },
+  play: async () => {
+    await waitFor(() => expect(row('desc')).toBeTruthy(), { timeout: 10000 });
+    await userEvent.click(row('display_name')!.querySelector<HTMLElement>('.options-readfirst-valuetext')!);
+    const open = await waitFor(() => {
+      const element = document.querySelector<HTMLElement>('.readfirst-row-editing');
+      expect(element).toBeTruthy();
+      return element!;
+    });
+    expect(cornersOf(open)).toEqual(['9px', '9px', '0px', '0px']);
+  },
+};
+
 export const CalmThreeFieldsArePlain: Story = {
   args: {
     options: {

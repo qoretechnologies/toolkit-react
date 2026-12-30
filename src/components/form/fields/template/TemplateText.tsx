@@ -9,6 +9,7 @@ import {
   REFERENCE_CHIP_PROPS,
   templateTooltip,
   TTemplateMeta,
+  TEMPLATE_ICON,
 } from '../../../../helpers/templates';
 import { useDescriptionTooltips } from '../../../../helpers/descriptionTooltip';
 import { useTypeSentenceForm } from '../../typeSentenceForm';
@@ -116,7 +117,7 @@ const TemplateTextBody = ({ segments, templates, full, className }: ITemplateTex
             // float above the words. Inheriting makes centring align the baselines
             // too, at whatever font size the consuming app uses.
             {...REFERENCE_CHIP_PROPS}
-            icon='ExchangeDollarLine'
+            icon={TEMPLATE_ICON}
             label={standing.label || segment.text || segment.value}
             // The same card the chosen-template chip shows: what the value IS, not
             // the reference that names it, drawn by the host's markdown renderer and

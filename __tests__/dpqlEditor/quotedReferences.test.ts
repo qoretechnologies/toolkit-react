@@ -108,7 +108,7 @@ describe('a quoted field is drawn as its chip', () => {
     // one chip for one record field: the template chip, `record: <path>`, with the record's description
     expect(renderTag(tag('@"create.order-id"'))).toMatchObject({
       label: 'record: create.order-id',
-      icon: 'ExchangeDollarLine',
+      icon: 'BracesLine',
     });
     expect(renderTag(tag('@"create.order-id"'))).not.toHaveProperty('intent');
     expect(renderTag(tag('@"create.order-id"')).tooltip).toBeTruthy();
