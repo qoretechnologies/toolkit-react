@@ -1142,7 +1142,6 @@ export const Expression = ({
             // modal rather than the `forceDropdown` default's inline dropdown.
             forceDropdown: false,
             items: defaultItems,
-            hideItemCount: true,
             onChange: handleWrapExpressionClick,
             showDescription: 'tooltip',
             tooltip: words.wrapTooltip,

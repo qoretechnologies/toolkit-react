@@ -700,7 +700,6 @@ export const FormField = <T extends TFormFieldType>({
           minimal
           icon='SaveFill'
           fluid
-          hideItemCount
           forceDropdown={
             (fieldProps as { forceDropdown?: boolean } | undefined)?.forceDropdown ??
             (rest as { forceDropdown?: boolean }).forceDropdown

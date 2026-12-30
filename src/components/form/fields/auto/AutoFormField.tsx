@@ -1285,9 +1285,6 @@ function AutoField<T = any>({
             minimal={rest.minimal}
             size={rest.size}
             items={types as ISelectFormFieldItem[]}
-            /* A count on a fixed list of types says nothing the open list
-               does not; the IDE's picker shows none either. */
-            hideItemCount
             value={currentInternalType}
             onChange={(value) => {
               handleTypeChange(name, value as IQorusType);

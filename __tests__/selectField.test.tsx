@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { vi } from 'vitest';
 
 vi.mock('@qoretechnologies/reqore', () => ({
-  ReqoreButton: ({ children, label, onClick, description, ...rest }: any) => (
+  ReqoreButton: ({ children, label, onClick, description, badge, ...rest }: any) => (
     <button
       type='button'
       onClick={onClick}
       data-testid='reqore-button'
       data-description={description}
+      data-badge={badge?.label}
       {...rest}
     >
       {children ?? label}
@@ -25,8 +26,14 @@ vi.mock('@qoretechnologies/reqore', () => ({
     </div>
   ),
   ReqoreControlGroup: ({ children }: any) => <div>{children}</div>,
-  ReqoreDropdown: ({ children, items }: any) => (
-    <div data-testid='select-dropdown' data-items={items.length}>
+  ReqoreDropdown: ({ children, items, badge, ...rest }: any) => (
+    <div
+      data-testid='select-dropdown'
+      data-items={items.length}
+      data-badge={badge?.label}
+      data-sign={badge?.['aria-label']}
+      data-props={Object.keys(rest).join(' ')}
+    >
       {children}
     </div>
   ),
@@ -71,6 +78,46 @@ describe('SelectFormField', () => {
     fireEvent.click(screen.getByTestId('reqore-button'));
 
     expect(screen.getByTestId('select-modal')).toBeTruthy();
+  });
+
+  it.each([
+    ['the anchored list', true, 'select-dropdown'],
+    ['the picker dialog', false, 'reqore-button'],
+  ])('does not say how many choices it has: %s', (_name, forceDropdown, control) => {
+    render(<SelectFormField items={[describedItem]} forceDropdown={forceDropdown} />);
+
+    expect(screen.getByTestId(control).getAttribute('data-badge')).toBeNull();
+  });
+
+  it('names up to three choices with an error, and says how many more there are', () => {
+    const faulty = (name: string, intent: 'danger' | 'warning') => ({
+      display_name: name,
+      value: name,
+      messages: [{ intent, content: 'A reason' }],
+    });
+
+    render(
+      <SelectFormField
+        value='fine'
+        items={[
+          { display_name: 'Fine', value: 'fine' },
+          faulty('Quiet', 'warning'),
+          ...['A', 'B', 'C', 'D', 'E'].map((name) => faulty(name, 'danger')),
+        ]}
+      />
+    );
+
+    expect(screen.getByTestId('select-dropdown').getAttribute('data-sign')).toBe(
+      'Needs attention: A, B, C and 2 more'
+    );
+  });
+
+  it('keeps the retired hideItemCount off the control', () => {
+    render(<SelectFormField items={[describedItem]} hideItemCount />);
+
+    expect(screen.getByTestId('select-dropdown').getAttribute('data-props')).not.toContain(
+      'hideItemCount'
+    );
   });
 
   it('auto-selects a sole value after render without updating its parent during render', async () => {

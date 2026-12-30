@@ -1,5 +1,5 @@
 import { ReqoreUIProvider } from '@qoretechnologies/reqore';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { FetchContext } from '../src/contexts/FetchContext';
@@ -57,7 +57,16 @@ describe('FormEngine fixed allowed-value fields', () => {
     );
 
     expect((await screen.findAllByText('Please select')).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('4 items').length).toBeGreaterThan(0);
+    // open, the list offers every value
+    fireEvent.click(document.querySelector('[aria-haspopup="listbox"]')!);
+    for (const choice of [
+      'Qore Technologies',
+      'Developer Ecosystem',
+      'Portal 2: CE',
+      'Invest in Bravery',
+    ]) {
+      expect((await screen.findAllByText(choice)).length).toBeGreaterThan(0);
+    }
   });
 
   it('keeps compact booleans unset until chosen and auto-collapses either choice', async () => {

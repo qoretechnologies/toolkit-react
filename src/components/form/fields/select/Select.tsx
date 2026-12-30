@@ -6,12 +6,12 @@ import {
   ReqoreSelect,
   ReqoreTag,
 } from '@qoretechnologies/reqore';
-import { IReqoreButtonProps, TReqoreBadge } from '@qoretechnologies/reqore/dist/components/Button';
+import { IReqoreButtonProps } from '@qoretechnologies/reqore/dist/components/Button';
 import { IReqoreDropdownItem } from '@qoretechnologies/reqore/dist/components/Dropdown/list';
 import { TReqoreSelectItem } from '@qoretechnologies/reqore/dist/components/Select';
 import { TReqoreIntent } from '@qoretechnologies/reqore/dist/constants/theme';
 import { IReqoreIconName } from '@qoretechnologies/reqore/dist/types/icons';
-import { isEqual, size } from 'lodash';
+import { isEqual, omit } from 'lodash';
 import { memo, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { RowOpenPickerContext } from '../../engine/rowOpenPicker';
 import {
@@ -78,6 +78,7 @@ export interface ISelectFormFieldProps {
   groups?: TSelectFieldCollectionGroups;
   showPlaceholder?: boolean;
   showRightIcon?: boolean;
+  /** @deprecated The control never says how many choices it has, so this changes nothing. */
   hideItemCount?: boolean;
   /**
    * Offer a search box at the top of the anchored list (default `true`). Turn it
@@ -106,6 +107,30 @@ const fixItems = (
     value: item.value ?? item.name,
   }));
 
+/** The icon of a value, or of a choice, with an error. */
+const VALUE_ERROR_ICON: IReqoreIconName = 'ErrorWarningLine';
+/** How many choices with a problem the closed control names. */
+const NAMED_PROBLEMS = 3;
+
+const isFaultyItem = (item: ISelectFormFieldItem, intent: 'danger' | 'warning'): boolean =>
+  item.intent === intent ||
+  !!item.messages?.some((message) => message.intent === intent) ||
+  (intent === 'warning' && !!(item.metadata as Record<string, unknown>)?.needs_auth);
+
+/** Whether the value has a problem of this kind or, with no value, any of the choices. */
+const hasFault = (items: ISelectFormFieldItem[], intent: 'danger' | 'warning', value?: unknown) =>
+  items.some((item) => (!value || isEqual(item.value, value)) && isFaultyItem(item, intent));
+const hasError = (items: ISelectFormFieldItem[], value?: unknown) =>
+  hasFault(items, 'danger', value);
+const hasWarning = (items: ISelectFormFieldItem[], value?: unknown) =>
+  hasFault(items, 'warning', value);
+
+/** The choices with a problem: those with an error, or else those with a warning. */
+const getFaultyChoices = (items: ISelectFormFieldItem[]) =>
+  (['danger', 'warning'] as const)
+    .map((intent) => ({ intent, faulty: items.filter((item) => isFaultyItem(item, intent)) }))
+    .find(({ faulty }) => faulty.length > 0);
+
 export const SelectFormField = memo(
   ({
     items: rawItems = [],
@@ -126,17 +151,17 @@ export const SelectFormField = memo(
     groups,
     showPlaceholder = true,
     showRightIcon = true,
-    hideItemCount,
     filterable = true,
     forceDropdown = true,
     fluid,
     flat,
     intent,
-    // Renamed: `size` would shadow lodash's `size(items)` used below.
     size: componentSize,
-    ...rest
+    ...callerProps
   }: ISelectFormFieldProps) => {
-    const { fields: fieldWords, formEngine: formWords } = useReqraftLabels();
+    // Callers may still pass the retired `hideItemCount`; it must not reach the button as an attribute.
+    const rest = omit(callerProps, 'hideItemCount');
+    const { fields: fieldWords } = useReqraftLabels();
     /* A chosen value's color where the caller gives none: blue in the classic look; none in the calm one, where blue
        says only "a filter is on" and the value itself says what is chosen (as `useSelectedChoiceIntent` does for a
        field's radios). The expression builder's operation is the case that was reported. */
@@ -281,51 +306,6 @@ export const SelectFormField = memo(
       }
     }, [rowAsksForTheChoices, picksFromTheCollection]);
 
-    const hasItemsWithError = useCallback((data: ISelectFormFieldItem[]) => {
-      return data.some(
-        (item) =>
-          item.intent === 'danger' || item.messages?.find((message) => message.intent === 'danger')
-      );
-    }, []);
-
-    const hasError = useCallback(
-      (data: ISelectFormFieldItem[], val?: unknown) => {
-        if (!val) {
-          return hasItemsWithError(data);
-        }
-        const item = data.find((item) => isEqual(item.value, val));
-        return (
-          item?.intent === 'danger' ||
-          !!item?.messages?.find((message) => message.intent === 'danger')
-        );
-      },
-      [hasItemsWithError]
-    );
-
-    const hasItemsWithWarning = useCallback((data: ISelectFormFieldItem[]) => {
-      return data.some(
-        (item) =>
-          item.intent === 'warning' ||
-          item.messages?.find((message) => message.intent === 'warning') ||
-          (item.metadata as Record<string, unknown>)?.needs_auth
-      );
-    }, []);
-
-    const hasWarning = useCallback(
-      (data: ISelectFormFieldItem[], val?: unknown) => {
-        if (!val) {
-          return hasItemsWithWarning(data);
-        }
-        const item = data.find((item) => isEqual(item.value, val));
-        return (
-          item?.intent === 'warning' ||
-          !!item?.messages?.find((message) => message.intent === 'warning') ||
-          !!(item?.metadata as Record<string, unknown>)?.needs_auth
-        );
-      },
-      [hasItemsWithWarning]
-    );
-
     const getLabel = useCallback((data: ISelectFormFieldItem[], val: unknown) => {
       return data?.find((item) => isEqual(item.value, val))?.display_name || valueToShow(val);
     }, []);
@@ -347,27 +327,45 @@ export const SelectFormField = memo(
           };
         }
         return {
-          icon: item?.icon || (hasError(data, val) ? 'ErrorWarningLine' : icon),
+          icon: item?.icon || (hasError(data, val) ? VALUE_ERROR_ICON : icon),
         };
       },
       [icon]
     );
 
-    const itemCount: TReqoreBadge = useMemo(
-      () =>
-        hideItemCount ? undefined : (
-          {
-            label: formWords.itemCount(size(items)),
-            align: 'right' as const,
-            flat: flat ?? false,
-            intent:
-              hasError(items) ? 'danger'
-              : hasWarning(items) ? 'warning'
-              : undefined,
-          }
-        ),
-      [items, hideItemCount, flat, formWords]
-    );
+    /* A choice with a problem is told of on the closed control, before the list is opened: a sign in the problem's
+       color, and the names of the choices in words. The icon that already marks a faulty value says it where there
+       is one, so the control never draws two signs. */
+    const triggerSigns = useMemo((): Pick<IReqoreButtonProps, 'icon' | 'leftIconProps' | 'badge'> => {
+      const valueIcon = getIcon(items, value);
+      const problem = getFaultyChoices(items);
+
+      if (!problem) {
+        return { ...valueIcon, badge: undefined };
+      }
+
+      const names = problem.faulty.map((item) => item.display_name || valueToShow(item.value));
+      const words = fieldWords.choicesNeedAttention(
+        names.slice(0, NAMED_PROBLEMS),
+        Math.max(names.length - NAMED_PROBLEMS, 0)
+      );
+      const said = { tooltip: words, role: 'img', 'aria-label': words };
+
+      if (valueIcon.icon === VALUE_ERROR_ICON) {
+        return { ...valueIcon, leftIconProps: said, badge: undefined };
+      }
+
+      return {
+        ...valueIcon,
+        badge: {
+          ...said,
+          icon: problem.intent === 'danger' ? VALUE_ERROR_ICON : 'AlertLine',
+          intent: problem.intent,
+          align: 'right',
+          flat: flat ?? false,
+        },
+      };
+    }, [items, value, getIcon, fieldWords, flat]);
 
     const autoSelectedItem = useMemo(
       () =>
@@ -608,8 +606,7 @@ export const SelectFormField = memo(
             fluid={fluid}
             compact
             key={valueToShow(value) as string}
-            badge={itemCount}
-            {...getIcon(items, value)}
+            {...triggerSigns}
             rightIcon={showRightIcon ? 'ExpandUpDownLine' : undefined}
             /* What this control IS: a trigger that opens the picker dialog, not
                a place the value can be typed. Assistive technology has always
@@ -650,8 +647,7 @@ export const SelectFormField = memo(
             filterable={filterable}
             fluid={fluid}
             compact
-            badge={itemCount}
-            {...getIcon(items, value)}
+            {...triggerSigns}
             key={valueToShow(value) as string}
             disabled={disabled}
             readOnly={reqoreItems.length === 0}

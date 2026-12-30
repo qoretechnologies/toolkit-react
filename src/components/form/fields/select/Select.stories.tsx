@@ -253,6 +253,8 @@ export const WithValue: Story = {
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button')).toBeInTheDocument();
+    // no choice has a problem: no sign
+    await expect(within(canvas.getByRole('button')).queryByRole('img')).toBeNull();
     await fireEvent.click(canvas.getByRole('button'));
     await waitFor(() => expect(document.querySelector('.reqore-popover-content')).toBeInTheDocument(), { timeout: 1000 });
   },
@@ -270,9 +272,15 @@ export const WithValueAndErrors: Story = {
     docs: {
       description: {
         story:
-          'Renders the Select field with a danger-intent item in the list, but the selected value points at the healthy item — the trigger stays clean while the picker highlights the danger item.',
+          'Renders the Select field with a danger-intent item in the list, but the selected value points at the healthy item. The trigger looks like the healthy item and has a red sign at its end that names the item with the problem.',
       },
     },
+  },
+  async play({ canvasElement }) {
+    const trigger = within(canvasElement).getByRole('button');
+    const sign = within(trigger).getByRole('img', { name: 'Needs attention: Item 1' });
+    await expect(sign.closest('.reqore-button-badge')).toBeInTheDocument();
+    await expect(trigger).not.toHaveTextContent('2 items');
   },
 };
 
@@ -288,9 +296,17 @@ export const WithValueAndErrorsSelected: Story = {
     docs: {
       description: {
         story:
-          'Renders the Select field with the danger-intent item pre-selected — the trigger carries the danger styling so the operator can see the selected item has an error.',
+          'Renders the Select field with the danger-intent item pre-selected — the trigger carries the danger styling so the operator can see the selected item has an error, and its icon says so in words.',
       },
     },
+  },
+  async play({ canvasElement }) {
+    const trigger = within(canvasElement).getByRole('button');
+    // one sign, never two
+    await expect(within(trigger).getAllByRole('img')).toHaveLength(1);
+    await expect(
+      within(trigger).getByRole('img', { name: 'Needs attention: Item 1' })
+    ).toBeInTheDocument();
   },
 };
 
@@ -309,6 +325,12 @@ export const WithValueAndWarningsSelected: Story = {
           'Renders the Select field with a pre-selected item whose metadata declares needs_auth — the trigger surfaces the warning so the operator knows the item needs configuration.',
       },
     },
+  },
+  async play({ canvasElement }) {
+    const trigger = within(canvasElement).getByRole('button');
+    await expect(
+      within(trigger).getByRole('img', { name: 'Needs attention: Item 1' })
+    ).toBeInTheDocument();
   },
 };
 

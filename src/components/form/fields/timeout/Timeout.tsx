@@ -93,7 +93,6 @@ export const TimeoutFormField = memo(
         />
         <SelectFormField
           fixed
-          hideItemCount
           // at most four units: a search box would only take room
           filterable={false}
           items={unitItems}

@@ -130,16 +130,6 @@ describe('the type picker of an untyped field', () => {
     expect(offered()).toEqual(getImmediateValueTypes().map((type) => type.name));
   });
 
-  it('shows no item count: a count on a fixed list of types is noise', async () => {
-    picker.props = undefined;
-    render(
-      wrap(<AutoFormField name='value' defaultType='auto' value='some text' onChange={vi.fn()} />)
-    );
-
-    await waitFor(() => expect(picker.props).toBeDefined());
-    expect(picker.props?.hideItemCount).toBe(true);
-  });
-
   it("offers a soft type from a caller's allowed types once, as its base type", async () => {
     picker.props = undefined;
     render(
