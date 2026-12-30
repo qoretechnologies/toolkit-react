@@ -109,6 +109,8 @@ const fixItems = (
 
 /** The icon of a value, or of a choice, with an error. */
 const VALUE_ERROR_ICON: IReqoreIconName = 'ErrorWarningLine';
+/** The arrow of a closed list, the one Reqore draws where the list has no icon of its own. */
+const LIST_ARROW_ICON: IReqoreIconName = 'ArrowDownSFill';
 /** How many choices with a problem the closed control names. */
 const NAMED_PROBLEMS = 3;
 
@@ -361,6 +363,8 @@ export const SelectFormField = memo(
           ...said,
           icon: problem.intent === 'danger' ? VALUE_ERROR_ICON : 'AlertLine',
           intent: problem.intent,
+          // a tag dims its icon, which stands beside a label; here the icon is all there is
+          leftIconProps: { effect: { opacity: 1 } },
           align: 'right',
           flat: flat ?? false,
         },
@@ -591,7 +595,6 @@ export const SelectFormField = memo(
         : hasItemsWithDesc(items) && !forceDropdown ?
           <ReqoreButton
             {...(rest as any)}
-            transparent={!value}
             minimal
             flat={flat}
             size={componentSize}
@@ -648,6 +651,12 @@ export const SelectFormField = memo(
             fluid={fluid}
             compact
             {...triggerSigns}
+            /* Reqore draws the arrow in the place of the icon, so a list with an icon of its own had none, and
+               looked like a message or a text field. There the arrow stands at the end. */
+            rightIcon={
+              (rest.rightIcon as IReqoreIconName | undefined) ??
+              (triggerSigns.icon || triggerSigns.leftIconProps?.image ? LIST_ARROW_ICON : undefined)
+            }
             key={valueToShow(value) as string}
             disabled={disabled}
             readOnly={reqoreItems.length === 0}

@@ -26,12 +26,13 @@ vi.mock('@qoretechnologies/reqore', () => ({
     </div>
   ),
   ReqoreControlGroup: ({ children }: any) => <div>{children}</div>,
-  ReqoreDropdown: ({ children, items, badge, ...rest }: any) => (
+  ReqoreDropdown: ({ children, items, badge, rightIcon, ...rest }: any) => (
     <div
       data-testid='select-dropdown'
       data-items={items.length}
       data-badge={badge?.label}
       data-sign={badge?.['aria-label']}
+      data-right-icon={rightIcon}
       data-props={Object.keys(rest).join(' ')}
     >
       {children}
@@ -87,6 +88,15 @@ describe('SelectFormField', () => {
     render(<SelectFormField items={[describedItem]} forceDropdown={forceDropdown} />);
 
     expect(screen.getByTestId(control).getAttribute('data-badge')).toBeNull();
+  });
+
+  it.each([
+    ['at the end where an icon of its own takes its place', 'ListView' as const, 'ArrowDownSFill'],
+    ['where Reqore draws it, with no icon of its own', undefined, null],
+  ])('shows one arrow: %s', (_name, icon, atTheEnd) => {
+    render(<SelectFormField items={[describedItem]} icon={icon} />);
+
+    expect(screen.getByTestId('select-dropdown').getAttribute('data-right-icon')).toBe(atTheEnd);
   });
 
   it('names up to three choices with an error, and says how many more there are', () => {
